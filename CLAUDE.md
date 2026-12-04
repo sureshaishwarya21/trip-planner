@@ -44,12 +44,24 @@ M0 only: accounts, friend groups, invites, profiles, trips with both entry modes
 
 ## Commands
 
-Planned, not yet scaffolded (the app is created in handoff step 3):
+Local setup needs Node 22+ and Docker. First run: `npm install`, `npm run db:start`, `npm run db:env`, then `npm run dev`. Full list in README.md.
 
 ```bash
-npm run dev        # local dev server
+npm run dev        # dev server at http://127.0.0.1:3000
 npm test           # Vitest unit tests
-npm run e2e        # Playwright end-to-end tests
-npm run typecheck  # tsc --noEmit
+npm run e2e        # Playwright end-to-end tests (phone and desktop)
+npm run typecheck  # route types + tsc --noEmit
 npm run lint       # ESLint
+npm run db:start   # local Supabase (migrations applied); mail catcher at :54324
+npm run db:reset   # rebuild local database from supabase/migrations
+npm run db:env     # write .env.local from local Supabase
 ```
+
+## Code layout
+
+- `app/`: routes and pages (Next.js 16 App Router, Cache Components on). This Next version differs from older training data; check `node_modules/next/dist/docs/` before using an API (see AGENTS.md). Middleware is called `proxy` in this version.
+- `lib/config.ts`: `APP_NAME`, `CLAUDE_MODEL`, `CLAUDE_EFFORT`.
+- `lib/supabase/`: Supabase clients (server with user session, browser, anonymous).
+- `lib/providers/`: one adapter per external vendor.
+- `supabase/migrations/`: the schema, as SQL migrations.
+- `tests/unit/`: Vitest. `e2e/`: Playwright.

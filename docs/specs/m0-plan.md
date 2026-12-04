@@ -1,6 +1,17 @@
 # M0 implementation plan
 
-Status: draft for PM review (handoff step 2). Builds against the approved spec in `docs/specs/m0.md`. Nothing here is built yet.
+Status: approved by PM on 2026-12-04. Builds against the approved spec in `docs/specs/m0.md`.
+
+## Approved decisions (2026-12-04)
+
+1. Profile data is split into one table per visibility tier (`profiles`, `profile_details`, `profile_private`), with tests proving each tier field by field.
+2. Import uses `claude-opus-5-5` at low effort, held in the single model config constant.
+3. Confirmation codes are visible to organizers only (`trip_booking_codes`).
+4. Two Supabase projects, staging and production. Previews never touch production data.
+5. The gap fixes in section 2 are approved: the daily keep-alive job, the model returns amount plus currency and tested code converts to minor units (including zero-decimal currencies like JPY), and there's no separate users table.
+6. The PM provides the domain by Dec 10. Production launch target is Dec 13, with Dec 21 as the hard backup. Import is the top priority if anything slips.
+
+Section 1 below is kept as the record of the options considered.
 
 ## 1. Decisions I need from you
 
@@ -89,21 +100,20 @@ The Anthropic adapter uses the SDK's structured-output parsing with a Zod schema
 
 ## 5. Build order
 
-Each step is its own branch and pull request, and each is merged before the next starts, except where noted. Dates assume I start Dec 5 and you review within a day.
+Each step is its own pull request, merged before the next starts. Dates are the compressed schedule for a Dec 13 production launch.
 
-| # | Branch | Contents | Target |
-|---|---|---|---|
-| 0 | `scaffold` | Handoff step 3: Next.js, TypeScript, Tailwind, ESLint, Vitest, Playwright, the Supabase CLI with the local stack, an empty first migration, `lib/config.ts`, `.env.example`, README, a CI workflow on GitHub Actions (lint, typecheck, unit, RLS, e2e against local Supabase), the Vercel deploy and preview URL, and the keep-alive cron | Dec 6 |
-| 1 | `auth` | Magic link plus code (local email template with both), callback, session middleware, `next` handling, signed-out guards | Dec 8 |
-| 2 | `schema-groups` | Migrations for profiles (all tiers), groups, members, and removals, the helper functions, and the full RLS test suite including "a non-member can't read a group's data" | Dec 9 |
-| 3 | `groups-invites` | Create group, invite link, join flow, regenerate, member list skeleton | Dec 11 |
-| 4 | `profiles` | Autosaving form, airport autocomplete, completion logic, member list completion status, member profile view | Dec 13 |
-| 5 | `membership` | Promote, remove, re-add, leave, delete group, delete account | Dec 15 |
-| 6 | `trips` | Trip migrations and RLS tests, the entry-mode question, new-trip draft, trip page, RSVP | Dec 16 |
-| 7 | `import` | Anthropic adapter and fixtures, money conversion, extract route, review form, confirm, append booking, date warning | Dec 18 |
-| 8 | `launch` | Switch on Resend, phone pass on every screen, the "done means" walkthrough on production, fixes | Dec 20 |
+| # | Contents | Target |
+|---|---|---|
+| 0 | Scaffold (handoff step 3): Next.js, TypeScript, Tailwind, ESLint, Vitest, Playwright, the Supabase CLI with the local stack, `lib/config.ts`, `.env.example`, README, CI on GitHub Actions, the Vercel deploy and preview URL, and the keep-alive cron | Dec 5 |
+| 1 | Auth: magic link plus code, callback, session refresh, `next` handling, signed-out guards | Dec 6 |
+| 2 | Schema and RLS for profiles (all tiers), groups, members, removals, and trips, with the helper functions and the full RLS test suite | Dec 7 |
+| 3 | Groups and invites: create group, invite link, join flow, regenerate, member list | Dec 8 |
+| 4 | Profiles: autosaving form, airport autocomplete, completion logic, completion status on the member list | Dec 9 |
+| 5 | Trips and import: entry-mode question, new-trip draft, trip page, RSVP, Anthropic adapter and fixtures, money conversion, review form, confirm, append booking, date warning | Dec 11 |
+| 6 | Membership: promote, remove, re-add, leave, delete group, delete account, member profile view | Dec 12 |
+| 7 | Launch: switch on Resend with the domain (arrives by Dec 10), phone pass on every screen, the "done means" walkthrough on production | Dec 13 |
 
-That leaves Dec 21 as buffer. If something slips, import (7) is the one feature with no substitute for the cabin trip, so I'd protect it by trimming polish in 8 first, then the member profile view in 4.
+Dec 14 to 21 is buffer, with Dec 21 the hard backup. Import moved ahead of membership management because it's the one feature with no substitute for the cabin trip. If something slips, I trim launch polish first, then the member profile view, and never import.
 
 ## 6. Testing
 
