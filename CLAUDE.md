@@ -18,7 +18,7 @@ M0 only: accounts, friend groups, invites, profiles, trips with both entry modes
 
 - Next.js App Router with TypeScript, deployed on Vercel.
 - Supabase for Postgres, auth (email magic link plus 6-digit code), and row-level security. Schema lives in Supabase migrations in the repo, never dashboard clicks.
-- Resend as the custom SMTP sender for Supabase auth emails.
+- Resend as the custom SMTP sender for Supabase auth emails, switched on once the Quorum domain exists. Until then, development and testing use Supabase's built-in sender.
 - Anthropic SDK for trip import, behind an adapter. The Claude model name lives in a single config constant.
 - Tailwind for styling. Mobile first: every screen must work at phone width before desktop.
 - Vitest for unit tests, Playwright for end-to-end tests.
