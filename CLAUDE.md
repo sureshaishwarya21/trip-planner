@@ -1,0 +1,75 @@
+# Quorum
+
+Quorum is a group trip planner for friend groups. It collects everyone's preferences once per person, finds dates that work across real calendars, recommends flights and lodging that are fair to the whole group, splits costs, and sends reminders. A trip starts one of two ways: the group asks Quorum to help plan a new trip (`entry_mode = new`), or the organizer brings in a trip that's already planned by pasting its bookings (`entry_mode = imported`).
+
+Quorum has one core and two front doors. Every feature is a backend action in `lib/core`, built once. The chat agent (in a Telegram group and a web chat window) calls those actions as tools, and the web app calls the same actions from its screens.
+
+The product name lives in one config constant. Never hard-code "Quorum" in UI, bot messages, or page titles; read it from that constant.
+
+## Where things are
+
+- `docs/prd.md`: full product spec (converted from `docs/prd.pdf`, which is the source of record). Diagrams are in `docs/prd-assets/`.
+- `docs/handoff-m0.md`: the PM's engineering handoff for M0. It overrides the PRD wherever they disagree.
+- `docs/specs/`: one spec per milestone or feature with acceptance criteria. `docs/specs/agent-poc.md` is current (approved Dec 6) and overrides `m0.md` and `m0-plan.md` where they differ; its section 14 holds the latest PM decisions. `m0-agent.md` (iMessage) is kept as a record only.
+- `docs/agent/system-prompt.md`: the agent's reply and screening prompts. The code loads them from here.
+
+## Current milestone
+
+The agent POC on top of M0: join a group, onboard members with profile links, handle a pasted booking end to end, answer who's in and what's booked, record RSVPs, and a read-only organizer dashboard. Hard deadline Dec 21, 2026. The 24-person Jan 29-31 cabin trip uses the web app and dashboard; the Telegram POC runs with 4 to 6 testers on a test trip. One active trip per group. Calendar sync, the date solver, flights, Splitwise, payments, reminders, itineraries, and per-trip questionnaires are later milestones. If the work seems to need one of them, stop and ask the PM.
+
+## Stack (decided; ask before changing)
+
+- Next.js App Router with TypeScript, deployed on Vercel.
+- Supabase for Postgres, auth, and row-level security. Schema lives in Supabase migrations in the repo, never dashboard clicks. People sign in through single-use link tokens the agent sends (30-minute expiry); email sign-in is a fallback for the organizer only, on Supabase's built-in sender.
+- Telegram users get a placeholder address `tg-<id>@users.invalid` so Supabase sessions work. It is never shown in the UI and never used to send mail.
+- Anthropic SDK behind an adapter. Models live in `lib/config.ts`: Haiku screens messages, Sonnet replies and calls tools, Opus extracts imports.
+- Telegram Bot API behind a channel adapter, privacy mode on, bot never an admin.
+- $0 hosting: Vercel Hobby, Supabase free tier, the vercel.app URL. No custom domain, no Resend. Anthropic spend limit is $10.
+- Tailwind for styling. Mobile first: every screen must work at phone width before desktop.
+- Vitest for unit tests, Playwright for end-to-end tests.
+
+## Rules for every line of code
+
+1. Never store passport numbers, government ID numbers, loyalty account numbers, card numbers, or raw calendar event titles. On visas, the profile holds citizenship country and a free-text note the person writes, nothing more.
+2. Every table has row-level security. A user reads and writes only rows for groups and trips they belong to. A test proves a non-member can't read a group's data.
+3. Money is stored as integer cents (minor units) with a currency code.
+4. External services (Anthropic now; Duffel, Google Calendar, Splitwise later) are called only through an adapter in `/lib/providers`. Pages and API routes never import a vendor SDK directly.
+5. Secrets live in `.env.local` and Vercel environment settings. Never commit one and never ask for one in chat. `.env.example` lists every variable with a comment on where to get it.
+6. Every feature ships with a Playwright test of its main flow and unit tests for its logic.
+7. Raw pasted import text is discarded after extraction; only confirmed fields are stored.
+
+## Working agreement
+
+- The PM reviews every plan and every pull request. Stop at each review gate in `docs/handoff-m0.md`.
+- One feature per branch and pull request. Run tests until they pass before calling it ready.
+- Before asking to merge anything touching auth, RLS, or the import adapter, review the diff for security problems and report what was checked.
+- Reports are short: what's done, preview link, what was tested, decisions made without the PM, open questions. No large code blocks in chat.
+- Ask when a decision is hard to undo, the spec is ambiguous, or there's a real tradeoff. Decide naming, file layout, styling details, and in-stack library choices yourself and mention them.
+- Keep this file current as the project changes.
+
+## Commands
+
+Local setup needs Node 22+ and Docker. First run: `npm install`, `npm run db:start`, `npm run db:env`, then `npm run dev`. Full list in README.md.
+
+```bash
+npm run dev        # dev server at http://127.0.0.1:3000
+npm test           # Vitest unit tests
+npm run test:db    # Vitest against local Supabase (needs db:start and db:env)
+npm run e2e        # Playwright end-to-end tests (phone and desktop)
+npm run typecheck  # route types + tsc --noEmit
+npm run lint       # ESLint
+npm run db:start   # local Supabase (migrations applied); mail catcher at :54324
+npm run db:reset   # rebuild local database from supabase/migrations
+npm run db:env     # write .env.local from local Supabase
+npm run db:types   # regenerate lib/supabase/database.types.ts
+```
+
+## Code layout
+
+- `app/`: routes and pages (Next.js 16 App Router, Cache Components on). This Next version differs from older training data; check `node_modules/next/dist/docs/` before using an API (see AGENTS.md). Middleware is called `proxy` in this version.
+- `lib/config.ts`: `APP_NAME`, `IMPORT_MODEL`, `SCREEN_MODEL`, `AGENT_MODEL`, efforts, and agent spend caps.
+- `lib/core/`: the actions both front doors call. Each takes an `Actor` (user ID plus a Supabase client signed in as that user), so RLS applies. Never pass the secret-key client to a core action.
+- `lib/supabase/`: Supabase clients (server with user session, browser, anonymous).
+- `lib/providers/`: one adapter per external vendor.
+- `supabase/migrations/`: the schema, as SQL migrations.
+- `tests/unit/`: Vitest. `tests/db/`: Vitest against local Supabase (RLS and core actions; `npm run test:db`). `e2e/`: Playwright.
