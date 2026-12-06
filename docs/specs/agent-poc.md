@@ -1,6 +1,6 @@
 # Agent POC spec: one core, two front doors
 
-Status: draft for PM review. This replaces the agent direction in `docs/specs/m0-agent.md` (kept as the record of the iMessage design) and the email, Resend, and custom-domain parts of `docs/specs/m0.md` and `docs/specs/m0-plan.md` for the POC. Everything else in those documents still holds unless section 11 says otherwise.
+Status: approved by PM on 2026-12-06. This replaces the agent direction in `docs/specs/m0-agent.md` (kept as the record of the iMessage design) and the email, Resend, and custom-domain parts of `docs/specs/m0.md` and `docs/specs/m0-plan.md` for the POC. Everything else in those documents still holds unless section 11 says otherwise.
 
 ## 1. Shape of the product
 
@@ -234,11 +234,13 @@ Never paste any of these in chat. Each goes in Vercel's environment settings (Pr
 
 Once the bot token is in Vercel, you run one command I'll give you (a request to `/api/channels/telegram/register` authorized with your `CRON_SECRET`), which tells Telegram where to send messages. I never see the token.
 
-## 14. Open questions
+## 14. PM decisions (2026-12-06)
 
-1. The cabin trip's friends are in an iMessage chat today. Is the POC tested with a small group of testers on Telegram first, with the cabin trip using the web app and the dashboard? Or should the cabin group move to Telegram for the trip?
-2. One active trip per group in the POC: OK?
-3. Placeholder internal email addresses for Telegram users (section 6): OK? The alternative is a custom session system, which takes about a day longer and moves us off Supabase's standard sessions.
+1. The cabin trip uses the web app and the organizer dashboard. The Telegram POC runs with 4 to 6 testers on a test trip. The cabin group doesn't move to Telegram.
+2. One active trip per group in the POC.
+3. Placeholder emails for Telegram users are approved. They're never shown in the UI and never used to send mail. Code enforces both: display code never reads a user's auth email, and any email-sending path refuses addresses ending in `.invalid`.
+4. The Anthropic spend limit is $10.
+5. The first live test confirms two Telegram behaviors and reports the results: mentions reach the bot with privacy mode on, and a non-admin bot doesn't receive other group messages.
 
 ## Sources
 

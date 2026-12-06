@@ -39,6 +39,8 @@ jobs:
         run: npm run db:start
       - name: Write .env.local from the local Supabase stack
         run: npm run db:env
+      - name: Database tests (row-level security and core actions)
+        run: npm run test:db
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run e2e

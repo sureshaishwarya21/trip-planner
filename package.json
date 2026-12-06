@@ -15,7 +15,9 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:status": "supabase status",
-    "db:env": "scripts/local-env.sh"
+    "db:env": "scripts/local-env.sh",
+    "test:db": "vitest run --config vitest.db.config.mts",
+    "db:types": "supabase gen types typescript --local > lib/supabase/database.types.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -39,7 +41,6 @@
     "supabase": "^3.5.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
-    "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.1.2"
   },
   "engines": {
