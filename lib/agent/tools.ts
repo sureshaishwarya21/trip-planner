@@ -14,6 +14,8 @@ import { formatMinor, toMinor } from "@/lib/money";
 import { maskPhone } from "@/lib/phone";
 import { missingSetupFields, SetupDraftSchema } from "@/lib/setup/fields";
 import { appUrl } from "@/lib/url";
+import { issueLinkToken } from "@/lib/auth/link-tokens";
+import { getChannel } from "@/lib/providers/channels";
 
 /** What a tool run can see and change besides the database. */
 export interface ToolEnv {
@@ -144,7 +146,8 @@ const TOOLS = [
       const text = introMessage({
         organizerName: env.ctx.senderName || "Your organizer",
         tripName: env.ctx.trip?.name ?? env.ctx.group!.name,
-        link: `${appUrl()}/join/${token}`,
+        // With iMessage set up, the link opens a page that starts a text to the app; otherwise it's the web invite.
+        link: getChannel("imessage") ? `${appUrl()}/text/${token}` : `${appUrl()}/join/${token}`,
         mode: env.ctx.groupMode,
       });
       env.attach({ kind: "copy", label: "Intro for the group chat", text });
@@ -168,7 +171,9 @@ const TOOLS = [
     async run(env) {
       const gid = groupId(env);
       // In web chat the person is already signed in, so the page itself is the link.
-      env.attach({ kind: "link", label: "Check and confirm your setup", href: `/setup/${gid}` });
+      // In iMessage it's a single-use sign-in link, issued to the sender only.
+      const href = env.ctx.channel === "webchat" ? `/setup/${gid}` : `${appUrl()}/l/${await issueLinkToken(env.actor.userId, `/setup/${gid}`)}`;
+      env.attach({ kind: "link", label: "Check and confirm your setup", href });
       return { attached: true };
     },
   }),

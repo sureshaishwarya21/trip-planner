@@ -91,6 +91,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"channel_messages_seen": {
+                  Row: {
+                    "channel": Database["public"]['Enums']["channel_kind"],"message_id": string,"seen_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel": Database["public"]['Enums']["channel_kind"],"message_id": string,"seen_at"?: string
+                  }
+                  Update: {
+                    "channel"?: Database["public"]['Enums']["channel_kind"],"message_id"?: string,"seen_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"group_channels": {
                   Row: {
                     "bound_by": string | null,"channel": Database["public"]['Enums']["channel_kind"],"created_at": string,"external_chat_id": string,"group_id": string,"join_code": string

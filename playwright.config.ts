@@ -30,6 +30,15 @@ export default defineConfig({
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
-        env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:54399", ANTHROPIC_API_KEY: "test-key-not-real" },
+        env: {
+          ANTHROPIC_BASE_URL: "http://127.0.0.1:54399",
+          ANTHROPIC_API_KEY: "test-key-not-real",
+          // The iMessage adapter talks to the same mock, which records what it would send.
+          MESSAGING_API_BASE_URL: "http://127.0.0.1:54399/sendblue",
+          MESSAGING_API_KEY_ID: "test-key-id",
+          MESSAGING_API_SECRET: "test-secret-not-real",
+          MESSAGING_FROM_NUMBER: "+15550000000",
+          MESSAGING_WEBHOOK_SECRET: "e2e-webhook-secret",
+        },
       },
 });

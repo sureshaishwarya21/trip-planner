@@ -249,6 +249,9 @@ describe("server-only tables", () => {
     expect((await c.from("agent_runs").insert({ channel: "webchat", model: "x" })).error).not.toBeNull();
     expect((await c.from("channel_identities").insert({ channel: "imessage", external_id: "+15555550199", user_id: member.id })).error).not.toBeNull();
     expect((await c.from("group_channels").insert({ channel: "imessage", external_chat_id: "chat-1", group_id: groupId })).error).not.toBeNull();
+    expect((await c.from("channel_messages_seen").insert({ channel: "imessage", message_id: "m-1" })).error).not.toBeNull();
+    expect((await c.from("channel_messages_seen").select("message_id")).error).not.toBeNull();
+    expect((await anonClient().from("channel_messages_seen").select("message_id")).error).not.toBeNull();
   });
 });
 

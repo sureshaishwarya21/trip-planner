@@ -70,6 +70,7 @@ npm run db:types   # regenerate lib/supabase/database.types.ts
 
 - `app/`: routes and pages (Next.js 16 App Router, Cache Components on). This Next version differs from older training data; check `node_modules/next/dist/docs/` before using an API (see AGENTS.md). Middleware is called `proxy` in this version.
 - `lib/config.ts`: `APP_NAME`, `IMPORT_MODEL`, `SCREEN_MODEL`, `AGENT_MODEL`, efforts, and agent spend caps.
+- `lib/messaging/`: inbound iMessage handling (STOP, identity by phone, invite-list joins, group filter). The webhook is `app/api/channels/imessage/route.ts`.
 - `lib/agent/`: the chat agent (context block, tools, loop in `run.ts`, prompt loader). Tests use a scripted model; e2e uses the mock API in `e2e/mock-anthropic.ts`.
 - `lib/core/`: the actions both front doors call. Each takes an `Actor` (user ID plus a Supabase client signed in as that user), so RLS applies. Never pass the secret-key client to a core action.
 - `lib/supabase/`: Supabase clients (server with user session, browser, anonymous).

@@ -3,6 +3,7 @@ import { fixtureFor, messageResponse } from "../tests/fixtures/imports";
 import { agentTurn } from "./mock-agent";
 
 export const MOCK_ANTHROPIC_PORT = 54399;
+const outbox: Record<string, unknown>[] = [];
 
 /**
  * Stands in for the Anthropic API during e2e runs. The dev server is started
@@ -16,6 +17,13 @@ export default async function globalSetup() {
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
+      // The iMessage provider: record sends, and list them for tests.
+      if (req.url?.startsWith("/sendblue/")) {
+        if (req.method === "POST") outbox.push(JSON.parse(body));
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(req.method === "POST" ? { status: "QUEUED" } : outbox));
+        return;
+      }
       let parsed: { tools?: unknown[] } | null = null;
       try {
         parsed = JSON.parse(body);

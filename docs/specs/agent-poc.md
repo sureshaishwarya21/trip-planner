@@ -320,6 +320,18 @@ What only the paid line can show: being added to the real 24-person chat and rec
 - Links and the intro text are attached by code from tool results; the model never types a URL. A friend's first setup reply opens with fixed text that includes the private-details line.
 - `confirm_invitees` runs only when the organizer's own latest message is a clear yes.
 
+### 16.4c iMessage adapter (built 2026-12-21, against a recording fake)
+
+- `lib/providers/channels/imessage-sendblue.ts` parses Sendblue's documented receive webhook and sends through `/api/send-message` and `/api/send-group-message`. Tests run the same adapter over a recording fetch (`fake.ts`), and e2e runs it against the local mock server.
+- Webhook `/api/channels/imessage`: checks the shared secret in constant time (header name configurable until the sandbox shows the real one), answers at once and handles the message after responding, skips provider message IDs it has seen (`channel_messages_seen`, IDs only, kept three days), and ignores messages more than 15 minutes old. Sendblue sends no timestamp signature, so the staleness check uses `date_sent`.
+- Every private send goes through `guardOptOuts`, which fails closed if the opt-out list can't be read.
+- STOP, STOPALL or UNSUBSCRIBE, alone in a message: one confirmation in the 1:1 thread, then the number goes on the opt-out list and the person leaves every group. A group's only organizer can't leave, so they stay organizer and are never messaged. START reverses it, because the person texts first.
+- Who joins: a number on a group's confirmed invite list joins that group the first time it texts. Any other number gets the organizer conversation and joins nothing. This replaces the group code in the prefilled text for the cabin trip.
+- The intro's link is `/text/<invite>` once iMessage is set up: a page whose button opens Messages with "Hi Quorum, set me up" ready to send, plus the web invite as a fallback.
+- In iMessage, `send_setup_link` sends a single-use sign-in link (`/l/<token>`), and texting LINK gets a fresh one with no model call.
+- Contact cards: only the name and phone numbers reach the agent, as `[Shared contact: ...]` lines.
+- Group messages: dropped in 1:1 mode. In group mode, they're dropped unless they name Quorum as a word, and a group message never creates an account. Group replies come with the existing-chat path (Jan 3 to 7).
+
 ### 16.5 Google Calendar connect
 
 What Google requires for an app that isn't verified:
