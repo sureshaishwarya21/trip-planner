@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createUser, done, ok, type TestUser } from "./helpers";
+import { createUser, done, ok, type TestUser, approveJoin } from "./helpers";
 import { CoreError, type Actor } from "@/lib/core/actor";
 import { createGroup, getRole, joinGroup, leaveGroup, listMyGroups, profileCompletion } from "@/lib/core/groups";
 import { getActiveTrip, rsvpSummary, setRsvp } from "@/lib/core/trips";
@@ -28,8 +28,8 @@ beforeAll(async () => {
 
   groupId = await createGroup(actor(olivia), "  Ski crew  ");
   const token = ok(await olivia.client.from("group_invites").select("token").eq("group_id", groupId).single()).token;
-  await joinGroup(actor(max), token);
-  await joinGroup(actor(nina), token);
+  await approveJoin((await joinGroup(actor(max), token)).groupId, max.id);
+  await approveJoin((await joinGroup(actor(nina), token)).groupId, nina.id);
 
   tripId = ok(
     await olivia.client

@@ -18,10 +18,34 @@ export async function createGroup(actor: Actor, name: string): Promise<string> {
 }
 
 /** Joins the group behind an invite token. */
-export async function joinGroup(actor: Actor, token: string): Promise<string> {
+/**
+ * The web invite link. Someone not yet in the group gets a join request,
+ * and sees nothing of the group until an organizer approves it (PM decision
+ * D2). People on the checked invite list join by text instead.
+ */
+export async function joinGroup(actor: Actor, token: string): Promise<{ groupId: string; status: "member" | "requested" }> {
   const { data, error } = await actor.db.rpc("join_group", { p_token: token });
   if (error) throw fromDbError(error);
-  return data;
+  return { groupId: data, status: (await getRole(actor, data)) ? "member" : "requested" };
+}
+
+export interface JoinRequest {
+  userId: string;
+  displayName: string;
+  email: string | null;
+  createdAt: string;
+}
+
+/** Organizers only: who's asked to join through the web link. */
+export async function listJoinRequests(actor: Actor, groupId: string): Promise<JoinRequest[]> {
+  const { data, error } = await actor.db.rpc("list_join_requests", { p_group_id: groupId });
+  if (error) throw fromDbError(error);
+  return data.map((r) => ({ userId: r.user_id, displayName: r.display_name.trim(), email: r.email, createdAt: r.created_at }));
+}
+
+export async function decideJoinRequest(actor: Actor, groupId: string, userId: string, approve: boolean): Promise<void> {
+  const { error } = await actor.db.rpc("decide_join_request", { p_group_id: groupId, p_user_id: userId, p_approve: approve });
+  if (error) throw fromDbError(error);
 }
 
 /** Groups the actor belongs to, with their role in each. */
@@ -105,6 +129,7 @@ export interface InvitePreview {
   groupName: string;
   alreadyMember: boolean;
   removed: boolean;
+  requested: boolean;
 }
 
 /** What an invite link is for, shown before joining. */
@@ -114,6 +139,6 @@ export async function previewInvite(actor: Actor, token: string): Promise<Invite
   if (error) throw fromDbError(error);
   const row = data[0];
   return row
-    ? { groupId: row.group_id, groupName: row.group_name, alreadyMember: row.already_member, removed: row.removed }
+    ? { groupId: row.group_id, groupName: row.group_name, alreadyMember: row.already_member, removed: row.removed, requested: row.requested }
     : null;
 }

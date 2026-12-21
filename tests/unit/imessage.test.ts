@@ -70,12 +70,17 @@ describe("Sendblue adapter", () => {
 });
 
 describe("message text rules", () => {
-  it("treats only a bare STOP as an opt-out", () => {
-    for (const t of ["STOP", "stop", " Stop. ", "UNSUBSCRIBE", "stopall"]) expect(isStop(t)).toBe(true);
-    for (const t of ["stop asking", "please stop", "don't stop"]) expect(isStop(t)).toBe(false);
+  it("treats the opt-out keywords as STOP, however they're typed, but not sentences about stopping", () => {
+    for (const t of ["STOP", "stop", " Stop. ", "UNSUBSCRIBE", "stopall", "STOP please", "please stop", "Stop 🛑", "cancel", "quit", "End", "opt out", "OPT-OUT", "revoke", "ＳＴＯＰ", "S T O P", '"STOP"', "stop now"])
+      expect(isStop(t), t).toBe(true);
+    for (const t of ["stop asking", "don't stop", "stop asking me about budget", "can we stop at a brewery", "weekend"]) expect(isStop(t), t).toBe(false);
     expect(isStart("START")).toBe(true);
-    expect(isLinkRequest("Link")).toBe(true);
-    expect(isLinkRequest("send me the link")).toBe(false);
+    expect(isStart("Resume")).toBe(true);
+  });
+
+  it("recognizes a request for a new sign-in link", () => {
+    for (const t of ["Link", "LINK", "/link", "link please", "new link", "send me a link"]) expect(isLinkRequest(t), t).toBe(true);
+    for (const t of ["send me the link to the cabin listing", "linked", "the airbnb link"]) expect(isLinkRequest(t), t).toBe(false);
   });
 
   it("drops group messages that don't name the app as a word", () => {

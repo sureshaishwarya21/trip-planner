@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createUser, ok, type TestUser } from "./helpers";
+import { createUser, ok, type TestUser, approveJoin } from "./helpers";
 import type { Actor } from "@/lib/core/actor";
 import { addLoyalty, getMyProfile, isMyProfileComplete, removeLoyalty, saveProfileField, setCard } from "@/lib/core/profiles";
 import { createGroup, joinGroup } from "@/lib/core/groups";
@@ -12,15 +12,15 @@ beforeAll(async () => {
   [ana, org] = await Promise.all([createUser("ana"), createUser("org")]);
   const groupId = await createGroup(actor(org), "Profiles test");
   const token = ok(await org.client.from("group_invites").select("token").eq("group_id", groupId).single()).token;
-  await joinGroup(actor(ana), token);
+  await approveJoin((await joinGroup(actor(ana), token)).groupId, ana.id);
   // As if Ana confirmed setup for this group, which shares her organizer tier with it.
   ok(await ana.client.from("private_shares").insert({ user_id: ana.id, group_id: groupId }).select());
 });
 
 describe("saving a profile field by field", () => {
-  it("becomes complete after name, airport, and citizenship", async () => {
+  it("becomes complete after name and airport; citizenship is optional (D3)", async () => {
     expect((await saveProfileField(actor(ana), "display_name", "Ana Lopez")).complete).toBe(false);
-    expect((await saveProfileField(actor(ana), "home_airports", ["sfo", "oak"])).complete).toBe(false);
+    expect((await saveProfileField(actor(ana), "home_airports", ["sfo", "oak"])).complete).toBe(true);
     expect((await saveProfileField(actor(ana), "citizenship_country", "MX")).complete).toBe(true);
     expect(await isMyProfileComplete(actor(ana))).toBe(true);
     const stamped = ok(await ana.client.from("profiles").select("completed_at").eq("user_id", ana.id).single());

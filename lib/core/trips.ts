@@ -87,6 +87,11 @@ export interface TripBasics {
   /** Rough budget per person in minor units, with its currency. */
   budgetPerPersonMinor?: number | null;
   budgetCurrency?: string | null;
+  destination?: string | null;
+  /** The trip's shape picks its setup questions; international also asks citizenship (D3). */
+  hasLodging?: boolean;
+  needsFlights?: boolean;
+  international?: boolean;
 }
 
 function checkBasics(b: TripBasics) {
@@ -97,6 +102,7 @@ function checkBasics(b: TripBasics) {
     if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new CoreError("invalid", "Dates look like 2027-01-29.");
   }
   if (b.startDate && b.endDate && b.endDate < b.startDate) throw new CoreError("invalid", "The trip ends before it starts.");
+  if (b.destination != null && b.destination.trim().length > 300) throw new CoreError("invalid", "Keep the destination under 300 characters.");
   if (b.budgetPerPersonMinor != null) {
     if (!Number.isInteger(b.budgetPerPersonMinor) || b.budgetPerPersonMinor < 0) throw new CoreError("invalid", "Budget must be a positive amount.");
     if (!b.budgetCurrency || !/^[A-Z]{3}$/.test(b.budgetCurrency)) throw new CoreError("invalid", "Budget needs a currency like USD.");
@@ -129,6 +135,10 @@ export async function startTrip(actor: Actor, basics: TripBasics & { name: strin
       end_date: basics.endDate ?? null,
       budget_per_person_minor: basics.budgetPerPersonMinor ?? null,
       budget_currency: basics.budgetPerPersonMinor != null ? basics.budgetCurrency : null,
+      destination: basics.destination?.trim() || null,
+      has_lodging: basics.hasLodging ?? true,
+      needs_flights: basics.needsFlights ?? false,
+      international: basics.international ?? false,
       created_by: actor.userId,
     })
     .select("id")
@@ -151,6 +161,10 @@ export async function updateTrip(actor: Actor, tripId: string, basics: TripBasic
   if (basics.budgetPerPersonMinor !== undefined) {
     patch.budget_per_person_minor = basics.budgetPerPersonMinor;
     patch.budget_currency = basics.budgetPerPersonMinor === null ? null : basics.budgetCurrency;
+  }
+  if (basics.destination !== undefined) patch.destination = basics.destination?.trim() || null;
+  for (const [k, col] of [["hasLodging", "has_lodging"], ["needsFlights", "needs_flights"], ["international", "international"]] as const) {
+    if (basics[k] !== undefined) patch[col] = basics[k];
   }
   if (trip.status === "draft" && start && end) patch.status = "dates_locked";
   if (trip.status === "dates_locked" && (!start || !end)) patch.status = "draft";

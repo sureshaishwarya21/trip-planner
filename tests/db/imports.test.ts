@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createUser, ok, type TestUser } from "./helpers";
+import { createUser, ok, type TestUser, approveJoin } from "./helpers";
 import type { Actor } from "@/lib/core/actor";
 import { createGroup, joinGroup } from "@/lib/core/groups";
 import { confirmImport, extractImport, type Extractor } from "@/lib/core/imports";
@@ -20,7 +20,7 @@ beforeAll(async () => {
   [org, member, outsider] = await Promise.all([createUser("iorg"), createUser("imember"), createUser("ioutsider")]);
   groupId = await createGroup(actor(org), "Import test");
   const token = ok(await org.client.from("group_invites").select("token").eq("group_id", groupId).single()).token;
-  await joinGroup(actor(member), token);
+  await approveJoin((await joinGroup(actor(member), token)).groupId, member.id);
 });
 
 describe("import", () => {

@@ -2,14 +2,26 @@ import type { Attachment } from "@/lib/agent/tools";
 import { APP_NAME } from "@/lib/config";
 import { normalizePhone } from "@/lib/phone";
 
-const STOP_WORDS = new Set(["stop", "stopall", "unsubscribe"]);
-const START_WORDS = new Set(["start", "unstop"]);
-const bare = (text: string) => text.trim().toLowerCase().replace(/[.!]+$/, "");
+// The carrier-standard opt-out keywords, plus the ones people actually type.
+const STOP_WORDS = new Set(["stop", "stopall", "unsubscribe", "cancel", "end", "quit", "optout", "opt out", "revoke", "stop please", "please stop"]);
+const START_WORDS = new Set(["start", "unstop", "resume"]);
+/** Lowercase, width-folded, emoji and punctuation removed, spaces squeezed. */
+const bare = (text: string) =>
+  text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
-/** Exactly STOP (or UNSUBSCRIBE), alone in the message. "Stop asking me" is not an opt-out. */
-export const isStop = (text: string) => STOP_WORDS.has(bare(text));
+/** An opt-out keyword alone, maybe with "please" or "now". "Stop asking me about budget" is not an opt-out. */
+export const isStop = (text: string) => {
+  const b = bare(text);
+  return STOP_WORDS.has(b) || b.replace(/ /g, "") === "stop" || /^(please )?stop( now| please| thanks| thank you)?$/.test(b);
+};
 export const isStart = (text: string) => START_WORDS.has(bare(text));
-export const isLinkRequest = (text: string) => bare(text) === "link";
+/** LINK, or a short request for one ("link please", "/link", "new link"). */
+export const isLinkRequest = (text: string) => /^(new |send (me )?(a )?)?link( please| pls)?$/.test(bare(text));
 
 /** Group messages are dropped unread unless they name the app as a word. */
 export function mentionsApp(text: string, name = APP_NAME): boolean {

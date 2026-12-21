@@ -52,15 +52,17 @@ describe("field schemas", () => {
     expect(Object.keys(FIELD_TABLE).sort()).toEqual(Object.keys(FIELD_SCHEMAS).sort());
     expect(FIELD_TABLE.birth_year).toBe("profile_private");
     expect(FIELD_TABLE.citizenship_country).toBe("profile_details");
+    expect(FIELD_TABLE.accessibility_note).toBe("profile_details");
+    expect(FIELD_TABLE.pace).toBe("profiles");
   });
 });
 
 describe("completion", () => {
-  it("needs a name, an airport, and citizenship", () => {
+  it("needs a name and an airport; citizenship is only asked for international trips (D3)", () => {
     expect(isProfileComplete({ displayName: "Max", homeAirports: ["JFK"], citizenshipCountry: "US" })).toBe(true);
     expect(isProfileComplete({ displayName: "Max", homeAirports: [], citizenshipCountry: "US" })).toBe(false);
     expect(isProfileComplete({ displayName: " ", homeAirports: ["JFK"], citizenshipCountry: "US" })).toBe(false);
-    expect(isProfileComplete({ displayName: "Max", homeAirports: ["JFK"], citizenshipCountry: null })).toBe(false);
+    expect(isProfileComplete({ displayName: "Max", homeAirports: ["JFK"], citizenshipCountry: null })).toBe(true);
   });
 });
 

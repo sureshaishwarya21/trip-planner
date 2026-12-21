@@ -1,14 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { admin, createUser, ok, type TestUser } from "./helpers";
+import { admin, createUser, ok, type TestUser, approveJoin } from "./helpers";
 import type { Block, ModelClient, ModelRequest, ModelResponse } from "@/lib/agent/model";
 import { handlePrivateMessage, type RunDeps } from "@/lib/agent/run";
-import type { SpendLog } from "@/lib/agent/spend";
+import type { Cap, SpendLog } from "@/lib/agent/spend";
 import type { Actor } from "@/lib/core/actor";
 import { joinGroup } from "@/lib/core/groups";
 import { listInvitees } from "@/lib/core/invitees";
 import { getSetupDraft } from "@/lib/core/setup";
 import { getActiveTrip } from "@/lib/core/trips";
-import { AGENT_DAILY_RUNS_PER_GROUP } from "@/lib/config";
 
 const actor = (u: TestUser): Actor => ({ userId: u.id, db: u.client });
 
@@ -27,18 +26,22 @@ function scripted(turns: (Array<{ name: string; input: unknown }> | string)[]) {
   return { model, seen };
 }
 
-function memorySpend(runs = 0): SpendLog & { recorded: number } {
+function memorySpend(cap: Cap | null = null): SpendLog & { recorded: number; hits: Cap[] } {
   const log = {
     recorded: 0,
-    runsToday: async () => runs,
+    hits: [] as Cap[],
+    capReached: async () => cap,
     record: async () => {
       log.recorded++;
+    },
+    capHit: async (c: Cap) => {
+      log.hits.push(c);
     },
   };
   return log;
 }
 
-const deps = (model: ModelClient, spend = memorySpend()): RunDeps => ({ model, spend, systemPrompt: "test prompt", today: "2026-12-21" });
+const deps = (model: ModelClient, spend = memorySpend()): RunDeps => ({ model, spend, tailor: null, systemPrompt: "test prompt", today: "2026-12-21" });
 const results = (req: ModelRequest) => req.messages.at(-1)!.content.filter((b) => b.type === "tool_result");
 
 let org: TestUser;
@@ -58,7 +61,7 @@ describe("organizer trip setup in web chat", () => {
       "Here's the list: Sam (0100). Reply YES to confirm.",
     ]);
     const spend = memorySpend();
-    const r = await handlePrivateMessage(actor(org), { channel: "webchat", threadId: org.id, text: "Cabin trip Jan 29-31 with Sam 415 555 0100, about $400 each" }, deps(model, spend));
+    const r = await handlePrivateMessage(actor(org), { channel: "webchat", text: "Cabin trip Jan 29-31 with Sam 415 555 0100, about $400 each" }, deps(model, spend));
     expect(r.text).toContain("Reply YES");
     expect(seen[0].messages[0].content[0]).toMatchObject({ type: "text" });
     expect(JSON.stringify(seen[0].messages[0])).toContain("mode: organizer_trip_setup");
@@ -73,7 +76,7 @@ describe("organizer trip setup in web chat", () => {
     expect((await listInvitees(actor(org), groupId))[0]).toMatchObject({ name: "Sam", confirmed: false });
 
     const yes = scripted([[{ name: "confirm_invitees", input: {} }, { name: "get_intro_message", input: {} }], "Confirmed. Post the intro below in your group chat."]);
-    const r2 = await handlePrivateMessage(actor(org), { channel: "webchat", threadId: org.id, text: "YES" }, deps(yes.model));
+    const r2 = await handlePrivateMessage(actor(org), { channel: "webchat", text: "YES" }, deps(yes.model));
     expect(results(yes.seen[1]).every((b) => b.type === "tool_result" && !b.is_error)).toBe(true);
     expect((await listInvitees(actor(org), groupId))[0].confirmed).toBe(true);
     expect(r2.attachments).toHaveLength(1);
@@ -86,7 +89,7 @@ describe("organizer trip setup in web chat", () => {
   });
 
   it("stores only the agent's own message, never the person's text", async () => {
-    const row = ok(await org.client.from("agent_threads").select("*").eq("channel", "webchat").eq("external_id", org.id).single());
+    const row = ok(await org.client.from("agent_threads").select("*").eq("channel", "webchat").eq("user_id", org.id).single());
     expect(row.last_agent_message).toContain("Post the intro");
     expect(JSON.stringify(row)).not.toContain("415 555 0100");
   });
@@ -95,7 +98,7 @@ describe("organizer trip setup in web chat", () => {
 describe("friend setup in web chat", () => {
   beforeAll(async () => {
     const token = ok(await org.client.from("group_invites").select("token").eq("group_id", groupId).single()).token;
-    await joinGroup(actor(friend), token);
+    await approveJoin((await joinGroup(actor(friend), token)).groupId, friend.id);
   });
 
   it("opens with the fixed greeting, refuses private fields, saves answers, and sends the page", async () => {
@@ -106,7 +109,7 @@ describe("friend setup in web chat", () => {
       ],
       "Got it, Sam. Any dietary needs?",
     ]);
-    const r = await handlePrivateMessage(actor(friend), { channel: "webchat", threadId: friend.id, text: "I'm Sam, flying from SFO" }, deps(model));
+    const r = await handlePrivateMessage(actor(friend), { channel: "webchat", text: "I'm Sam, flying from SFO" }, deps(model));
     expect(JSON.stringify(seen[0].messages[0])).toContain("mode: friend_setup");
     expect(results(seen[1]).map((b) => b.type === "tool_result" && b.is_error)).toEqual([true, false]);
     expect(r.text.startsWith("Hi Sam! I'm Quorum, helping with Cabin weekend.")).toBe(true);
@@ -114,11 +117,11 @@ describe("friend setup in web chat", () => {
     expect(await getSetupDraft(actor(friend), groupId)).toMatchObject({ display_name: "Sam", home_airports: ["SFO"] });
 
     const done = scripted([
-      [{ name: "save_setup_answers", input: { dietary: [], activities: ["hiking"], ski: "none", paying_for: "self" } }],
+      [{ name: "save_setup_answers", input: { dietary: [], activities: ["hiking"], ski: "none", pace: "balanced", paying_for: "self" } }],
       [{ name: "send_setup_link", input: {} }],
       "All set here. Open your page to check everything and confirm.",
     ]);
-    const r2 = await handlePrivateMessage(actor(friend), { channel: "webchat", threadId: friend.id, text: "no diet stuff, hiking, no skiing, just me" }, deps(done.model));
+    const r2 = await handlePrivateMessage(actor(friend), { channel: "webchat", text: "no diet stuff, hiking, no skiing, just me" }, deps(done.model));
     expect(r2.text.startsWith("Hi")).toBe(false);
     expect(r2.attachments).toEqual([{ kind: "link", label: "Check and confirm your setup", href: `/setup/${groupId}` }]);
     expect(JSON.stringify(results(done.seen[1]))).toContain("nothing; call send_setup_link");
@@ -126,7 +129,7 @@ describe("friend setup in web chat", () => {
 
   it("can't use organizer tools", async () => {
     const { model, seen } = scripted([[{ name: "list_invitees", input: {} }], "Only organizers can do that."]);
-    await handlePrivateMessage(actor(friend), { channel: "webchat", threadId: friend.id, text: "who's invited?" }, deps(model));
+    await handlePrivateMessage(actor(friend), { channel: "webchat", text: "who's invited?" }, deps(model));
     const [r] = results(seen[1]);
     expect(r).toMatchObject({ is_error: true });
     expect(JSON.stringify(r)).not.toContain("0100");
@@ -134,20 +137,25 @@ describe("friend setup in web chat", () => {
 });
 
 describe("limits", () => {
-  it("stops before calling the model once the daily cap is reached", async () => {
-    const { model, seen } = scripted(["should not run"]);
-    const r = await handlePrivateMessage(actor(org), { channel: "webchat", threadId: org.id, text: "hi" }, deps(model, memorySpend(AGENT_DAILY_RUNS_PER_GROUP)));
-    expect(seen).toHaveLength(0);
-    expect(r.text).toContain("limit");
+  it("stops before calling the model once a cap is reached, with a friendly reply, and tells the organizer (D1)", async () => {
+    for (const cap of ["person_daily", "group_daily", "monthly"] as const) {
+      const { model, seen } = scripted(["should not run"]);
+      const spend = memorySpend(cap);
+      const r = await handlePrivateMessage(actor(org), { channel: "webchat", text: "hi" }, deps(model, spend));
+      expect(seen).toHaveLength(0);
+      expect(r.text).toMatch(/limit|break/);
+      expect(r.text).toContain("organizer knows");
+      expect(spend.hits).toEqual([cap]);
+    }
   });
 
   it("caps tool rounds and maps refusals", async () => {
     const loop = scripted(Array.from({ length: 10 }, () => [{ name: "get_rsvps", input: {} }]));
-    const r = await handlePrivateMessage(actor(org), { channel: "webchat", threadId: org.id, text: "rsvps?" }, deps(loop.model));
+    const r = await handlePrivateMessage(actor(org), { channel: "webchat", text: "rsvps?" }, deps(loop.model));
     expect(loop.seen.length).toBeLessThanOrEqual(6);
     expect(r.text).toContain("more steps");
 
     const refusal: ModelClient = async () => ({ content: [], stopReason: "refusal", model: "fake", usage: { input: 1, cachedInput: 0, output: 0 } });
-    expect((await handlePrivateMessage(actor(org), { channel: "webchat", threadId: org.id, text: "x" }, deps(refusal))).text).toContain("can't help");
+    expect((await handlePrivateMessage(actor(org), { channel: "webchat", text: "x" }, deps(refusal))).text).toContain("can't help");
   });
 });

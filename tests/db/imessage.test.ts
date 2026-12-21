@@ -13,7 +13,7 @@ import { parseSendblue, sendblueChannel } from "@/lib/providers/channels/imessag
 
 const actor = (u: TestUser): Actor => ({ userId: u.id, db: u.client });
 const phone = () => `+1415${String(Math.floor(1_000_000 + Math.random() * 8_999_999))}`;
-const spend: SpendLog = { runsToday: async () => 0, record: async () => {} };
+const spend: SpendLog = { capReached: async () => null, record: async () => {}, capHit: async () => {} };
 
 /** A scripted model that records every request; each turn is tool calls or a final text. */
 function scripted(turns: (Array<{ name: string; input: unknown }> | string)[]) {
@@ -37,7 +37,7 @@ function setup(turns: Parameters<typeof scripted>[0] = []) {
     isOptedOut,
   );
   const { model, seen } = scripted(turns);
-  const deps: InboundDeps = { channel, run: { model, spend, systemPrompt: "test", today: "2026-12-21" } };
+  const deps: InboundDeps = { channel, run: { model, spend, tailor: null, systemPrompt: "test", today: "2026-12-21" } };
   const send = (from: string, text: string, extra: Partial<Parameters<typeof sendblueInbound>[0]> = {}) =>
     handleIncoming(parseSendblue(sendblueInbound({ from, text, ...extra }))!, deps);
   const texts = (to: string) => fetch.sent.filter((s) => s.body.number === to).map((s) => String(s.body.content));
@@ -63,7 +63,8 @@ describe("a new number texting Quorum", () => {
     const groups = ok(await admin.from("group_members").select("role, groups(name)").eq("user_id", identity.user_id));
     expect(groups).toEqual([{ role: "organizer", groups: { name: "Ski trip" } }]);
     // Only the agent's own message is kept.
-    const thread = ok(await admin.from("agent_threads").select("*").eq("channel", "imessage").eq("external_id", from).single());
+    const { data: who } = await admin.from("channel_identities").select("user_id").eq("external_id", from).single();
+    const thread = ok(await admin.from("agent_threads").select("*").eq("channel", "imessage").eq("user_id", who!.user_id).single());
     expect(JSON.stringify(thread)).not.toContain("help me plan");
   });
 
@@ -161,13 +162,14 @@ describe("friends from the invite list", () => {
     expect(ok(await admin.from("group_members").select("user_id").eq("group_id", groupId).eq("user_id", identity!.user_id))).toEqual([]);
   });
 
-  it("STOP sends one confirmation, takes them off the trip, and blocks every later send", async () => {
+  it("STOP sends one confirmation, keeps them on the trip, and blocks every later send (PM decision D4)", async () => {
     const { send, texts, seen } = setup(["should never run"]);
     expect(await send(friendPhone, "STOP")).toBe("opted_out");
     expect(texts(friendPhone)).toHaveLength(1);
-    expect(texts(friendPhone)[0]).toContain("won't message you again");
+    expect(texts(friendPhone)[0]).toContain("won't text you again");
+    expect(texts(friendPhone)[0]).toContain("still on the trip");
     const { data: identity } = await admin.from("channel_identities").select("user_id").eq("external_id", friendPhone).single();
-    expect(ok(await admin.from("group_members").select("user_id").eq("group_id", groupId).eq("user_id", identity!.user_id))).toEqual([]);
+    expect(ok(await admin.from("group_members").select("user_id").eq("group_id", groupId).eq("user_id", identity!.user_id))).toEqual([{ user_id: identity!.user_id }]);
 
     expect(await send(friendPhone, "hello?")).toBe("ignored");
     expect(seen).toHaveLength(0);

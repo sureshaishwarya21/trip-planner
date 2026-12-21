@@ -26,5 +26,5 @@ async function Form({ searchParams }: { searchParams: PageProps<"/sign-in">["sea
   const params = await searchParams;
   const next = safeNext(typeof params.next === "string" ? params.next : "/");
   if (await getActor()) redirect(next);
-  return <SignInForm next={next} />;
+  return <SignInForm next={next} existingOnly={params.existing === "1"} />;
 }

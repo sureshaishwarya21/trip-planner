@@ -16,7 +16,7 @@ export async function sendChatMessage(text: string, groupId: string | null): Pro
   try {
     const reply = await handlePrivateMessage(
       actor,
-      { channel: "webchat", threadId: actor.userId, text, groupId: typeof groupId === "string" ? groupId : null },
+      { channel: "webchat", text, groupId: typeof groupId === "string" ? groupId : null },
       { model: agentModel(), spend: dbSpendLog },
     );
     return { ok: true, reply };

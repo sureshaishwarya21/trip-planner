@@ -1,9 +1,10 @@
 import "server-only";
+import { buildContext } from "@/lib/agent/context";
 import { handlePrivateMessage, type RunDeps } from "@/lib/agent/run";
 import { issueLinkToken } from "@/lib/auth/link-tokens";
 import { APP_NAME, groupMode } from "@/lib/config";
 import type { Actor } from "@/lib/core/actor";
-import { joinGroup, leaveGroup, listMyGroups } from "@/lib/core/groups";
+import { listMyGroups } from "@/lib/core/groups";
 import { actorFor, userIdForPhone } from "@/lib/messaging/identity";
 import { contactsFromVcard, describeContacts, isLinkRequest, isStart, isStop, mentionsApp, toTexts } from "@/lib/messaging/text";
 import type { Channel, IncomingMessage } from "@/lib/providers/channels/types";
@@ -51,12 +52,12 @@ export async function handleIncoming(msg: IncomingMessage, deps: InboundDeps): P
   if (optedOut) {
     if (!isStart(msg.text)) return "ignored";
     await admin.from("messaging_opt_outs").delete().eq("phone", phone);
-    await deps.channel.sendPrivate(phone, `You're back on. Text ${APP_NAME} anytime, or STOP to opt out again.`);
+    await deps.channel.sendPrivate(phone, `Texts are back on. Pick up where you left off anytime, or text STOP to turn them off again.`);
     return "opted_in";
   }
   if (isStop(msg.text)) {
     // The one confirmation goes out before the number is on the list; nothing after.
-    await deps.channel.sendPrivate(phone, `Done. ${APP_NAME} won't message you again, and you've been taken off the trip. Text START if you change your mind.`);
+    await deps.channel.sendPrivate(phone, `Done. ${APP_NAME} won't text you again. You're still on the trip, and you can keep using the web page. Text START to turn texts back on.`);
     await optOut(phone);
     return "opted_out";
   }
@@ -74,7 +75,7 @@ export async function handleIncoming(msg: IncomingMessage, deps: InboundDeps): P
   }
 
   if (isLinkRequest(msg.text)) {
-    const token = await issueLinkToken(userId, "/");
+    const token = await issueLinkToken(userId, await linkDestination(actor));
     await deps.channel.sendPrivate(phone, `Here's your sign-in link. It works once, for 30 minutes:\n\n${appUrl()}/l/${token}`);
     return "link";
   }
@@ -87,9 +88,20 @@ export async function handleIncoming(msg: IncomingMessage, deps: InboundDeps): P
   }
   if (!text.trim()) return "ignored";
 
-  const reply = await handlePrivateMessage(actor, { channel: "imessage", threadId: phone, text }, deps.run);
+  const reply = await handlePrivateMessage(actor, { channel: "imessage", text }, deps.run);
   for (const part of toTexts(reply.text, reply.attachments)) await deps.channel.sendPrivate(phone, part);
   return "replied";
+}
+
+/**
+ * Where LINK takes someone: their setup page while it's unfinished, the
+ * dashboard for an organizer, otherwise their trip (QA finding 6).
+ */
+export async function linkDestination(actor: Actor): Promise<string> {
+  const ctx = await buildContext(actor, { channel: "imessage", focusGroupId: null, lastAgentMessage: null });
+  if (!ctx.group) return ctx.groups.length ? "/" : "/chat";
+  if (ctx.group.role === "organizer") return ctx.trip && ctx.setupDone ? `/dashboard/${ctx.group.id}` : `/setup/${ctx.group.id}`;
+  return ctx.setupDone ? `/groups/${ctx.group.id}` : `/setup/${ctx.group.id}`;
 }
 
 /** Records the provider's message ID; false if it was already handled. */
@@ -150,7 +162,15 @@ async function joinInvitedGroups(actor: Actor, phone: string, codes: string[]): 
       if (!mine.has(invite.group_id)) unlisted = true;
       continue;
     }
-    if (!mine.has(invite.group_id)) await joinGroup(actor, invite.token);
+    if (!mine.has(invite.group_id)) {
+      // On the checked list and texting from that number: in directly. The web
+      // link only creates a request an organizer approves (PM decision D2).
+      const { data: removed } = await admin.from("group_removals").select("user_id").eq("group_id", invite.group_id).eq("user_id", actor.userId).maybeSingle();
+      if (removed) continue;
+      const { error } = await admin.from("group_members").upsert({ group_id: invite.group_id, user_id: actor.userId, role: "member" }, { onConflict: "group_id,user_id", ignoreDuplicates: true });
+      if (error) throw new Error(error.message);
+      await admin.from("group_join_requests").delete().eq("group_id", invite.group_id).eq("user_id", actor.userId);
+    }
     await admin.from("invitees").update({ joined_user_id: actor.userId }).eq("id", listed.id);
     joined = true;
   }
@@ -158,20 +178,13 @@ async function joinInvitedGroups(actor: Actor, phone: string, codes: string[]): 
   return unlisted ? "not_listed" : "none";
 }
 
-/** STOP: the number goes on the opt-out list and the person leaves every group they're in. */
+/**
+ * STOP: the number goes on the opt-out list and nothing else changes. The
+ * person stays on their trips and can still use the web; leaving a trip is a
+ * separate action on the trip page (PM decision D4).
+ */
 async function optOut(phone: string): Promise<void> {
   const admin = createAdminClient();
   const { error } = await admin.from("messaging_opt_outs").upsert({ phone }, { onConflict: "phone", ignoreDuplicates: true });
   if (error) throw new Error(error.message);
-  const { data: identity } = await admin.from("channel_identities").select("user_id").eq("channel", "imessage").eq("external_id", phone).maybeSingle();
-  if (!identity) return;
-  const actor = await actorFor(identity.user_id);
-  for (const g of await listMyGroups(actor)) {
-    try {
-      await leaveGroup(actor, g.id);
-    } catch {
-      // A group's only organizer can't leave it; they stay, and are never messaged.
-      console.error("Opt-out couldn't leave a group", { reason: "only_organizer" });
-    }
-  }
 }

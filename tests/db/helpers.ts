@@ -57,3 +57,9 @@ export function ok<T>(result: { data: T; error: { message: string } | null }): N
 export function done(result: { error: { message: string } | null }): void {
   if (result.error) throw new Error(result.error.message);
 }
+
+/** The web link only requests; this approves it as the server would for an organizer (PM decision D2). */
+export async function approveJoin(groupId: string, userId: string): Promise<void> {
+  done(await admin.from("group_join_requests").delete().eq("group_id", groupId).eq("user_id", userId));
+  done(await admin.from("group_members").upsert({ group_id: groupId, user_id: userId, role: "member" }, { onConflict: "group_id,user_id", ignoreDuplicates: true }));
+}

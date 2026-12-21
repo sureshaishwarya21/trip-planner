@@ -3,12 +3,14 @@ import type { Actor } from "@/lib/core/actor";
 import { getGroup, listMyGroups } from "@/lib/core/groups";
 import { listInvitees } from "@/lib/core/invitees";
 import { getMyProfile } from "@/lib/core/profiles";
+import { getApprovedQuestions, getTripQuestions } from "@/lib/core/questions";
 import { getSetupDraft } from "@/lib/core/setup";
+import type { TripQuestion } from "@/lib/trip/questions";
 import { type Trip, getActiveTrip } from "@/lib/core/trips";
 import { type GroupMode, groupMode } from "@/lib/config";
 import { formatDateRange } from "@/lib/dates";
 import { formatMinor } from "@/lib/money";
-import { type SetupDraft, missingSetupFields } from "@/lib/setup/fields";
+import { type MissingField, type SetupDraft, missingSetupFields } from "@/lib/setup/fields";
 
 export type AgentMode = "organizer_trip_setup" | "friend_setup" | "general";
 
@@ -23,6 +25,11 @@ export interface AgentContext {
   setupDone: boolean;
   inviteeCount: number;
   unconfirmedInvitees: number;
+  /** Approved trip questions, which friends are asked. */
+  questions: TripQuestion[];
+  /** For organizers: the draft or approved set, and its status. */
+  questionDraft: TripQuestion[];
+  missing: MissingField[];
   lastAgentMessage: string | null;
   groupMode: GroupMode;
 }
@@ -42,11 +49,15 @@ export async function buildContext(
   let payingForSet = false;
   let inviteeCount = 0;
   let unconfirmedInvitees = 0;
+  let questions: TripQuestion[] = [];
+  let questionDraft: TripQuestion[] = [];
   if (group) {
     [trip, draft] = await Promise.all([getActiveTrip(actor, group.id), getSetupDraft(actor, group.id)]);
     if (trip) {
       const { data } = await actor.db.from("trip_members").select("paying_for").eq("trip_id", trip.id).eq("user_id", actor.userId).maybeSingle();
       payingForSet = !!data?.paying_for;
+      questions = await getApprovedQuestions(actor, trip);
+      if (group.role === "organizer" && trip.questions_status !== "none") questionDraft = trip.questions_status === "approved" ? questions : await getTripQuestions(actor, trip.id);
     }
     if (group.role === "organizer") {
       const list = await listInvitees(actor, group.id);
@@ -56,8 +67,12 @@ export async function buildContext(
   }
 
   const setupDone = profile.complete && (!trip || payingForSet);
+  // An organizer finishes the trip first (trip, then a checked invite list);
+  // only then does the chat move on to their own setup (QA finding 2).
+  const organizerBusy =
+    group?.role === "organizer" && (!trip || inviteeCount === 0 || unconfirmedInvitees > 0 || trip.questions_status !== "approved");
   let mode: AgentMode = "general";
-  if (!group || (group.role === "organizer" && !trip)) mode = "organizer_trip_setup";
+  if (!group || organizerBusy) mode = "organizer_trip_setup";
   else if (!setupDone) mode = "friend_setup";
 
   return {
@@ -71,6 +86,12 @@ export async function buildContext(
     setupDone,
     inviteeCount,
     unconfirmedInvitees,
+    questions,
+    questionDraft,
+    missing: missingSetupFields(draft, {
+      questions,
+      saved: { homeAirports: profile.homeAirports, pace: profile.pace, hasDietary: profile.complete },
+    }),
     lastAgentMessage: o.lastAgentMessage,
     groupMode: groupMode(),
   };
@@ -101,10 +122,24 @@ export function renderContext(c: AgentContext, today: string): string {
       .filter(([, v]) => v !== undefined && v !== null)
       .map(([k, v]) => `${k}=${Array.isArray(v) ? v.join("/") || "none" : v}`);
     lines.push(`setup answers so far: ${have.length ? have.join("; ") : "none"}`);
-    const missing = missingSetupFields(c.draft);
-    lines.push(`setup still needed: ${missing.length ? missing.join(", ") : "nothing; send the setup link"}`);
+    lines.push(`setup still needed: ${c.missing.length ? c.missing.join(", ") : "nothing; send the setup link"}`);
+    if (c.questions.length) {
+      lines.push("trip questions (ask conversationally, one or two at a time; save choices with the option's exact wording in trip_answers):");
+      for (const q of c.questions) lines.push(`- ${q.key} (${q.kind === "multi" ? "pick any" : "pick one"}): ${q.prompt} Options: ${q.options.join(" | ")}${q.allow_other ? " | or their own answer as other" : ""}`);
+    }
   }
-  if (c.group?.role === "organizer") lines.push(`invite list: ${c.inviteeCount} people, ${c.unconfirmedInvitees} not yet confirmed`);
+  if (c.group?.role === "organizer") {
+    lines.push(`invite list: ${c.inviteeCount} people, ${c.unconfirmedInvitees} not yet confirmed`);
+    if (c.trip) {
+      const status = c.trip.questions_status;
+      lines.push(`trip shape: ${c.trip.has_lodging ? "shared lodging" : "no shared lodging"}, ${c.trip.needs_flights ? "people fly in" : "people drive or get there locally"}, ${c.trip.international ? "international" : "domestic"}`);
+      if (status === "none") lines.push("trip questions: not drafted yet (confirm the trip shape, then call draft_trip_questions)");
+      else {
+        lines.push(`trip questions: ${status === "approved" ? "approved" : "draft, waiting for the organizer's YES"}`);
+        for (const q of c.questionDraft) lines.push(`- ${q.key}: ${q.prompt} [${q.options.join(" | ")}]`);
+      }
+    }
+  }
   if (c.lastAgentMessage) lines.push(`your previous message: ${JSON.stringify(c.lastAgentMessage)}`);
   return `<context>\n${lines.join("\n")}\n</context>`;
 }

@@ -7,6 +7,7 @@ import { getActor } from "@/lib/auth/session";
 import { previewInvite } from "@/lib/core/groups";
 import { joinGroupAction } from "@/app/groups/actions";
 import { signInPath } from "@/lib/auth/paths";
+import { APP_NAME } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Join a group", robots: { index: false } };
 
@@ -38,6 +39,14 @@ async function Join({ params, searchParams }: PageProps<"/join/[token]">) {
     );
   }
   if (invite.alreadyMember) redirect(`/groups/${invite.groupId}`);
+  if (invite.requested) {
+    return (
+      <>
+        <h1 className="text-2xl font-semibold tracking-tight">Request sent</h1>
+        <Muted>An organizer of {invite.groupName} will check it. Once they approve you, this link takes you to the trip.</Muted>
+      </>
+    );
+  }
   if (invite.removed) {
     return (
       <>
@@ -49,12 +58,12 @@ async function Join({ params, searchParams }: PageProps<"/join/[token]">) {
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Join {invite.groupName}</h1>
-      <Muted>You&apos;ll see the group&apos;s trip, and you&apos;ll fill in one profile the whole group can use.</Muted>
+      <Muted>An organizer approves new people before they see the trip. If you&apos;re on the trip&apos;s list, text {APP_NAME} from the link in your group chat instead and you&apos;re in right away.</Muted>
       {error ? <ErrorText>Couldn&apos;t join. Try again, or ask your organizer for a new link.</ErrorText> : null}
       <form action={joinGroupAction}>
         <input type="hidden" name="token" value={token} />
         <button type="submit" className={buttonClass}>
-          Join the group
+          Ask to join
         </button>
       </form>
     </>

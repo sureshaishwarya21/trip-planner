@@ -4,12 +4,12 @@ import { useActionState, useState } from "react";
 import { signInStep, type SignInState } from "@/app/sign-in/actions";
 import { ErrorText, Muted, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 
-export function SignInForm({ next }: { next: string }) {
+export function SignInForm({ next, existingOnly = false }: { next: string; existingOnly?: boolean }) {
   const [restart, setRestart] = useState(0);
-  return <Steps key={restart} next={next} onRestart={() => setRestart((n) => n + 1)} />;
+  return <Steps key={restart} next={next} existingOnly={existingOnly} onRestart={() => setRestart((n) => n + 1)} />;
 }
 
-function Steps({ next, onRestart }: { next: string; onRestart: () => void }) {
+function Steps({ next, existingOnly, onRestart }: { next: string; existingOnly: boolean; onRestart: () => void }) {
   const [state, act, pending] = useActionState<SignInState, FormData>(signInStep, { step: "email" });
 
   if (state.step === "code") {
@@ -55,6 +55,7 @@ function Steps({ next, onRestart }: { next: string; onRestart: () => void }) {
     <form action={act} className="flex flex-col gap-3">
       <input type="hidden" name="intent" value="send" />
       <input type="hidden" name="next" value={next} />
+      {existingOnly && <input type="hidden" name="existing" value="1" />}
       <label htmlFor="email" className="text-sm font-medium">
         Email
       </label>

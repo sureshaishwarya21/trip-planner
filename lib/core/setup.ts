@@ -2,7 +2,15 @@ import { type Actor, CoreError, fromDbError } from "@/lib/core/actor";
 import { getRole } from "@/lib/core/groups";
 import { saveProfileField } from "@/lib/core/profiles";
 import { getActiveTrip } from "@/lib/core/trips";
-import { type ConfirmSetupInput, ConfirmSetupSchema, type SetupDraft, SetupDraftSchema } from "@/lib/setup/fields";
+import { getApprovedQuestions } from "@/lib/core/questions";
+import { ACTIVITIES, DIETARY } from "@/lib/profile/options";
+import { type ConfirmSetupInput, type SetupDraft, SetupDraftSchema, confirmSetupSchema } from "@/lib/setup/fields";
+import { matchOptions, normalizeAnswers } from "@/lib/trip/questions";
+
+/** Known dietary needs in their list spelling, so "vegetarian" from a chat ticks the "Vegetarian" box. Others stay as typed. */
+function canonical(options: readonly string[], list: string[]): string[] {
+  return [...new Set(list.map((d) => matchOptions(options, [d])[0] ?? d.trim()))].filter(Boolean);
+}
 
 async function requireMember(actor: Actor, groupId: string) {
   const role = await getRole(actor, groupId);
@@ -34,7 +42,16 @@ export async function saveSetupAnswers(actor: Actor, groupId: string, answers: u
   const parsed = SetupDraftSchema.safeParse(answers);
   if (!parsed.success) throw new CoreError("invalid", parsed.error.issues[0]?.message ?? "Check that answer.");
   const current = await getSetupDraft(actor, groupId);
-  const merged: SetupDraft = { ...current, ...parsed.data };
+  const incoming = { ...parsed.data };
+  if (incoming.dietary) incoming.dietary = canonical(DIETARY, incoming.dietary);
+  if (incoming.activities) incoming.activities = canonical(ACTIVITIES, incoming.activities);
+  if (incoming.trip_answers) {
+    const trip = await getActiveTrip(actor, groupId);
+    const questions = trip ? await getApprovedQuestions(actor, trip) : [];
+    // Answers merge per question, so a later message adds to the earlier ones.
+    incoming.trip_answers = { ...current.trip_answers, ...normalizeAnswers(questions, incoming.trip_answers) };
+  }
+  const merged: SetupDraft = { ...current, ...incoming };
   const { error } = await actor.db.from("profile_drafts").upsert(
     {
       user_id: actor.userId,
@@ -58,7 +75,8 @@ export async function confirmSetup(
   input: ConfirmSetupInput,
 ): Promise<{ displayName: string; savedPayingFor: boolean }> {
   await requireMember(actor, groupId);
-  const parsed = ConfirmSetupSchema.safeParse(input);
+  const trip = await getActiveTrip(actor, groupId);
+  const parsed = confirmSetupSchema({ international: !!trip?.international }).safeParse(input);
   if (!parsed.success) throw new CoreError("invalid", parsed.error.issues[0]?.message ?? "Check the form.");
   const f = parsed.data;
 
@@ -72,7 +90,11 @@ export async function confirmSetup(
     "citizenship_country",
     "visa_note",
     "budget_comfort",
+    "pace",
+    "accessibility_note",
   ] as const) {
+    // Fields the form left out keep their saved value.
+    if (input[field] === undefined) continue;
     // saveProfileField validates again, so it gets the raw value, not the cleaned one.
     await saveProfileField(actor, field, input[field]);
   }
@@ -83,8 +105,11 @@ export async function confirmSetup(
     .upsert({ user_id: actor.userId, group_id: groupId }, { onConflict: "user_id,group_id", ignoreDuplicates: true });
   if (share.error) throw fromDbError(share.error);
 
-  const trip = await getActiveTrip(actor, groupId);
   if (trip) {
+    const questions = await getApprovedQuestions(actor, trip);
+    const answers = normalizeAnswers(questions, f.trip_answers);
+    const saved = await actor.db.from("trip_answers").upsert({ trip_id: trip.id, user_id: actor.userId, answers }, { onConflict: "trip_id,user_id" });
+    if (saved.error) throw fromDbError(saved.error);
     const { error } = await actor.db.from("trip_members").upsert(
       {
         trip_id: trip.id,

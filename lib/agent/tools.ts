@@ -4,7 +4,9 @@ import { type Actor, CoreError } from "@/lib/core/actor";
 import { listBookings } from "@/lib/core/bookings";
 import { getInviteToken } from "@/lib/core/groups";
 import { addInvitees, confirmInvitees, listInvitees, removeInvitee } from "@/lib/core/invitees";
+import { type Tailor, approveTripQuestions, draftTripQuestions, saveTripQuestions } from "@/lib/core/questions";
 import { saveSetupAnswers } from "@/lib/core/setup";
+import { QuestionSchema } from "@/lib/trip/questions";
 import { rsvpSummary, setRsvp, startTrip, updateTrip } from "@/lib/core/trips";
 import type { AgentContext } from "@/lib/agent/context";
 import type { ToolSpec } from "@/lib/agent/model";
@@ -27,6 +29,8 @@ export interface ToolEnv {
   setGroup: (groupId: string) => void;
   /** Links and copyable text attached below the reply by code, never typed by the model. */
   attach: (a: Attachment) => void;
+  /** Tailors trip questions with the model; absent means templates only. */
+  tailor?: Tailor;
 }
 
 export type Attachment = { kind: "link"; label: string; href: string } | { kind: "copy"; label: string; text: string };
@@ -40,6 +44,18 @@ interface Tool<S extends z.ZodType> {
 const tool = <S extends z.ZodType>(t: Tool<S>) => t;
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("YYYY-MM-DD");
+const shape = {
+  destination: z.string().max(300).optional().describe("Where the trip is, if known"),
+  has_lodging: z.boolean().optional().describe("Everyone stays in shared lodging (a cabin, house, or hotel block)"),
+  needs_flights: z.boolean().optional().describe("Most people fly in"),
+  international: z.boolean().optional().describe("The trip crosses a border for most people"),
+};
+const shapeBasics = (i: { destination?: string; has_lodging?: boolean; needs_flights?: boolean; international?: boolean }) => ({
+  destination: i.destination,
+  hasLodging: i.has_lodging,
+  needsFlights: i.needs_flights,
+  international: i.international,
+});
 const budget = {
   budget_per_person: z.union([z.number().nonnegative().max(1e7), z.string().max(20)]).optional().describe("Rough budget per person as a plain number, like 400"),
   currency: z.string().regex(/^[A-Z]{3}$/).optional().describe("ISO code, default USD"),
@@ -71,22 +87,22 @@ const TOOLS = [
   tool({
     name: "start_trip",
     description: "Create the trip once you know at least its name. Pass dates and rough budget if already known; they can be filled in later with update_trip. Creates the group too if the sender has none.",
-    schema: z.object({ name: z.string().min(1).max(120), start_date: date.optional(), end_date: date.optional(), ...budget }),
+    schema: z.object({ name: z.string().min(1).max(120), start_date: date.optional(), end_date: date.optional(), ...budget, ...shape }),
     async run(env, i) {
       if (env.ctx.group) organizer(env);
       need(!env.ctx.trip, "This group already has a trip.");
-      const r = await startTrip(env.actor, { name: i.name, startDate: i.start_date, endDate: i.end_date, ...budgetMinor(i) }, env.ctx.group?.id);
+      const r = await startTrip(env.actor, { name: i.name, startDate: i.start_date, endDate: i.end_date, ...budgetMinor(i), ...shapeBasics(i) }, env.ctx.group?.id);
       env.setGroup(r.groupId);
       return { created: true, trip: i.name };
     },
   }),
   tool({
     name: "update_trip",
-    description: "Organizers only: set or change the trip's name, dates, or rough budget per person.",
-    schema: z.object({ name: z.string().min(1).max(120).optional(), start_date: date.optional(), end_date: date.optional(), ...budget }),
+    description: "Organizers only: set or change the trip's name, dates, rough budget per person, destination, or shape (shared lodging, flying in, international).",
+    schema: z.object({ name: z.string().min(1).max(120).optional(), start_date: date.optional(), end_date: date.optional(), ...budget, ...shape }),
     async run(env, i) {
       organizer(env);
-      const t = await updateTrip(env.actor, tripId(env), { name: i.name, startDate: i.start_date, endDate: i.end_date, ...budgetMinor(i) });
+      const t = await updateTrip(env.actor, tripId(env), { name: i.name, startDate: i.start_date, endDate: i.end_date, ...budgetMinor(i), ...shapeBasics(i) });
       return {
         trip: t.name,
         dates: t.start_date && t.end_date ? formatDateRange(t.start_date, t.end_date) : "not set",
@@ -155,12 +171,45 @@ const TOOLS = [
     },
   }),
   tool({
+    name: "draft_trip_questions",
+    description:
+      "Organizers only: draft the 4 to 8 checkbox questions friends will be asked for this trip, from the trip's shape. Then list them for the organizer and ask them to reply YES or tell you what to change.",
+    schema: z.object({}),
+    async run(env) {
+      organizer(env);
+      const set = await draftTripQuestions(env.actor, tripId(env), env.tailor);
+      return { draft: set.map((q) => ({ key: q.key, prompt: q.prompt, options: q.options })) };
+    },
+  }),
+  tool({
+    name: "save_trip_questions",
+    description: "Organizers only: replace the trip's questions with an edited set (4 to 8), after the organizer asks for changes. Send the whole set, keeping keys of questions you didn't change.",
+    schema: z.object({ questions: z.array(QuestionSchema).min(1).max(8) }),
+    async run(env, i) {
+      organizer(env);
+      const set = await saveTripQuestions(env.actor, tripId(env), i.questions);
+      return { saved: set.map((q) => ({ key: q.key, prompt: q.prompt, options: q.options })) };
+    },
+  }),
+  tool({
+    name: "approve_trip_questions",
+    description: "Organizers only: approve the trip's questions so friends are asked them. Only when the organizer's latest message is a clear yes to the list you showed.",
+    schema: z.object({}),
+    async run(env) {
+      organizer(env);
+      need(YES.test(env.userText), "The organizer's message isn't a clear yes. Show the questions and ask them to reply YES.");
+      await approveTripQuestions(env.actor, tripId(env));
+      return { approved: true };
+    },
+  }),
+  tool({
     name: "save_setup_answers",
-    description: "Save the sender's own setup answers as they give them: name, home airports (3-letter codes), dietary needs, activities, skiing, and who they're paying for. Never budget, visa, or citizenship: those go on the setup page.",
+    description:
+      "Save the sender's own setup answers as they give them: name, home airports (3-letter codes), dietary needs, pace (chill, balanced, packed), who they're paying for, and trip question answers as trip_answers {key: {choices: [exact option wording], other?: their own words}}. Never budget, visa, citizenship, health, or accessibility: those go on the setup page.",
     schema: SetupDraftSchema,
     async run(env, i) {
       const draft = await saveSetupAnswers(env.actor, groupId(env), i);
-      const stillNeeded = missingSetupFields(draft);
+      const stillNeeded = missingSetupFields(draft, { questions: env.ctx.questions });
       return { saved: Object.keys(i), still_needed: stillNeeded.length ? stillNeeded : "nothing; call send_setup_link" };
     },
   }),

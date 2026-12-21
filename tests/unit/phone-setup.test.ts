@@ -15,8 +15,8 @@ describe("normalizePhone", () => {
 
 describe("missingSetupFields", () => {
   it("lists what the chat still needs, in order", () => {
-    expect(missingSetupFields({})).toEqual(["display_name", "home_airports", "dietary", "activities", "paying_for"]);
-    expect(missingSetupFields({ display_name: "Max", home_airports: ["SFO"], dietary: [], activities: [], paying_for: "self_plus" })).toEqual(["paying_for_names"]);
-    expect(missingSetupFields({ display_name: "Max", home_airports: ["SFO"], dietary: [], activities: [], paying_for: "self" })).toEqual([]);
+    expect(missingSetupFields({})).toEqual(["display_name", "home_airports", "dietary", "pace", "paying_for"]);
+    expect(missingSetupFields({ display_name: "Max", home_airports: ["SFO"], dietary: [], pace: "balanced", paying_for: "self_plus" })).toEqual(["paying_for_names"]);
+    expect(missingSetupFields({ display_name: "Max", home_airports: ["SFO"], dietary: [], pace: null, paying_for: "self" })).toEqual([]);
   });
 });

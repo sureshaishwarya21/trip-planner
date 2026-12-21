@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { admin, anonClient, createUser, ok, done, type TestUser } from "./helpers";
+import { admin, anonClient, approveJoin, createUser, ok, done, type TestUser } from "./helpers";
 
 /**
  * Row-level security, proven against the real local database.
@@ -30,6 +30,7 @@ beforeAll(async () => {
     await organizer.client.from("group_invites").select("token").eq("group_id", groupId).single(),
   ).token;
   ok(await member.client.rpc("join_group", { p_token: inviteToken }));
+  await approveJoin(groupId, member.id);
 
   // The removed person was a member, then got removed (set up directly;
   // the remove action itself isn't in the POC).
@@ -161,6 +162,7 @@ describe("profile visibility tiers, field by field", () => {
     const otherGroup = ok(await outsider.client.rpc("create_group", { p_name: "Someone else's trip" }));
     const otherToken = ok(await outsider.client.from("group_invites").select("token").eq("group_id", otherGroup).single()).token;
     ok(await member.client.rpc("join_group", { p_token: otherToken }));
+    await approveJoin(otherGroup, member.id);
     expect(ok(await outsider.client.from("profile_details").select("*").eq("user_id", member.id))).toEqual([]);
     // Sharing with a group you're not in is refused.
     const bad = await outsider.client.from("private_shares").insert({ user_id: member.id, group_id: otherGroup });
@@ -247,6 +249,36 @@ describe("an organizer", () => {
   });
 });
 
+describe("joining by the web link (PM decision D2)", () => {
+  it("creates a request that shows nothing of the group until an organizer approves it", async () => {
+    const stranger = await createUser("stranger");
+    const gid = ok(await stranger.client.rpc("join_group", { p_token: inviteToken }));
+    expect(gid).toBe(groupId);
+    expect(ok(await stranger.client.from("groups").select("id").eq("id", groupId))).toEqual([]);
+    expect(ok(await stranger.client.from("trips").select("id").eq("group_id", groupId))).toEqual([]);
+    expect(ok(await stranger.client.from("profiles").select("user_id").eq("user_id", organizer.id))).toEqual([]);
+    // Members can't see or decide requests; organizers can.
+    expect(ok(await member.client.rpc("list_join_requests", { p_group_id: groupId }))).toEqual([]);
+    expect((await member.client.rpc("decide_join_request", { p_group_id: groupId, p_user_id: stranger.id, p_approve: true })).error).not.toBeNull();
+    expect((await stranger.client.rpc("decide_join_request", { p_group_id: groupId, p_user_id: stranger.id, p_approve: true })).error).not.toBeNull();
+    const pending = ok(await organizer.client.rpc("list_join_requests", { p_group_id: groupId }));
+    expect(pending.map((r) => r.user_id)).toEqual([stranger.id]);
+    // A request can't be written directly by its requester.
+    expect((await stranger.client.from("group_join_requests").insert({ group_id: groupId, user_id: stranger.id })).error).not.toBeNull();
+    done(await organizer.client.rpc("decide_join_request", { p_group_id: groupId, p_user_id: stranger.id, p_approve: true }));
+    expect(ok(await stranger.client.from("groups").select("id").eq("id", groupId))).toEqual([{ id: groupId }]);
+    done(await stranger.client.rpc("leave_group", { p_group_id: groupId }));
+  });
+
+  it("a declined request leaves the person outside", async () => {
+    const other = await createUser("declined");
+    ok(await other.client.rpc("join_group", { p_token: inviteToken }));
+    done(await organizer.client.rpc("decide_join_request", { p_group_id: groupId, p_user_id: other.id, p_approve: false }));
+    expect(ok(await other.client.from("groups").select("id").eq("id", groupId))).toEqual([]);
+    expect(ok(await organizer.client.rpc("list_join_requests", { p_group_id: groupId }))).toEqual([]);
+  });
+});
+
 describe("removed people", () => {
   it("can't rejoin through the current invite", async () => {
     const res = await removed.client.rpc("join_group", { p_token: inviteToken });
@@ -305,13 +337,21 @@ describe("iMessage onboarding tables", () => {
 
 describe("agent conversation state", () => {
   it("keeps each thread private to its owner and tied to their own groups", async () => {
-    done(await member.client.from("agent_threads").insert({ channel: "webchat", external_id: member.id, user_id: member.id, group_id: groupId, last_agent_message: "Any dietary needs?" }));
+    done(await member.client.from("agent_threads").insert({ channel: "webchat", user_id: member.id, group_id: groupId, last_agent_message: "Any dietary needs?" }));
     expect(ok(await organizer.client.from("agent_threads").select("last_agent_message"))).toEqual([]);
     expect(ok(await outsider.client.from("agent_threads").select("last_agent_message"))).toEqual([]);
-    // An outsider can't attach a thread to a group they're not in, or take over someone's thread.
-    expect((await outsider.client.from("agent_threads").insert({ channel: "webchat", external_id: outsider.id, user_id: outsider.id, group_id: groupId })).error).not.toBeNull();
-    expect((await outsider.client.from("agent_threads").update({ last_agent_message: "x" }).eq("external_id", member.id).select()).data).toEqual([]);
-    expect((await outsider.client.from("agent_threads").insert({ channel: "webchat", external_id: "someone-else", user_id: member.id })).error).not.toBeNull();
+    // An outsider can't attach a thread to a group they're not in, or write someone else's thread.
+    expect((await outsider.client.from("agent_threads").insert({ channel: "webchat", user_id: outsider.id, group_id: groupId })).error).not.toBeNull();
+    expect((await outsider.client.from("agent_threads").update({ last_agent_message: "x" }).eq("user_id", member.id).select()).data).toEqual([]);
+    expect((await outsider.client.from("agent_threads").insert({ channel: "imessage", user_id: member.id })).error).not.toBeNull();
+  });
+
+  it("an outsider's own thread row can't take over anyone else's conversation (QA H1)", async () => {
+    // Threads are keyed by owner, so the only row an outsider can write is their own.
+    done(await outsider.client.from("agent_threads").insert({ channel: "imessage", user_id: outsider.id }));
+    const rows = ok(await admin.from("agent_threads").select("user_id").eq("channel", "imessage").eq("user_id", member.id));
+    expect(rows).toEqual([]);
+    done(await member.client.from("agent_threads").insert({ channel: "imessage", user_id: member.id, last_agent_message: "hi" }));
   });
 });
 

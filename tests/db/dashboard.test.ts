@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createUser, done, ok, type TestUser } from "./helpers";
+import { createUser, done, ok, type TestUser, approveJoin } from "./helpers";
 import type { Actor } from "@/lib/core/actor";
 import { createGroup, joinGroup } from "@/lib/core/groups";
 import { getDashboard } from "@/lib/core/dashboard";
@@ -17,7 +17,7 @@ beforeAll(async () => {
   [org, member, outsider] = await Promise.all([createUser("dorg"), createUser("dmember"), createUser("doutsider")]);
   groupId = await createGroup(actor(org), "Dashboard test");
   const token = ok(await org.client.from("group_invites").select("token").eq("group_id", groupId).single()).token;
-  await joinGroup(actor(member), token);
+  await approveJoin((await joinGroup(actor(member), token)).groupId, member.id);
   done(await member.client.from("profiles").update({ display_name: "Max" }).eq("user_id", member.id));
 });
 

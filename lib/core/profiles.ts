@@ -25,6 +25,8 @@ export interface MyProfile {
   citizenshipCountry: string | null;
   visaNote: string | null;
   budgetComfort: Tables["profile_details"]["Row"]["budget_comfort"];
+  pace: Tables["profiles"]["Row"]["pace"];
+  accessibilityNote: string | null;
   loyalty: { id: string; program: string; balance: number }[];
   cards: { id: string; product: string }[];
   complete: boolean;
@@ -55,6 +57,8 @@ export async function getMyProfile(actor: Actor): Promise<MyProfile> {
     citizenshipCountry: d.data!.citizenship_country,
     visaNote: d.data!.visa_note,
     budgetComfort: d.data!.budget_comfort,
+    pace: p.data!.pace,
+    accessibilityNote: d.data!.accessibility_note,
     loyalty: loyalty.data!,
     cards: cards.data!,
   };

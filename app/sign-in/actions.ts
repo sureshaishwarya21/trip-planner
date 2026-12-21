@@ -28,8 +28,17 @@ async function sendCode(_prev: SignInState, form: FormData): Promise<SignInState
     return { step: "email", email, error: "Enter a valid email address." };
   }
 
+  // From a text-message link: sign in to an account that already has this email, never create one.
+  const existingOnly = form.get("existing") === "1";
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: !existingOnly } });
+  if (error && existingOnly && (error.status === 422 || /signups? not allowed|not found/i.test(error.message))) {
+    return {
+      step: "email",
+      email,
+      error: "No account uses that email yet. Text LINK to get a sign-in link, then add your email on your profile.",
+    };
+  }
   if (error) {
     const tooMany = error.status === 429 || /rate limit|security purposes/i.test(error.message);
     return {

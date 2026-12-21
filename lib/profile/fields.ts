@@ -64,6 +64,8 @@ export const FIELD_SCHEMAS = {
     .refine((c) => c === null || COUNTRY_CODES.includes(c), "Pick a country from the list."),
   visa_note: freeText(500),
   budget_comfort: z.enum(["low", "medium", "high"]).nullable(),
+  pace: z.enum(["chill", "balanced", "packed"]).nullable(),
+  accessibility_note: freeText(500),
 } as const;
 
 export type ProfileField = keyof typeof FIELD_SCHEMAS;
@@ -85,6 +87,8 @@ export const FIELD_TABLE: Record<ProfileField, "profiles" | "profile_details" | 
   citizenship_country: "profile_details",
   visa_note: "profile_details",
   budget_comfort: "profile_details",
+  accessibility_note: "profile_details",
+  pace: "profiles",
   birth_year: "profile_private",
 };
 
@@ -112,11 +116,10 @@ export function daysInMonth(month: number): number {
   return [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
 }
 
-/** Mirrors public.profile_is_complete in the database. */
-export function isProfileComplete(p: {
-  displayName: string;
-  homeAirports: string[];
-  citizenshipCountry: string | null;
-}): boolean {
-  return p.displayName.trim().length > 0 && p.homeAirports.length > 0 && p.citizenshipCountry !== null;
+/**
+ * Mirrors public.profile_is_complete in the database. Citizenship isn't
+ * part of it: it's asked only for international trips (PM decision D3).
+ */
+export function isProfileComplete(p: { displayName: string; homeAirports: string[]; citizenshipCountry?: string | null }): boolean {
+  return p.displayName.trim().length > 0 && p.homeAirports.length > 0;
 }

@@ -6,6 +6,9 @@ import { requireActor } from "@/lib/auth/session";
 import { getMyProfile } from "@/lib/core/profiles";
 import { safeNext } from "@/lib/auth/paths";
 import { ProfileForm } from "@/app/profile/profile-form";
+import { AddEmail } from "@/app/profile/email/add-email";
+import { isPlaceholderEmail } from "@/lib/auth/email";
+import { Card } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Your profile" };
 
@@ -25,5 +28,16 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profile">["
   const actor = await requireActor("/profile");
   const profile = await getMyProfile(actor);
   const next = typeof params.next === "string" ? safeNext(params.next) : null;
-  return <ProfileForm initial={profile} next={next} welcome={params.welcome === "1"} />;
+  const { data: auth } = await actor.db.auth.getUser();
+  const needsEmail = !!auth.user?.email && isPlaceholderEmail(auth.user.email);
+  return (
+    <>
+      <ProfileForm initial={profile} next={next} welcome={params.welcome === "1"} />
+      {needsEmail && (
+        <Card>
+          <AddEmail />
+        </Card>
+      )}
+    </>
+  );
 }

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createUser, ok, type TestUser } from "./helpers";
+import { createUser, ok, type TestUser, approveJoin } from "./helpers";
 import type { Actor } from "@/lib/core/actor";
 import { joinGroup } from "@/lib/core/groups";
 import { addInvitees, confirmInvitees, listInvitees, removeInvitee } from "@/lib/core/invitees";
@@ -30,7 +30,7 @@ describe("starting a trip from the chat", () => {
 
   it("lets only organizers change the trip", async () => {
     const token = ok(await org.client.from("group_invites").select("token").eq("group_id", groupId).single()).token;
-    await joinGroup(actor(friend), token);
+    await approveJoin((await joinGroup(actor(friend), token)).groupId, friend.id);
     await expect(updateTrip(actor(friend), tripId, { name: "Hijack" })).rejects.toMatchObject({ code: "forbidden" });
   });
 });

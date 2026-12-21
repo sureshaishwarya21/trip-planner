@@ -2,7 +2,9 @@ import "server-only";
 import { type AgentContext, buildContext, renderContext } from "@/lib/agent/context";
 import type { Block, ModelClient, ModelMessage } from "@/lib/agent/model";
 import { prompts } from "@/lib/agent/prompts";
-import { DAILY_CAP, type SpendLog } from "@/lib/agent/spend";
+import { capMessage, type SpendLog } from "@/lib/agent/spend";
+import { modelTailor } from "@/lib/agent/tailor";
+import type { Tailor } from "@/lib/core/questions";
 import { setupOpening } from "@/lib/agent/templates";
 import { type Attachment, TOOL_SPECS, runTool } from "@/lib/agent/tools";
 import { AGENT_MAX_TOOL_ROUNDS } from "@/lib/config";
@@ -20,6 +22,8 @@ export interface AgentReply {
 export interface RunDeps {
   model: ModelClient;
   spend: SpendLog;
+  /** Tailors trip questions; defaults to the model-backed tailor. Tests pass their own. */
+  tailor?: Tailor | null;
   /** For tests; defaults to the prompt file. */
   systemPrompt?: string;
   today?: string;
@@ -33,7 +37,7 @@ export interface RunDeps {
  */
 export async function handlePrivateMessage(
   actor: Actor,
-  input: { channel: "webchat" | "imessage"; threadId: string; text: string; groupId?: string | null },
+  input: { channel: "webchat" | "imessage"; text: string; groupId?: string | null },
   deps: RunDeps,
 ): Promise<AgentReply> {
   const text = input.text.trim().slice(0, MAX_MESSAGE_CHARS);
@@ -43,7 +47,7 @@ export async function handlePrivateMessage(
     .from("agent_threads")
     .select("group_id, last_agent_message")
     .eq("channel", input.channel)
-    .eq("external_id", input.threadId)
+    .eq("user_id", actor.userId)
     .maybeSingle();
   if (error) throw fromDbError(error);
 
@@ -51,8 +55,10 @@ export async function handlePrivateMessage(
   let ctx = await buildContext(actor, { channel: input.channel, focusGroupId, lastAgentMessage: thread?.last_agent_message ?? null });
   focusGroupId = ctx.group?.id ?? null;
 
-  if ((await deps.spend.runsToday(focusGroupId, actor.userId)) >= DAILY_CAP) {
-    return { text: "I've hit my limit for today. Try again tomorrow, or use the web app in the meantime.", attachments: [] };
+  const cap = await deps.spend.capReached(focusGroupId, actor.userId);
+  if (cap) {
+    await deps.spend.capHit(cap, focusGroupId, actor.userId);
+    return { text: capMessage(cap), attachments: [] };
   }
 
   const attachments: Attachment[] = [];
@@ -71,12 +77,11 @@ export async function handlePrivateMessage(
   const { error: saveError } = await actor.db.from("agent_threads").upsert(
     {
       channel: input.channel,
-      external_id: input.threadId,
       user_id: actor.userId,
       group_id: focusGroupId,
       last_agent_message: finalText.slice(0, 2000),
     },
-    { onConflict: "channel,external_id" },
+    { onConflict: "channel,user_id" },
   );
   if (saveError) throw fromDbError(saveError);
   return { text: finalText, attachments };
@@ -112,7 +117,17 @@ async function runLoop(
     for (const call of toolCalls) {
       let groupChanged = false;
       const r = await runTool(
-        { actor, ctx, userText: text, attach: (a) => attachments.push(a), setGroup: (gid) => { setGroup(gid); groupChanged = true; } },
+        {
+          actor,
+          ctx,
+          userText: text,
+          tailor: deps.tailor === null ? undefined : (deps.tailor ?? modelTailor(actor.userId, deps.spend, ctx.channel)),
+          attach: (a) => attachments.push(a),
+          setGroup: (gid) => {
+            setGroup(gid);
+            groupChanged = true;
+          },
+        },
         call.name,
         call.input,
       );
