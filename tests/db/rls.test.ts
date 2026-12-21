@@ -109,6 +109,17 @@ describe("lookup helpers", () => {
   });
 });
 
+describe("invite preview", () => {
+  it("shows the group name only to someone holding the token", async () => {
+    const [row] = ok(await outsider.client.rpc("invite_preview", { p_token: inviteToken }));
+    expect(row).toMatchObject({ group_id: groupId, group_name: "Cabin weekend", already_member: false, removed: false });
+    expect(ok(await outsider.client.rpc("invite_preview", { p_token: "deadbeef".repeat(4) }))).toEqual([]);
+    const [mine] = ok(await removed.client.rpc("invite_preview", { p_token: inviteToken }));
+    expect(mine.removed).toBe(true);
+    expect((await anonClient().rpc("invite_preview", { p_token: inviteToken })).error).not.toBeNull();
+  });
+});
+
 describe("a signed-out visitor", () => {
   it("can't read anything", async () => {
     const c = anonClient();

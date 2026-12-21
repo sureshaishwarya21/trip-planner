@@ -358,6 +358,11 @@ isOneToOne: false
               "group_id": string,"group_name": string
             }[]
                            },
+"invite_preview":
+{ Args: { "p_token": string }; Returns: {
+              "already_member": boolean,"group_id": string,"group_name": string,"removed": boolean
+            }[]
+                           },
 "is_group_member":
 { Args: { "p_group_id": string }; Returns: boolean
                            },

@@ -1,0 +1,48 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { refresh } from "next/cache";
+import { getActor } from "@/lib/auth/session";
+import { CoreError } from "@/lib/core/actor";
+import { createGroup, joinGroup } from "@/lib/core/groups";
+import { setRsvp, type Rsvp } from "@/lib/core/trips";
+
+async function requireActor() {
+  const actor = await getActor();
+  if (!actor) redirect("/sign-in");
+  return actor;
+}
+
+export async function createGroupAction(_prev: string | null, form: FormData): Promise<string | null> {
+  const actor = await requireActor();
+  let id: string;
+  try {
+    id = await createGroup(actor, String(form.get("name") ?? ""));
+  } catch (e) {
+    return e instanceof CoreError && e.code === "invalid" ? e.message : "Couldn't create the group. Try again.";
+  }
+  redirect(`/groups/${id}`);
+}
+
+export async function joinGroupAction(form: FormData): Promise<void> {
+  const actor = await requireActor();
+  const token = String(form.get("token") ?? "");
+  let id: string;
+  try {
+    id = await joinGroup(actor, token);
+  } catch {
+    redirect(`/join/${encodeURIComponent(token.slice(0, 80))}?error=1`);
+  }
+  redirect(`/groups/${id}`);
+}
+
+const RSVPS: Rsvp[] = ["in", "maybe", "out"];
+
+export async function rsvpAction(form: FormData): Promise<void> {
+  const actor = await requireActor();
+  const tripId = String(form.get("trip_id") ?? "");
+  const rsvp = String(form.get("rsvp") ?? "") as Rsvp;
+  if (!RSVPS.includes(rsvp)) return;
+  await setRsvp(actor, tripId, rsvp);
+  refresh();
+}

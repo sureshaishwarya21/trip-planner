@@ -72,3 +72,48 @@ export async function leaveGroup(actor: Actor, groupId: string): Promise<void> {
   const { error } = await actor.db.rpc("leave_group", { p_group_id: groupId });
   if (error) throw fromDbError(error);
 }
+
+export interface GroupDetail {
+  id: string;
+  name: string;
+  role: "organizer" | "member";
+  memberCount: number;
+}
+
+/** A group the actor belongs to, or null if they don't. */
+export async function getGroup(actor: Actor, groupId: string): Promise<GroupDetail | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(groupId)) return null;
+  const [group, role, members] = await Promise.all([
+    actor.db.from("groups").select("id, name").eq("id", groupId).maybeSingle(),
+    getRole(actor, groupId),
+    actor.db.from("group_members").select("user_id", { count: "exact", head: true }).eq("group_id", groupId),
+  ]);
+  if (group.error) throw fromDbError(group.error);
+  if (!group.data || !role) return null;
+  return { id: group.data.id, name: group.data.name, role, memberCount: members.count ?? 0 };
+}
+
+/** Organizers only: the group's shared invite token. */
+export async function getInviteToken(actor: Actor, groupId: string): Promise<string | null> {
+  const { data, error } = await actor.db.from("group_invites").select("token").eq("group_id", groupId).maybeSingle();
+  if (error) throw fromDbError(error);
+  return data?.token ?? null;
+}
+
+export interface InvitePreview {
+  groupId: string;
+  groupName: string;
+  alreadyMember: boolean;
+  removed: boolean;
+}
+
+/** What an invite link is for, shown before joining. */
+export async function previewInvite(actor: Actor, token: string): Promise<InvitePreview | null> {
+  if (!/^[0-9a-f]{16,128}$/.test(token)) return null;
+  const { data, error } = await actor.db.rpc("invite_preview", { p_token: token });
+  if (error) throw fromDbError(error);
+  const row = data[0];
+  return row
+    ? { groupId: row.group_id, groupName: row.group_name, alreadyMember: row.already_member, removed: row.removed }
+    : null;
+}
