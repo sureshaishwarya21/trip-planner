@@ -177,6 +177,8 @@ export function DesignGallery({ appName }: { appName: string }) {
         saved. Preview only, never in production.
       </p>
 
+      <LogoPanel />
+
       <nav aria-label="Directions" className="sticky top-0 z-10 -mx-4 mt-4 flex gap-2 overflow-x-auto bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         {THEMES.map((t) => (
           <a
@@ -637,5 +639,68 @@ function DashboardScreen({ appName }: { appName: string }) {
         </Card>
       </div>
     </div>
+  );
+}
+
+/* ---------- logo (PM's shapes, recolored into Trailhead) ---------- */
+
+function LogoPanel() {
+  const options = [
+    { id: "orange", label: "Option A: orange swoosh (default)" },
+    { id: "pine", label: "Option B: light pine swoosh" },
+  ];
+  return (
+    <section aria-labelledby="logo-heading" data-section="logo" className="mt-6 flex flex-col gap-4">
+      <h2 id="logo-heading" className="text-lg font-semibold">
+        Logo
+      </h2>
+      <p className="max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
+        Your logo&apos;s shapes, traced to SVG and recolored: pine green for the mark and wordmark, with the swoosh in either
+        orange or a lighter pine. Each has a light version for dark mode. The small mark is for the tab icon and anything under
+        about 40px tall.
+      </p>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {options.map((o) => (
+          <figure key={o.id} data-logo={o.id} className="m-0 overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800">
+            <figcaption className="px-4 pt-3 text-sm font-medium">{o.label}</figcaption>
+            <div className="mt-3 flex items-center justify-center bg-[#F6F3EC] px-6 py-8">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/brand/logo-${o.id}.svg`} alt={`Logo, ${o.label}, on sand`} className="h-16 w-auto sm:h-20" />
+            </div>
+            <div className="flex items-center justify-center bg-[#FCF9EF] px-6 py-6">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/brand/logo-${o.id}-cream.svg`} alt={`Logo, ${o.label}, on cream`} className="h-12 w-auto" />
+            </div>
+            <div className="flex items-center justify-center bg-[#0E1612] px-6 py-8">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/brand/logo-${o.id}-dark.svg`} alt={`Logo, ${o.label}, dark mode`} className="h-16 w-auto sm:h-20" />
+            </div>
+            <div className="flex items-center gap-3 border-t border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/brand/logo-${o.id}.svg`} alt="" className="h-9 w-auto dark:hidden" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/brand/logo-${o.id}-dark.svg`} alt="" className="hidden h-9 w-auto dark:block" />
+              <span className="text-xs text-zinc-500">in a page header, 36px tall</span>
+            </div>
+          </figure>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-end gap-4 rounded-2xl border border-zinc-200 bg-[#F6F3EC] p-4 dark:border-zinc-800">
+        {[96, 48, 32, 16].map((px) => (
+          <div key={px} className="flex flex-col items-center gap-1 text-[11px] text-zinc-600">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/mark-tile.svg" alt={`Mark, ${px}px`} style={{ width: px, height: px }} />
+            {px}px
+          </div>
+        ))}
+        <div className="flex flex-col items-center gap-1 text-[11px] text-zinc-600">
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#0E1612]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/mark-dark.svg" alt="Mark, dark mode" className="h-9 w-9" />
+          </span>
+          dark
+        </div>
+      </div>
+    </section>
   );
 }
