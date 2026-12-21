@@ -70,3 +70,26 @@ describe("what setup still needs", () => {
     expect(confirmSetupSchema({ international: true }).safeParse(f).success).toBe(false);
   });
 });
+
+import { groupPreferences } from "@/lib/trip/preferences";
+
+describe("group preferences panel", () => {
+  it("counts dietary needs, airports, pace, drivers and riders, and top activities", () => {
+    const qs = draftFromTemplates({ hasLodging: true, needsFlights: false, international: false });
+    const p = groupPreferences(
+      [
+        { dietary: ["Vegetarian"], homeAirports: ["SFO", "OAK"], pace: "chill", answers: { driving: { choices: ["Driving, have room for others"] }, activities: { choices: ["Hiking", "Board games"] } } },
+        { dietary: ["Vegetarian", "Nut allergy"], homeAirports: ["SFO"], pace: "packed", answers: { driving: { choices: ["Need a ride"] }, activities: { choices: ["Hiking"] } } },
+        { dietary: [], homeAirports: [], pace: null, answers: {} },
+      ],
+      qs,
+    );
+    expect(p.dietary).toEqual([{ label: "Vegetarian", count: 2 }, { label: "Nut allergy", count: 1 }]);
+    expect(p.noDietary).toBe(1);
+    expect(p.airports[0]).toEqual({ label: "SFO", count: 2 });
+    expect(p.pace).toEqual({ chill: 1, balanced: 0, packed: 1, unknown: 1 });
+    expect(p.driving).toEqual({ drivers: 1, seatsOffered: 1, riders: 1, own: 0 });
+    expect(p.activities[0]).toEqual({ label: "Hiking", count: 2 });
+    expect(JSON.stringify(p)).not.toMatch(/Sam|Ana/);
+  });
+});

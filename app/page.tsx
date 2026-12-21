@@ -44,9 +44,9 @@ async function HomeContent() {
         <ul className="flex flex-col gap-3">
           {groups.map((g) => (
             <li key={g.id}>
-              <Link href={`/groups/${g.id}`} className="block rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
+              <Link href={`/groups/${g.id}`} className="block rounded-[20px] border border-line p-4">
                 <span className="font-medium">{g.name}</span>
-                {g.role === "organizer" ? <span className="ml-2 text-sm text-zinc-500">Organizer</span> : null}
+                {g.role === "organizer" ? <span className="ml-2 text-sm text-muted">Organizer</span> : null}
               </Link>
             </li>
           ))}

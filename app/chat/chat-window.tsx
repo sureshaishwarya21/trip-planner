@@ -55,7 +55,7 @@ export function ChatWindow({ appName, groupId }: { appName: string; groupId: str
           <li key={line.id} className={line.from === "me" ? "self-end max-w-[85%]" : "self-start max-w-[85%]"}>
             <p
               aria-label={line.from === "me" ? "You said" : `${appName} said`}
-              className={`whitespace-pre-wrap rounded-2xl px-4 py-2 ${line.from === "me" ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : "bg-zinc-100 dark:bg-zinc-800"}`}
+              className={`whitespace-pre-wrap rounded-2xl px-4 py-2 ${line.from === "me" ? "bg-me-bubble text-on-me-bubble" : "bg-surface-2"}`}
             >
               {line.text}
             </p>

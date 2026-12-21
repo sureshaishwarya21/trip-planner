@@ -6,6 +6,7 @@ import { Muted, Page } from "@/components/ui";
 import { requireActor } from "@/lib/auth/session";
 import { getGroup } from "@/lib/core/groups";
 import { getMyProfile } from "@/lib/core/profiles";
+import { getApprovedQuestions, getMyTripAnswers } from "@/lib/core/questions";
 import { getSetupDraft } from "@/lib/core/setup";
 import { getActiveTrip } from "@/lib/core/trips";
 import { SetupForm } from "@/app/setup/[groupId]/setup-form";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Check your setup" };
 
 export default function SetupPage(props: PageProps<"/setup/[groupId]">) {
   return (
-    <Page>
+    <Page width="wide">
       <Header signedIn />
       <Suspense fallback={<Muted>Loading...</Muted>}>
         <Setup {...props} />
@@ -39,12 +40,15 @@ async function Setup({ params }: PageProps<"/setup/[groupId]">) {
       .maybeSingle();
     if (data) payingFor = { payingFor: data.paying_for, names: data.paying_for_names, coveredBy: data.covered_by };
   }
+  const [questions, savedAnswers] = trip ? await Promise.all([getApprovedQuestions(actor, trip), getMyTripAnswers(actor, trip.id)]) : [[], {}];
 
   // What the chat understood wins over what's already saved; everything stays editable.
   return (
     <SetupForm
       groupId={group.id}
       tripName={trip?.name ?? group.name}
+      international={!!trip?.international}
+      questions={questions}
       initial={{
         display_name: draft.display_name ?? profile.displayName,
         home_airports: draft.home_airports ?? profile.homeAirports,
@@ -55,6 +59,9 @@ async function Setup({ params }: PageProps<"/setup/[groupId]">) {
         citizenship_country: profile.citizenshipCountry,
         visa_note: profile.visaNote ?? "",
         budget_comfort: profile.budgetComfort,
+        pace: draft.pace !== undefined ? draft.pace : profile.pace,
+        accessibility_note: profile.accessibilityNote ?? "",
+        trip_answers: { ...savedAnswers, ...draft.trip_answers },
         paying_for: draft.paying_for ?? payingFor.payingFor ?? "self",
         paying_for_names: draft.paying_for_names ?? payingFor.names,
         covered_by: draft.covered_by ?? payingFor.coveredBy,

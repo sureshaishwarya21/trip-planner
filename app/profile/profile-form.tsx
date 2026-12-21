@@ -41,7 +41,7 @@ export function ProfileForm({ initial, next, welcome }: { initial: MyProfile; ne
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Your profile</h1>
-        <p className="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+        <p className="mt-1 text-sm leading-6 text-muted">
           {`${welcome ? "You're in. " : ""}Fill this once and every group you're in can use it. Everything saves as you go.`}
         </p>
       </div>
@@ -49,7 +49,7 @@ export function ProfileForm({ initial, next, welcome }: { initial: MyProfile; ne
       <div
         role="status"
         className={`rounded-xl px-4 py-3 text-sm ${
-          complete ? "bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" : "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+          complete ? "bg-good-bg text-ink" : "bg-warn-bg text-warn"
         }`}
       >
         {complete
@@ -107,7 +107,7 @@ function Section({ title, note, children }: { title: string; note: string; child
     <section className="flex flex-col gap-5">
       <div>
         <h2 className="text-lg font-semibold">{title}</h2>
-        <p className="text-sm text-zinc-500">{note}</p>
+        <p className="text-sm text-muted">{note}</p>
       </div>
       {children}
     </section>
@@ -133,7 +133,7 @@ function BirthdayField(props: {
   return (
     <fieldset className="flex flex-col gap-1.5">
       <legend className="mb-1.5 text-sm font-medium">Birthday</legend>
-      <p className="mb-1 text-xs text-zinc-500">Month and day are shared with your group. The year is just for you.</p>
+      <p className="mb-1 text-xs text-muted">Month and day are shared with your group. The year is just for you.</p>
       <div className="grid grid-cols-[2fr_1fr_1.3fr] gap-2">
         <select aria-label="Birth month" value={month ?? ""} className={selectClass}
           onChange={(e) => update(e.target.value ? Number(e.target.value) : null, e.target.value ? day : null)}>
@@ -152,8 +152,8 @@ function BirthdayField(props: {
             props.onSaveYear(v ? Number(v) : null);
           }} />
       </div>
-      {month !== null && day === null ? <p className="text-xs text-zinc-500">Pick a day too.</p> : null}
-      {month === null && day !== null ? <p className="text-xs text-zinc-500">Pick a month too.</p> : null}
+      {month !== null && day === null ? <p className="text-xs text-muted">Pick a day too.</p> : null}
+      {month === null && day !== null ? <p className="text-xs text-muted">Pick a month too.</p> : null}
       <StatusLine status={props.status.state === "idle" ? props.yearStatus : props.status} />
     </fieldset>
   );
@@ -173,9 +173,9 @@ function LoyaltyField({ initial, status, save }: {
       {items.length ? (
         <ul className="flex flex-col gap-1 text-sm">
           {items.map((i) => (
-            <li key={i.id} className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2 dark:bg-zinc-900">
+            <li key={i.id} className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2">
               <span>{i.program}: {i.balance.toLocaleString("en-US")}</span>
-              <button type="button" className="text-zinc-500 underline" onClick={() => {
+              <button type="button" className="text-muted underline" onClick={() => {
                 setItems(items.filter((x) => x.id !== i.id));
                 save("loyalty", null, () => removeLoyaltyAction(i.id));
               }}>
@@ -190,7 +190,7 @@ function LoyaltyField({ initial, status, save }: {
           className={inputClass} onChange={(e) => setProgram(e.target.value)} />
         <input aria-label="Points balance" inputMode="numeric" placeholder="Points" value={balance}
           className={inputClass} onChange={(e) => setBalance(e.target.value.replace(/[^\d]/g, ""))} />
-        <button type="button" className="rounded-xl border border-zinc-300 px-3 text-sm font-medium dark:border-zinc-700"
+        <button type="button" className="rounded-xl border border-line px-3 text-sm font-medium"
           onClick={() => {
             if (!program.trim() || !balance) return;
             const temp = { id: `new-${Date.now()}`, program: program.trim(), balance: Number(balance) };
@@ -239,7 +239,7 @@ function CardsField({ initial, status, save }: {
       <div className="mt-1 flex gap-2">
         <input aria-label="Other card name" placeholder="Other card (name only)" value={other} maxLength={80}
           className={inputClass} onChange={(e) => setOther(e.target.value)} />
-        <button type="button" className="shrink-0 rounded-xl border border-zinc-300 px-4 text-sm font-medium dark:border-zinc-700"
+        <button type="button" className="shrink-0 rounded-xl border border-line px-4 text-sm font-medium"
           onClick={() => { if (other.trim() && !held.includes(other.trim())) toggle(other.trim()); setOther(""); }}>
           Add
         </button>

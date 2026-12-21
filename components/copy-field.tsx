@@ -10,7 +10,7 @@ export function CopyField({ value, label }: { value: string; label: string }) {
       <input aria-label={label} readOnly value={value} className={`${inputClass} text-sm`} onFocus={(e) => e.target.select()} />
       <button
         type="button"
-        className="shrink-0 rounded-xl border border-zinc-300 px-4 text-sm font-medium dark:border-zinc-700"
+        className="shrink-0 rounded-xl border border-line px-4 text-sm font-medium"
         onClick={async () => {
           await navigator.clipboard.writeText(value);
           setCopied(true);

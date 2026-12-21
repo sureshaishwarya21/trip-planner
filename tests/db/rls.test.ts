@@ -231,8 +231,8 @@ describe("an organizer", () => {
   it("sees who has finished their profile, as a yes or no only", async () => {
     const rows = ok(await organizer.client.rpc("profile_completion_for_group", { p_group_id: groupId })) as Array<{ display_name: string; is_complete: boolean }>;
     const byName = Object.fromEntries(rows.map((r) => [r.display_name, r.is_complete]));
-    // Max has a name, airports, and citizenship; Olivia has no citizenship yet.
-    expect(byName).toEqual({ Max: true, Olivia: false });
+    // Both have a name and airports; citizenship no longer counts (D3).
+    expect(byName).toEqual({ Max: true, Olivia: true });
   });
 
   it("can't leave while they're the only organizer", async () => {
@@ -366,11 +366,11 @@ describe("leaving a group", () => {
 });
 
 describe("profile completion", () => {
-  it("stamps completed_at the first time the profile is complete", async () => {
+  it("stamps completed_at the first time the profile is complete: a name and an airport (D3)", async () => {
     const u = await createUser("completion");
-    done(await u.client.from("profiles").update({ display_name: "Ana", home_airports: ["LAX"] }).eq("user_id", u.id));
+    done(await u.client.from("profiles").update({ display_name: "Ana" }).eq("user_id", u.id));
     expect(ok(await u.client.from("profiles").select("completed_at").eq("user_id", u.id).single()).completed_at).toBeNull();
-    done(await u.client.from("profile_details").update({ citizenship_country: "MX" }).eq("user_id", u.id));
+    done(await u.client.from("profiles").update({ home_airports: ["LAX"] }).eq("user_id", u.id));
     expect(ok(await u.client.from("profiles").select("completed_at").eq("user_id", u.id).single()).completed_at).not.toBeNull();
   });
 

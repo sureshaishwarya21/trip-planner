@@ -57,7 +57,7 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
       </div>
 
       {!profileDone ? (
-        <Card className="flex flex-col gap-3 border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950">
+        <Card className="flex flex-col gap-3 border-accent bg-warn-bg">
           <p className="text-sm">Your group needs your profile: your name, home airport, and citizenship take about a minute.</p>
           <ButtonLink href={`/profile?next=${encodeURIComponent(`/groups/${group.id}`)}`}>Finish your profile</ButtonLink>
         </Card>
@@ -85,8 +85,8 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
                   aria-pressed={mine === r}
                   className={`rounded-xl border px-3 py-2 text-sm font-medium ${
                     mine === r
-                      ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900"
-                      : "border-zinc-300 dark:border-zinc-700"
+                      ? "border-primary bg-primary text-on-primary"
+                      : "border-line"
                   }`}
                 >
                   {r === "in" ? "I'm in" : r === "maybe" ? "Maybe" : "Can't go"}
@@ -109,14 +109,14 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
               <h3 className="mb-2 text-sm font-medium">Booked</h3>
               <ul className="flex flex-col gap-2 text-sm">
                 {bookings.map((b) => (
-                  <li key={b.id} className="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900">
+                  <li key={b.id} className="rounded-xl bg-surface-2 p-3">
                     <p className="font-medium">{b.name}</p>
-                    <p className="text-zinc-600 dark:text-zinc-400">
+                    <p className="text-muted">
                       {b.start_date && b.end_date ? `${formatDateRange(b.start_date, b.end_date)} · ` : ""}
                       {b.total_cost_minor !== null && b.currency ? formatMinor(b.total_cost_minor, b.currency) : ""}
                     </p>
                     {b.confirmationCode ? (
-                      <p className="text-zinc-600 dark:text-zinc-400">Confirmation: {b.confirmationCode}</p>
+                      <p className="text-muted">Confirmation: {b.confirmationCode}</p>
                     ) : null}
                   </li>
                 ))}
@@ -170,7 +170,7 @@ function RsvpRow({ label, people }: { label: string; people: RsvpPerson[] }) {
   if (people.length === 0) return null;
   return (
     <div>
-      <dt className="text-zinc-500">
+      <dt className="text-muted">
         {label} ({people.length})
       </dt>
       <dd>{people.map((p) => p.displayName).join(", ")}</dd>

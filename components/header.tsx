@@ -1,19 +1,24 @@
 import Link from "next/link";
-import { APP_NAME } from "@/lib/config";
+import { Logo } from "@/components/logo";
 import { signOut } from "@/app/sign-in/actions";
 
 export function Header({ signedIn }: { signedIn: boolean }) {
   return (
-    <header className="flex items-center justify-between">
-      <Link href="/" className="text-lg font-semibold tracking-tight">
-        {APP_NAME}
+    <header className="flex items-center justify-between gap-4">
+      <Link href="/" aria-label="Home" className="-m-1 rounded-lg p-1">
+        <Logo height={30} />
       </Link>
       {signedIn ? (
-        <form action={signOut}>
-          <button type="submit" className="text-sm text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400">
-            Sign out
-          </button>
-        </form>
+        <nav aria-label="Account" className="flex items-center gap-5 text-sm">
+          <Link href="/profile" className="text-muted underline-offset-4 hover:underline">
+            Profile
+          </Link>
+          <form action={signOut}>
+            <button type="submit" className="text-muted underline-offset-4 hover:underline">
+              Sign out
+            </button>
+          </form>
+        </nav>
       ) : null}
     </header>
   );

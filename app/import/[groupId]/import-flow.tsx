@@ -71,7 +71,7 @@ export function ImportFlow({ groupId, groupName, trip }: { groupId: string; grou
         </label>
         <textarea id="paste" rows={10} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)}
           className={`${inputClass} text-sm`} placeholder="Paste the confirmation email or listing here" />
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted">
           We read this once to fill in the form, then throw it away. Nothing is saved until you confirm.
         </p>
         {error ? <ErrorText>{error}</ErrorText> : null}
@@ -113,14 +113,14 @@ export function ImportFlow({ groupId, groupName, trip }: { groupId: string; grou
         <h1 className="text-2xl font-semibold tracking-tight">Check the details</h1>
         <Muted>Fix anything that&apos;s wrong. Nothing is saved until you confirm.</Muted>
       </div>
-      {notice ? <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">{notice}</p> : null}
+      {notice ? <p role="status" className="rounded-xl bg-warn-bg px-4 py-3 text-sm text-warn">{notice}</p> : null}
 
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-sm font-medium">Type</legend>
         <div className="flex flex-wrap gap-2">
           {BOOKING_KINDS.map((k) => (
             <button key={k} type="button" aria-pressed={form.kind === k} onClick={() => set("kind", k)}
-              className={`rounded-full border px-3 py-1.5 text-sm ${form.kind === k ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900" : "border-zinc-300 dark:border-zinc-700"}`}>
+              className={`rounded-full border px-3 py-1.5 text-sm ${form.kind === k ? "border-primary bg-primary text-on-primary" : "border-line"}`}>
               {KIND_LABELS[k]}
             </button>
           ))}
@@ -148,7 +148,7 @@ export function ImportFlow({ groupId, groupName, trip }: { groupId: string; grou
         </Field>
       </div>
       {outside && trip?.start_date && trip.end_date ? (
-        <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+        <p role="status" className="rounded-xl bg-warn-bg px-4 py-3 text-sm text-warn">
           These dates fall outside the trip ({formatDateRange(trip.start_date, trip.end_date)}). You can still save it.
         </p>
       ) : null}
@@ -189,7 +189,7 @@ export function ImportFlow({ groupId, groupName, trip }: { groupId: string; grou
       </Field>
 
       {error ? <ErrorText>{error}</ErrorText> : null}
-      {needsDates ? <p className="text-sm text-zinc-600 dark:text-zinc-400">Add the start and end dates to confirm.</p> : null}
+      {needsDates ? <p className="text-sm text-muted">Add the start and end dates to confirm.</p> : null}
       <button type="button" disabled={pending || needsDates} onClick={confirm} className={buttonClass}>
         {pending ? "Saving..." : "Confirm and save"}
       </button>
@@ -206,9 +206,9 @@ function Field({ label, found, hint, children }: { label: string; found: boolean
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2">
         <label htmlFor={id} className="text-sm font-medium">{label}</label>
-        {!found ? <span className="text-xs text-zinc-500">Not found</span> : null}
+        {!found ? <span className="text-xs text-muted">Not found</span> : null}
       </div>
-      {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
+      {hint ? <p className="text-xs text-muted">{hint}</p> : null}
       {children(id)}
     </div>
   );

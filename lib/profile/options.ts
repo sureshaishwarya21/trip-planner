@@ -102,6 +102,12 @@ export const SKI_OPTIONS = [
   { value: "both", label: "Both" },
 ] as const;
 
+export const PACE_OPTIONS = [
+  { value: "chill", label: "Chill" },
+  { value: "balanced", label: "Balanced" },
+  { value: "packed", label: "Packed" },
+] as const;
+
 export const BUDGET_OPTIONS = [
   { value: "low", label: "Keep it cheap" },
   { value: "medium", label: "Middle of the road" },

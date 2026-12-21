@@ -11,7 +11,7 @@ export type ConfirmResult = { ok: true } | { ok: false; error: string };
 
 export async function confirmSetupAction(groupId: string, form: ConfirmSetupInput): Promise<ConfirmResult> {
   const actor = await getActor();
-  if (!actor) return { ok: false, error: `You've been signed out. Text ${APP_NAME} "link" for a new link.` };
+  if (!actor) return { ok: false, error: `You've been signed out. Text LINK to ${APP_NAME} for a new link.` };
   try {
     const { displayName } = await confirmSetup(actor, groupId, form);
     try {

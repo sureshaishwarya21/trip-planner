@@ -6,6 +6,8 @@ export interface Invitee {
   name: string;
   phone: string;
   confirmed: boolean;
+  /** Set once they've texted in with the group's code. */
+  joinedUserId: string | null;
 }
 
 /** Organizers only: adds people by name and number. Duplicates by number are updated. */
@@ -27,11 +29,11 @@ export async function addInvitees(actor: Actor, groupId: string, people: { name:
 export async function listInvitees(actor: Actor, groupId: string): Promise<Invitee[]> {
   const { data, error } = await actor.db
     .from("invitees")
-    .select("id, name, phone, confirmed_at")
+    .select("id, name, phone, confirmed_at, joined_user_id")
     .eq("group_id", groupId)
     .order("created_at");
   if (error) throw fromDbError(error);
-  return data.map((r) => ({ id: r.id, name: r.name, phone: r.phone, confirmed: r.confirmed_at !== null }));
+  return data.map((r) => ({ id: r.id, name: r.name, phone: r.phone, confirmed: r.confirmed_at !== null, joinedUserId: r.joined_user_id }));
 }
 
 export async function removeInvitee(actor: Actor, groupId: string, phone: string): Promise<void> {

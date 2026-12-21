@@ -18,7 +18,7 @@ function Steps({ next, existingOnly, onRestart }: { next: string; existingOnly: 
     return (
       <div className="flex flex-col gap-4">
         <Muted>
-          We sent a 6-digit code to <strong className="text-zinc-900 dark:text-zinc-100">{sent.email}</strong>. It can
+          We sent a 6-digit code to <strong className="text-ink">{sent.email}</strong>. It can
           take a minute, and the first one may land in spam.
         </Muted>
         <form action={act} className="flex flex-col gap-3">
