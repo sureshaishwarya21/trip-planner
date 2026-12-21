@@ -39,6 +39,8 @@ beforeAll(async () => {
   done(await member.client.from("profiles").update({ display_name: "Max", home_airports: ["JFK", "EWR"], birth_month: 3, birth_day: 14, ski: "snowboard", activities: ["hiking"], dietary: ["vegetarian"] }).eq("user_id", member.id));
   done(await member.client.from("profile_details").update({ phone: "+15555550100", citizenship_country: "US", visa_note: "none needed", budget_comfort: "low" }).eq("user_id", member.id));
   done(await member.client.from("profile_private").update({ birth_year: 1996 }).eq("user_id", member.id));
+  // The member confirmed setup for this group, which shares the organizer tier with its organizers.
+  done(await member.client.from("private_shares").insert({ user_id: member.id, group_id: groupId }));
   done(await member.client.from("loyalty_accounts").insert({ user_id: member.id, program: "United MileagePlus", balance: 42000 }));
   done(await member.client.from("cards_held").insert({ user_id: member.id, product: "Chase Sapphire Preferred" }));
   done(await outsider.client.from("profiles").update({ display_name: "Nobody" }).eq("user_id", outsider.id));
@@ -153,6 +155,18 @@ describe("profile visibility tiers, field by field", () => {
   it("organizers see a member's phone, citizenship, visa note, and budget", async () => {
     const row = ok(await organizer.client.from("profile_details").select("*").eq("user_id", member.id).single());
     expect(row).toMatchObject({ phone: "+15555550100", citizenship_country: "US", visa_note: "none needed", budget_comfort: "low" });
+  });
+
+  it("the organizer tier is shared per group: another group's organizer can't read it, even after the person joins (QA C1)", async () => {
+    const otherGroup = ok(await outsider.client.rpc("create_group", { p_name: "Someone else's trip" }));
+    const otherToken = ok(await outsider.client.from("group_invites").select("token").eq("group_id", otherGroup).single()).token;
+    ok(await member.client.rpc("join_group", { p_token: otherToken }));
+    expect(ok(await outsider.client.from("profile_details").select("*").eq("user_id", member.id))).toEqual([]);
+    // Sharing with a group you're not in is refused.
+    const bad = await outsider.client.from("private_shares").insert({ user_id: member.id, group_id: otherGroup });
+    expect(bad.error).not.toBeNull();
+    // Tidy up so later tests see the member in one group.
+    done(await member.client.rpc("leave_group", { p_group_id: otherGroup }));
   });
 
   it("only the person sees their birth year, loyalty programs, and cards", async () => {

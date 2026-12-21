@@ -13,6 +13,8 @@ beforeAll(async () => {
   const groupId = await createGroup(actor(org), "Profiles test");
   const token = ok(await org.client.from("group_invites").select("token").eq("group_id", groupId).single()).token;
   await joinGroup(actor(ana), token);
+  // As if Ana confirmed setup for this group, which shares her organizer tier with it.
+  ok(await ana.client.from("private_shares").insert({ user_id: ana.id, group_id: groupId }).select());
 });
 
 describe("saving a profile field by field", () => {

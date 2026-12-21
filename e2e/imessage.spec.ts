@@ -33,6 +33,6 @@ test("the iMessage webhook checks its secret, replies in the thread, and honors 
 test("the intro link opens a page that starts a text to Quorum", async ({ page }) => {
   await page.goto("/text/abcdef1234567890");
   const text = page.getByRole("link", { name: "Text Quorum" });
-  await expect(text).toHaveAttribute("href", /^sms:\+15550000000&body=Hi%20Quorum%2C%20set%20me%20up$/);
+  await expect(text).toHaveAttribute("href", /^sms:\+15550000000&body=Hi%20Quorum%2C%20set%20me%20up.%20Code%20abcdef1234567890$/);
   await expect(page.getByRole("link", { name: "Set up on the web instead" })).toHaveAttribute("href", "/join/abcdef1234567890");
 });

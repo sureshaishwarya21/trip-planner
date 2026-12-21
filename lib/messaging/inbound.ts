@@ -19,7 +19,7 @@ export interface InboundDeps {
   now?: Date;
 }
 
-export type InboundOutcome = "duplicate" | "stale" | "ignored" | "dropped" | "opted_out" | "opted_in" | "link" | "replied" | "group_later";
+export type InboundOutcome = "duplicate" | "stale" | "ignored" | "dropped" | "opted_out" | "opted_in" | "link" | "replied" | "group_later" | "not_listed" | "invite_pending";
 
 /**
  * Handles one verified iMessage. Nothing the person wrote is stored or
@@ -63,7 +63,15 @@ export async function handleIncoming(msg: IncomingMessage, deps: InboundDeps): P
 
   const { userId } = await userIdForPhone(phone);
   const actor = await actorFor(userId);
-  await joinInvitedGroups(actor, phone);
+  const join = await joinInvitedGroups(actor, phone, inviteCodes(msg.text));
+  if (join === "not_listed") {
+    await deps.channel.sendPrivate(phone, "This number isn't on that trip's list yet. Ask your organizer to add it, then tap the link again.");
+    return "not_listed";
+  }
+  if (join === "pending") {
+    await deps.channel.sendPrivate(phone, `You've been invited to a trip on ${APP_NAME}. To join, tap the link in your group chat and send the text it opens.`);
+    return "invite_pending";
+  }
 
   if (isLinkRequest(msg.text)) {
     const token = await issueLinkToken(userId, "/");
@@ -71,7 +79,7 @@ export async function handleIncoming(msg: IncomingMessage, deps: InboundDeps): P
     return "link";
   }
 
-  let text = msg.text;
+  let text = withoutInviteCodes(msg.text);
   if (msg.mediaUrl) {
     const card = await deps.channel.fetchText(msg.mediaUrl).catch(() => null);
     const contacts = card ? contactsFromVcard(card) : [];
@@ -97,22 +105,57 @@ async function firstDelivery(messageId: string, now: Date): Promise<boolean> {
   return (data ?? []).length > 0;
 }
 
+// A group's invite token, which the /text page puts in the first text it opens.
+const INVITE_CODE = /\b[0-9a-f]{36}\b/gi;
+
+function inviteCodes(text: string): string[] {
+  return [...new Set((text.match(INVITE_CODE) ?? []).map((c) => c.toLowerCase()))].slice(0, 3);
+}
+
+/** The code is for routing only; the model never sees it. */
+function withoutInviteCodes(text: string): string {
+  return text.replace(/[\s(]*\bcode:?\s*[0-9a-f]{36}\b\)?/gi, "").replace(INVITE_CODE, "").trim();
+}
+
 /**
- * A number the organizer put on a confirmed invite list joins that group the
- * first time it texts. A forwarded link alone never adds anyone.
+ * Joins a group only when both hold: the person's own text carries that
+ * group's code (they tapped its link and sent the text it opened), and the
+ * organizer put this number on the group's confirmed invite list. Being on a
+ * list alone never adds anyone, so nobody can pull a number into a group they
+ * didn't choose (QA finding C1); a forwarded link alone never adds anyone either.
+ *
+ * "pending": no code, the person is in no group yet, but a list includes them.
  */
-async function joinInvitedGroups(actor: Actor, phone: string): Promise<void> {
+async function joinInvitedGroups(actor: Actor, phone: string, codes: string[]): Promise<"joined" | "not_listed" | "pending" | "none"> {
   const admin = createAdminClient();
-  const { data: invites } = await admin.from("invitees").select("id, group_id").eq("phone", phone).not("confirmed_at", "is", null);
-  if (!invites?.length) return;
   const mine = new Set((await listMyGroups(actor)).map((g) => g.id));
-  for (const inv of invites) {
-    if (mine.has(inv.group_id)) continue;
-    const { data: invite } = await admin.from("group_invites").select("token").eq("group_id", inv.group_id).maybeSingle();
-    if (!invite) continue;
-    await joinGroup(actor, invite.token);
-    await admin.from("invitees").update({ joined_user_id: actor.userId }).eq("id", inv.id);
+  if (!codes.length) {
+    if (mine.size) return "none";
+    const { data: invites } = await admin.from("invitees").select("id").eq("phone", phone).not("confirmed_at", "is", null).is("joined_user_id", null).limit(1);
+    return invites?.length ? "pending" : "none";
   }
+  let joined = false;
+  let unlisted = false;
+  for (const code of codes) {
+    const { data: invite } = await admin.from("group_invites").select("group_id, token").eq("token", code).maybeSingle();
+    if (!invite) continue;
+    const { data: listed } = await admin
+      .from("invitees")
+      .select("id")
+      .eq("group_id", invite.group_id)
+      .eq("phone", phone)
+      .not("confirmed_at", "is", null)
+      .maybeSingle();
+    if (!listed) {
+      if (!mine.has(invite.group_id)) unlisted = true;
+      continue;
+    }
+    if (!mine.has(invite.group_id)) await joinGroup(actor, invite.token);
+    await admin.from("invitees").update({ joined_user_id: actor.userId }).eq("id", listed.id);
+    joined = true;
+  }
+  if (joined) return "joined";
+  return unlisted ? "not_listed" : "none";
 }
 
 /** STOP: the number goes on the opt-out list and the person leaves every group they're in. */

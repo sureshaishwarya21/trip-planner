@@ -287,6 +287,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"private_shares": {
+                  Row: {
+                    "created_at": string,"group_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"group_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"group_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "private_shares_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profile_details": {
                   Row: {
                     "budget_comfort": Database["public"]['Enums']["budget_band"] | null,"citizenship_country": string | null,"phone": string | null,"updated_at": string,"user_id": string,"visa_note": string | null
@@ -486,6 +506,9 @@ isOneToOne: false
 { Args: { "p_group_id": string }; Returns: string
                            },
 "shares_group_with":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
+"shares_private_with_me":
 { Args: { "p_user_id": string }; Returns: boolean
                            },
 "trip_group":

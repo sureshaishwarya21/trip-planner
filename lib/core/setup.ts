@@ -77,6 +77,12 @@ export async function confirmSetup(
     await saveProfileField(actor, field, input[field]);
   }
 
+  // Confirming here is what lets this group's organizers see the private fields (QA finding C1).
+  const share = await actor.db
+    .from("private_shares")
+    .upsert({ user_id: actor.userId, group_id: groupId }, { onConflict: "user_id,group_id", ignoreDuplicates: true });
+  if (share.error) throw fromDbError(share.error);
+
   const trip = await getActiveTrip(actor, groupId);
   if (trip) {
     const { error } = await actor.db.from("trip_members").upsert(

@@ -25,8 +25,9 @@ export default function TextPage(props: PageProps<"/text/[token]">) {
 async function TextLink({ params }: PageProps<"/text/[token]">) {
   const { token } = await params;
   const number = process.env.MESSAGING_FROM_NUMBER ?? "";
-  const body = encodeURIComponent(`Hi ${APP_NAME}, set me up`);
   const safeToken = /^[A-Za-z0-9_-]{8,128}$/.test(token) ? token : null;
+  // The code tells the app which trip this is; joining also needs the number on that trip's list.
+  const body = encodeURIComponent(`Hi ${APP_NAME}, set me up.${safeToken ? ` Code ${safeToken}` : ""}`);
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Set yourself up with {APP_NAME}</h1>

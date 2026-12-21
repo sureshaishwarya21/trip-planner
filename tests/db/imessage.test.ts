@@ -97,6 +97,7 @@ describe("a new number texting Quorum", () => {
 describe("friends from the invite list", () => {
   let org: TestUser;
   let groupId: string;
+  let code: string;
   const friendPhone = phone();
   const stranger = phone();
 
@@ -105,11 +106,21 @@ describe("friends from the invite list", () => {
     ({ groupId } = await startTrip(actor(org), { name: "Cabin weekend", startDate: "2027-01-29", endDate: "2027-01-31" }));
     await addInvitees(actor(org), groupId, [{ name: "Sam", phone: friendPhone }]);
     await confirmInvitees(actor(org), groupId);
+    code = ok(await admin.from("group_invites").select("token").eq("group_id", groupId).single()).token;
+  });
+
+  it("doesn't join from the list alone: without the group's code it only points them to the link", async () => {
+    const { send, texts, seen } = setup(["should never run"]);
+    expect(await send(friendPhone, "hi")).toBe("invite_pending");
+    expect(texts(friendPhone)[0]).toContain("tap the link in your group chat");
+    expect(seen).toHaveLength(0);
+    const { data: identity } = await admin.from("channel_identities").select("user_id").eq("external_id", friendPhone).single();
+    expect(ok(await admin.from("group_members").select("user_id").eq("group_id", groupId).eq("user_id", identity!.user_id))).toEqual([]);
   });
 
   it("joins the group on their first text and starts their private setup", async () => {
     const { send, texts } = setup([[{ name: "save_setup_answers", input: { display_name: "Sam" } }], "What airport do you fly from?"]);
-    await send(friendPhone, "Hi Quorum, set me up. I'm Sam");
+    await send(friendPhone, `Hi Quorum, set me up. Code ${code} I'm Sam`);
     const reply = texts(friendPhone)[0];
     expect(reply.startsWith("Hi Sam! I'm Quorum, helping with Cabin weekend.")).toBe(true);
     expect(reply).toContain("never in texts");
@@ -127,6 +138,20 @@ describe("friends from the invite list", () => {
     expect(token).toBeTruthy();
     const row = ok(await admin.from("link_tokens").select("destination").order("created_at", { ascending: false }).limit(1).single());
     expect(row.destination).toBe(`/setup/${groupId}`);
+  });
+
+  it("never sends the group code to the model", async () => {
+    const { send, seen } = setup(["Got it."]);
+    await send(friendPhone, `Code ${code} what's next?`);
+    expect(JSON.stringify(seen)).not.toContain(code);
+  });
+
+  it("a code from a number that isn't on that trip's list adds nobody", async () => {
+    const outsider = phone();
+    const { send, texts, seen } = setup(["should never run"]);
+    expect(await send(outsider, `Hi Quorum, set me up. Code ${code}`)).toBe("not_listed");
+    expect(texts(outsider)[0]).toContain("isn't on that trip's list");
+    expect(seen).toHaveLength(0);
   });
 
   it("doesn't add a number that isn't on the list", async () => {
