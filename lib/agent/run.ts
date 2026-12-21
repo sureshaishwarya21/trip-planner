@@ -9,7 +9,8 @@ import { AGENT_MAX_TOOL_ROUNDS } from "@/lib/config";
 import type { Actor } from "@/lib/core/actor";
 import { fromDbError } from "@/lib/core/actor";
 
-export const MAX_MESSAGE_CHARS = 4000;
+// Room for a pasted booking confirmation; longer pastes belong in the web import form (spec section 8).
+export const MAX_MESSAGE_CHARS = 20_000;
 
 export interface AgentReply {
   text: string;

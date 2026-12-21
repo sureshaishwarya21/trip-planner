@@ -6,6 +6,17 @@ import { ButtonLink, ErrorText, Muted, buttonClass, inputClass } from "@/compone
 import type { Attachment } from "@/lib/agent/tools";
 import { sendChatMessage } from "./actions";
 
+// Long enough for a pasted booking confirmation; matches the server's cap.
+const MAX_CHARS = 20_000;
+// The shared button stretches to full width; here it sits beside the input.
+const compactButton = `${buttonClass.replace("w-full", "")} shrink-0`;
+
+/** Grows the text area with its content, up to its max height, then it scrolls. */
+function grow(el: HTMLTextAreaElement) {
+  el.style.height = "auto";
+  el.style.height = `${el.scrollHeight}px`;
+}
+
 type Line = { id: number; from: "me" | "agent"; text: string; attachments: Attachment[] };
 
 /** Messages live only in this page's memory; nothing the person types is stored. */
@@ -15,6 +26,7 @@ export function ChatWindow({ appName, groupId }: { appName: string; groupId: str
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const nextId = useRef(0);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   function send(e: React.FormEvent) {
     e.preventDefault();
@@ -22,6 +34,7 @@ export function ChatWindow({ appName, groupId }: { appName: string; groupId: str
     if (!message || pending) return;
     setError(null);
     setText("");
+    if (inputRef.current) inputRef.current.style.height = "";
     setLines((l) => [...l, { id: nextId.current++, from: "me", text: message, attachments: [] }]);
     startTransition(async () => {
       const result = await sendChatMessage(message, groupId);
@@ -60,20 +73,34 @@ export function ChatWindow({ appName, groupId }: { appName: string; groupId: str
         ) : null}
       </ol>
       {error ? <ErrorText>{error}</ErrorText> : null}
-      <form onSubmit={send} className="flex gap-2">
+      <form onSubmit={send} className="flex items-end gap-2">
         <label className="sr-only" htmlFor="chat-input">
           Message
         </label>
-        <input
+        <textarea
           id="chat-input"
-          className={`${inputClass} flex-1`}
+          ref={inputRef}
+          rows={1}
+          className={`${inputClass} min-w-0 flex-1 resize-none`}
+          style={{ maxHeight: "40vh" }}
           value={text}
-          maxLength={4000}
+          maxLength={MAX_CHARS}
           autoComplete="off"
-          onChange={(e) => setText(e.target.value)}
+          enterKeyHint="send"
+          onChange={(e) => {
+            setText(e.target.value);
+            grow(e.target);
+          }}
+          onKeyDown={(e) => {
+            // Enter sends on a computer; on a phone it adds a line, and the Send button sends.
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
           placeholder="Message"
         />
-        <button type="submit" className={buttonClass} disabled={pending || !text.trim()}>
+        <button type="submit" className={compactButton} disabled={pending || !text.trim()}>
           Send
         </button>
       </form>
