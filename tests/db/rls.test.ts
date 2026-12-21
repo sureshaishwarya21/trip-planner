@@ -100,6 +100,15 @@ describe("a non-member", () => {
   });
 });
 
+describe("lookup helpers", () => {
+  it("don't reveal a trip's or booking's group to a non-member", async () => {
+    expect(ok(await member.client.rpc("trip_group", { p_trip_id: tripId }))).toBe(groupId);
+    expect((await outsider.client.rpc("trip_group", { p_trip_id: tripId })).data).toBeNull();
+    expect((await outsider.client.rpc("booking_group", { p_booking_id: bookingId })).data).toBeNull();
+    expect((await removed.client.rpc("trip_group", { p_trip_id: tripId })).data).toBeNull();
+  });
+});
+
 describe("a signed-out visitor", () => {
   it("can't read anything", async () => {
     const c = anonClient();

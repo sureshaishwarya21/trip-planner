@@ -1,0 +1,24 @@
+name: Staging keep-alive
+
+# Free Supabase projects pause after a week without activity. Vercel Cron
+# only runs on production, so this pings the staging project daily.
+# Uses repository variables (not secrets): the URL and publishable key are
+# public values protected by row-level security.
+
+on:
+  schedule:
+    - cron: "43 10 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    env:
+      URL: ${{ vars.STAGING_SUPABASE_URL }}
+      KEY: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Call keep_alive on staging
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Staging variables not set; skipping."; exit 0; fi
+          curl --fail --silent --show-error -X POST "$URL/rest/v1/rpc/keep_alive" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'

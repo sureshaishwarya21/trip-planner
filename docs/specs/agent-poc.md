@@ -220,19 +220,7 @@ Each step is a pull request with tests: unit tests for logic, Playwright for eac
 
 ## 13. What I need from you
 
-Never paste any of these in chat. Each goes in Vercel's environment settings (Project, then Settings, then Environment Variables), unless noted otherwise.
-
-| Item | How to get it | Where it goes |
-|---|---|---|
-| `TELEGRAM_BOT_TOKEN` | In Telegram, message @BotFather, send `/newbot`, and pick a name and a username ending in `bot`. Leave privacy mode on (the default), and don't make the bot an admin in any group. | Vercel, **Production** only (previews use web chat, not Telegram) |
-| `TELEGRAM_BOT_USERNAME` | The username you chose, without the @. Not a secret. | Vercel, Production and Preview |
-| `TELEGRAM_WEBHOOK_SECRET` | Any long random string (for example, `openssl rand -hex 32`). Telegram echoes it on every webhook so we can reject fakes. | Vercel, Production |
-| `ANTHROPIC_API_KEY` | Anthropic Console: add about $5 of credit, set a monthly spend limit, then create a key under API Keys | Vercel, Production and Preview |
-| Supabase keys and URL | Two free projects, `quorum-staging` and `quorum-prod` (names and variables in `.env.example`) | Vercel: staging values for Preview, production values for Production |
-| `CRON_SECRET` | Any long random string | Vercel, Production and Preview |
-| Supabase migration secrets | `SUPABASE_ACCESS_TOKEN`, and the project ref and database password for each project, so CI can apply migrations | GitHub repository, Settings, Secrets and variables, Actions |
-
-Once the bot token is in Vercel, you run one command I'll give you (a request to `/api/channels/telegram/register` authorized with your `CRON_SECRET`), which tells Telegram where to send messages. I never see the token.
+The full, ordered setup steps, with every environment variable by name and environment, are in [`docs/setup-checklist.md`](../setup-checklist.md). Never paste any value in chat.
 
 ## 14. PM decisions (2026-12-06)
 
@@ -241,6 +229,29 @@ Once the bot token is in Vercel, you run one command I'll give you (a request to
 3. Placeholder emails for Telegram users are approved. They're never shown in the UI and never used to send mail. Code enforces both: display code never reads a user's auth email, and any email-sending path refuses addresses ending in `.invalid`.
 4. The Anthropic spend limit is $10.
 5. The first live test confirms two Telegram behaviors and reports the results: mentions reach the bot with privacy mode on, and a non-admin bot doesn't receive other group messages.
+
+## 15. Revised plan (2026-12-21)
+
+PM direction: build continuously without review stops between features, stop only for irreversible steps or real product decisions, stay on one branch for the whole POC, and have the cabin group onboarded by Jan 15 for the Jan 29 trip.
+
+Decisions made in engineering:
+- The Telegram bot runs on preview deployments against the staging database. The cabin trip doesn't use Telegram, so production needs no bot.
+- The trip and booking lookup helpers now answer only for the caller's own groups (migration `20261221000000`).
+- A GitHub scheduled job keeps the staging project from pausing; Vercel Cron covers production.
+- The web app ships first because the cabin trip depends on it; the agent and Telegram follow.
+
+| Dates | Work |
+|---|---|
+| Dec 21 to 22 | Sign-in and joining, profile form. First preview link once setup is done |
+| Dec 23 to 26 | Import: Opus adapter, review form, confirm, append |
+| Dec 27 | Organizer dashboard. Web app complete |
+| Dec 28 to 29 | Security review, PM review, merge to `main`, production live |
+| Dec 30 to Jan 2 | Agent in web chat |
+| Jan 3 to 5 | Telegram adapter on preview |
+| Jan 3 to 4 | Organizer imports the cabin booking in production |
+| Jan 5 | Cabin invites go out |
+| Jan 6 to 9 | Telegram live test with 4 to 6 testers; report the two behaviors |
+| Jan 10 to 15 | Fixes and buffer. Cabin onboarding deadline Jan 15 |
 
 ## Sources
 
