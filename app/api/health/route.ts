@@ -43,12 +43,12 @@ export async function GET(): Promise<Response> {
   } catch (e) {
     problems.push(`database client failed: ${(e as Error).name}`);
   }
-  // Table access for the server's own key: a head count, so no rows are read.
+  // Table access for the server's own key: a zero-row read, so no data comes back.
   let tablesReadable = false;
   try {
-    const { error } = await createAdminClient().from("group_members").select("user_id", { count: "exact", head: true });
+    const { error, status } = await createAdminClient().from("group_members").select("user_id").limit(0);
     tablesReadable = !error;
-    if (error) problems.push(`table access: ${error.code ?? ""} ${(error.message ?? "").slice(0, 120)} ${(error as { hint?: string }).hint?.slice(0, 120) ?? ""}`.trim());
+    if (error) problems.push(`table access: HTTP ${status} ${error.code ?? ""} ${(error.message ?? "").slice(0, 120)} ${(error as { hint?: string }).hint?.slice(0, 120) ?? ""}`.trim());
   } catch (e) {
     problems.push(`admin client failed: ${(e as Error).name}`);
   }
