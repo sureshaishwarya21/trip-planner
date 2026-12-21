@@ -1,5 +1,5 @@
 /** Pages that need a signed-in person. The proxy sends everyone else to sign-in. */
-const PROTECTED_PREFIXES = ["/groups", "/profile", "/join", "/trips", "/dashboard", "/import"];
+const PROTECTED_PREFIXES = ["/groups", "/profile", "/join", "/trips", "/dashboard", "/import", "/setup", "/chat"];
 
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));

@@ -43,6 +43,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"agent_threads": {
+                  Row: {
+                    "channel": Database["public"]['Enums']["channel_kind"],"external_id": string,"group_id": string | null,"last_agent_message": string | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel": Database["public"]['Enums']["channel_kind"],"external_id": string,"group_id"?: string | null,"last_agent_message"?: string | null,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "channel"?: Database["public"]['Enums']["channel_kind"],"external_id"?: string,"group_id"?: string | null,"last_agent_message"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "agent_threads_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"cards_held": {
                   Row: {
                     "created_at": string,"id": string,"product": string,"user_id": string

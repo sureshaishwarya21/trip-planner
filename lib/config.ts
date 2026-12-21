@@ -20,3 +20,18 @@ export const AGENT_EFFORT = "low" as const;
 /** Spend guardrails for the chat agent. */
 export const AGENT_MAX_TOOL_ROUNDS = 5;
 export const AGENT_DAILY_RUNS_PER_GROUP = 200;
+
+/**
+ * Whether Quorum reads and posts in the group chat ("group") or only talks
+ * 1:1 ("direct"). Set per deployment with the MESSAGING_GROUP_MODE
+ * environment variable; anything other than "group" means direct, so the
+ * safe mode is the default.
+ */
+export type GroupMode = "group" | "direct";
+export function groupMode(env: Record<string, string | undefined> = process.env): GroupMode {
+  return env.MESSAGING_GROUP_MODE === "group" ? "group" : "direct";
+}
+
+/** Always included where people might be tempted to text private details. */
+export const PRIVATE_DETAILS_LINE =
+  "Private details like your budget or visa situation go on your secure setup page, never in texts.";

@@ -1,3 +1,4 @@
+import { COUNTRY_NAMES } from "@/lib/profile/countries";
 /** Choice lists for the profile form. Edit here; the database stores the labels. */
 
 export const ACTIVITIES = [
@@ -137,7 +138,7 @@ export const AIRPORTS: ReadonlyArray<readonly [string, string]> = [
   ["JNB", "Johannesburg"], ["CPT", "Cape Town"], ["NBO", "Nairobi"], ["CAI", "Cairo"], ["TLV", "Tel Aviv"],
 ];
 
-/** ISO 3166-1 alpha-2 codes; names come from the browser's locale data. */
+/** ISO 3166-1 alpha-2 codes; names are in countries.ts. */
 export const COUNTRY_CODES = (
   "AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ " +
   "CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK " +
@@ -149,13 +150,7 @@ export const COUNTRY_CODES = (
 ).split(" ");
 
 export function countryName(code: string): string {
-  try {
-    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
+  return COUNTRY_NAMES.find(([c]) => c === code)?.[1] ?? code;
 }
 
-export const COUNTRIES = COUNTRY_CODES.map((code) => ({ code, name: countryName(code) })).sort((a, b) =>
-  a.name.localeCompare(b.name),
-);
+export const COUNTRIES = COUNTRY_NAMES.map(([code, name]) => ({ code, name }));

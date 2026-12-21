@@ -79,3 +79,83 @@ export async function setRsvp(actor: Actor, tripId: string, rsvp: Rsvp): Promise
     .upsert({ trip_id: tripId, user_id: actor.userId, rsvp }, { onConflict: "trip_id,user_id" });
   if (error) throw fromDbError(error);
 }
+
+export interface TripBasics {
+  name?: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  /** Rough budget per person in minor units, with its currency. */
+  budgetPerPersonMinor?: number | null;
+  budgetCurrency?: string | null;
+}
+
+function checkBasics(b: TripBasics) {
+  if (b.name !== undefined && (b.name.trim().length < 1 || b.name.trim().length > 120)) {
+    throw new CoreError("invalid", "Trip name must be 1 to 120 characters.");
+  }
+  for (const d of [b.startDate, b.endDate]) {
+    if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new CoreError("invalid", "Dates look like 2027-01-29.");
+  }
+  if (b.startDate && b.endDate && b.endDate < b.startDate) throw new CoreError("invalid", "The trip ends before it starts.");
+  if (b.budgetPerPersonMinor != null) {
+    if (!Number.isInteger(b.budgetPerPersonMinor) || b.budgetPerPersonMinor < 0) throw new CoreError("invalid", "Budget must be a positive amount.");
+    if (!b.budgetCurrency || !/^[A-Z]{3}$/.test(b.budgetCurrency)) throw new CoreError("invalid", "Budget needs a currency like USD.");
+  }
+}
+
+/**
+ * Starts a new trip: in the given group (organizers only), or in a new group
+ * named after the trip with the actor as organizer. One active trip per group.
+ */
+export async function startTrip(actor: Actor, basics: TripBasics & { name: string }, groupId?: string): Promise<{ groupId: string; tripId: string }> {
+  checkBasics(basics);
+  let gid = groupId;
+  if (!gid) {
+    const { data, error } = await actor.db.rpc("create_group", { p_name: basics.name.trim().slice(0, 80) });
+    if (error) throw fromDbError(error);
+    gid = data;
+  } else if (await getActiveTrip(actor, gid)) {
+    throw new CoreError("conflict", "This group already has an active trip.");
+  }
+  const datesSet = !!(basics.startDate && basics.endDate);
+  const { data, error } = await actor.db
+    .from("trips")
+    .insert({
+      group_id: gid,
+      name: basics.name.trim(),
+      entry_mode: "new",
+      status: datesSet ? "dates_locked" : "draft",
+      start_date: basics.startDate ?? null,
+      end_date: basics.endDate ?? null,
+      budget_per_person_minor: basics.budgetPerPersonMinor ?? null,
+      budget_currency: basics.budgetPerPersonMinor != null ? basics.budgetCurrency : null,
+      created_by: actor.userId,
+    })
+    .select("id")
+    .single();
+  if (error) throw fromDbError(error);
+  return { groupId: gid, tripId: data.id };
+}
+
+/** Organizers only: fills in or changes a trip's name, dates, or rough budget. */
+export async function updateTrip(actor: Actor, tripId: string, basics: TripBasics): Promise<Trip> {
+  checkBasics(basics);
+  const trip = await getTrip(actor, tripId);
+  const start = basics.startDate !== undefined ? basics.startDate : trip.start_date;
+  const end = basics.endDate !== undefined ? basics.endDate : trip.end_date;
+  if (start && end && end < start) throw new CoreError("invalid", "The trip ends before it starts.");
+  const patch: Record<string, unknown> = {};
+  if (basics.name !== undefined) patch.name = basics.name.trim();
+  if (basics.startDate !== undefined) patch.start_date = basics.startDate;
+  if (basics.endDate !== undefined) patch.end_date = basics.endDate;
+  if (basics.budgetPerPersonMinor !== undefined) {
+    patch.budget_per_person_minor = basics.budgetPerPersonMinor;
+    patch.budget_currency = basics.budgetPerPersonMinor === null ? null : basics.budgetCurrency;
+  }
+  if (trip.status === "draft" && start && end) patch.status = "dates_locked";
+  if (trip.status === "dates_locked" && (!start || !end)) patch.status = "draft";
+  const { data, error } = await actor.db.from("trips").update(patch as never).eq("id", tripId).select("*").maybeSingle();
+  if (error) throw fromDbError(error);
+  if (!data) throw new CoreError("forbidden", "Only organizers can change the trip.");
+  return data;
+}
