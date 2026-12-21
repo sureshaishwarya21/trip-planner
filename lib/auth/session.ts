@@ -9,7 +9,7 @@ import type { Db } from "@/lib/core/actor";
 /**
  * Signs `client` in as `userId` without sending anything: the admin API
  * mints a one-time sign-in and the client completes it at once. Used for
- * link tokens and Telegram users. The person's email is never shown or
+ * link tokens and iMessage users. The person's email is never shown or
  * mailed here.
  */
 export async function startSessionFor(userId: string, client: Db): Promise<void> {

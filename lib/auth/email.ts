@@ -1,4 +1,4 @@
-/** The placeholder domain for accounts without a real email (Telegram users). */
+/** The placeholder domain for accounts without a real email (iMessage users). */
 export const PLACEHOLDER_EMAIL_DOMAIN = "users.invalid";
 
 export function normalizeEmail(raw: string): string {
@@ -16,7 +16,8 @@ export function isSendableEmail(raw: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
 }
 
-export function placeholderEmailFor(channel: "tg", externalId: string): string {
-  if (!/^[0-9]+$/.test(externalId)) throw new Error("Invalid external ID");
-  return `${channel}-${externalId}@${PLACEHOLDER_EMAIL_DOMAIN}`;
+/** `im-15555550100@users.invalid` for the iMessage number +15555550100. */
+export function placeholderEmailFor(channel: "im", phone: string): string {
+  if (!/^\+[1-9][0-9]{6,14}$/.test(phone)) throw new Error("Invalid phone number");
+  return `${channel}-${phone.slice(1)}@${PLACEHOLDER_EMAIL_DOMAIN}`;
 }

@@ -37,7 +37,7 @@ export async function peekLinkToken(raw: string): Promise<{ displayName: string 
     .select("display_name")
     .eq("user_id", data.user_id)
     .maybeSingle();
-  // Never fall back to the account email: Telegram users have placeholder addresses.
+  // Never fall back to the account email: iMessage users have placeholder addresses.
   return { displayName: profile?.display_name.trim().split(/\s+/)[0] || "you" };
 }
 

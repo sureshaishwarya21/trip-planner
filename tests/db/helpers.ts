@@ -26,7 +26,7 @@ export interface TestUser {
 
 /**
  * Creates a user with a placeholder address and returns a client signed in
- * as them, the same way Telegram users get sessions (no email is sent).
+ * as them, the same way iMessage users get sessions (no email is sent).
  */
 export async function createUser(label: string): Promise<TestUser> {
   const email = `test-${label}-${randomUUID()}@users.invalid`;

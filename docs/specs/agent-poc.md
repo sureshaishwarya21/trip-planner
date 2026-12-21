@@ -1,19 +1,19 @@
 # Agent POC spec: one core, two front doors
 
-Status: approved by PM on 2026-12-06. This replaces the agent direction in `docs/specs/m0-agent.md` (kept as the record of the iMessage design) and the email, Resend, and custom-domain parts of `docs/specs/m0.md` and `docs/specs/m0-plan.md` for the POC. Everything else in those documents still holds unless section 11 says otherwise.
+Status: approved by PM on 2026-12-06. Changed by PM on 2026-12-21: the agent channel is iMessage, not Telegram (section 16). Telegram is dropped. This replaces the agent direction in `docs/specs/m0-agent.md` (kept as the record of the iMessage design) and the email, Resend, and custom-domain parts of `docs/specs/m0.md` and `docs/specs/m0-plan.md` for the POC. Everything else in those documents still holds unless section 11 says otherwise.
 
 ## 1. Shape of the product
 
 Quorum is one core with two front doors.
 
 - **The core** is a set of backend actions: create a group, join a group, save a profile, set an RSVP, extract a booking, confirm a booking, list bookings, summarize RSVPs, issue a sign-in link. Each action lives once in `lib/core/`, checks permissions itself, and runs as the acting user, so row-level security applies underneath.
-- **Front door 1, the chat agent.** Claude calls the core actions as tools. It runs in two channels, a Telegram group and a web chat window in the web app. Both channels sit behind one channel adapter interface and share the same agent, system prompt, tools, and cost design.
+- **Front door 1, the chat agent.** Claude calls the core actions as tools. It runs in two channels, iMessage (1:1 threads and group chats, through a managed provider) and a web chat window in the web app. Both channels sit behind one channel adapter interface and share the same agent, system prompt, tools, and cost design.
 - **Front door 2, the web app.** Screens call the same core actions through server actions.
 
-No feature logic lives in the agent prompt or in a page. If the agent and a screen both do something, they call the same function. Adding iMessage later means writing one more channel adapter, nothing else.
+No feature logic lives in the agent prompt or in a page. If the agent and a screen both do something, they call the same function. Switching iMessage providers means rewriting one adapter file, nothing else.
 
 ```
-Telegram group / DM ─┐
+iMessage 1:1 / group ┐
                      ├─ channel adapter ─ agent (screen + reply) ─┐
 Web chat window ─────┘                                            ├─ lib/core actions ─ Supabase (RLS)
 Web app screens ──────────────── server actions ──────────────────┘
@@ -27,39 +27,29 @@ About $5 of Claude API credit and $0 for everything else.
 |---|---|---|
 | Vercel | Hobby (free) | The app runs at the `vercel.app` address. No custom domain. The daily keep-alive cron fits Hobby's once-a-day limit. Hobby is for non-commercial use, which a POC is. |
 | Supabase | Free, two projects (`quorum-staging`, `quorum-prod`) | The free tier allows two active projects. The keep-alive job stops them pausing. |
-| Telegram Bot API | Free | Official API, no per-message cost. |
+| iMessage line | Free sandbox for building; a paid line Jan 8 to 31 only with PM approval (section 16.4) | Apple has no official API; every provider runs real Apple hardware for us. |
 | Anthropic | About $5 prepaid credit, with a spend limit set on the account | See section 4 for the per-message cost. |
 | Email | Supabase's built-in sender, organizer fallback only | Resend and the custom domain are dropped. The built-in sender only delivers to people on the Supabase project's team, which covers you as organizer and nobody else, and that's fine because testers sign in through links (section 6). |
 
 ## 3. Channels
 
-All channels implement one interface in `lib/providers/channels/`: `parseIncoming` (turn a webhook or web request into a common message shape), `verify` (authenticate the request), `sendToChat`, `sendPrivate`, and `sendButtons` (a message with tap buttons, for confirmations). Telegram is `telegram.ts` and web chat is `webchat.ts`. iMessage would later be one more file.
+All channels implement one interface in `lib/providers/channels/`: `verify` (authenticate the webhook or web request), `parseIncoming` (a common message shape: sender handle, chat ID, whether it's 1:1 or a group, text, contact cards), `sendPrivate`, `sendToChat`, and `createGroupChat` (handles plus the first message). The iMessage provider is one file (`imessage-<provider>.ts`), web chat is `webchat.ts`, and `fake.ts` records everything for tests. iMessage has no tap buttons, so confirmations are "reply YES" or a link to the web app.
 
-### Telegram
+### iMessage
 
-- **Webhook:** Telegram calls `/api/channels/telegram` and includes a secret we set when registering the webhook (Telegram sends it in the `X-Telegram-Bot-Api-Secret-Token` header). Requests without it are rejected.
-- **Bots can't message someone first.** A Telegram bot can only send a private message to someone who has opened a chat with it and pressed Start. Onboarding works around this with a deep link (section 7).
-- **Group size:** Telegram groups hold far more than 24 people, and anyone can join with any phone.
-
-**Privacy mode, decided: on.** In a group, privacy mode controls what the bot receives.
-
-| | On (Telegram's default) | Off |
-|---|---|---|
-| What the bot receives | Commands (`/start`, `/rsvp`), messages that mention the bot by @username, replies to the bot's own messages, and join or leave notices | Every message in the group |
-| Pasted bookings | Caught only when someone tags the bot or replies to it with the booking | Caught automatically |
-| Our server sees banter | Never | Always, then discarded |
-| Claude cost per 100 group messages | About $0.16 (section 4) | About $0.17: screening the other 85 messages with Haiku adds about 1 cent |
-
-The cost difference is small, because Haiku screening is cheap. The real reason for "on" is privacy: the group's conversation never leaves Telegram. The tradeoff is that people have to tag the bot when they paste a booking, which the intro message teaches.
-
-One setup rule: the bot must not be made a group admin. Admin bots receive every message even with privacy mode on.
+- **Webhook:** the provider calls `/api/channels/imessage`. The route checks the provider's signature on the raw body, rejects stale timestamps, and ignores a message ID it has already handled.
+- **Number:** Quorum has one phone number. During the free test it's the sandbox's number on preview deployments (staging data). From Jan 8 it's the paid line on production.
+- **Everyone in the cabin chat is on iPhone**, so the group is a real iMessage group, not SMS. iMessage caps a group at 32 people; 24 plus Quorum fits.
+- **What reaches us in a group:** unlike Telegram, an iMessage line in a group receives every message. Plain code drops any group message that doesn't contain "Quorum" (or reply to it with a booking) before any model call, and nothing about a dropped message is stored or logged. Only messages that name Quorum go to Haiku screening. This gives the same privacy and cost as Telegram's privacy mode.
+- **Contact cards:** when the organizer shares a contact in the 1:1 thread, the adapter keeps only the name and phone numbers and discards the rest of the card (emails, addresses, birthdays, photos).
+- **Opt-out:** a message that is exactly STOP (or UNSUBSCRIBE), in any thread, adds the number to `messaging_opt_outs`, removes the person from the trip, and removes them from any group chat Quorum created where the provider allows it. Every send checks the opt-out list first, in the adapter, so no code path can message an opted-out number. Quorum sends one confirmation, only in a 1:1 thread.
 
 ### Web chat
 
 - A chat panel at `/chat` (and a button on every trip page) for signed-in users. Requests go to `/api/channels/webchat`, authenticated by the normal web session.
 - It's always a private, one-person conversation, so it counts as a private channel. An organizer can see organizer-only details here.
-- It goes through the same screening, agent, and tools as Telegram. Replies come back as one response (no streaming in the POC).
-- Preview deployments have web chat but no Telegram bot, so every pull request's preview lets you test the agent from a phone browser.
+- It runs the same conversations as iMessage 1:1 threads (organizer trip setup, a friend's private setup), so both can be tested for free on any preview before the iMessage line exists.
+- Replies come back as one response (no streaming in the POC).
 
 ## 4. Cost design
 
@@ -99,10 +89,12 @@ On these numbers, $5 covers roughly 3,000 group messages, or about 400 agent rep
 
 | Trigger | How it's detected | What happens |
 |---|---|---|
-| Addressed by name or mentioned | Telegram delivers it (mention, reply to the bot, or a command). In web chat, every message is addressed | Haiku screen, then Sonnet if `act` is true |
-| A booking confirmation or listing | The message tags the bot or replies to it, and Haiku returns `intent: import` | The agent runs the import flow (section 8) |
+| A 1:1 iMessage or web chat message | Every message in a private thread is addressed to Quorum | Haiku screen, then Sonnet if `act` is true. Setup conversations in progress skip screening |
+| Named in a group chat | The group message contains "Quorum" | Haiku screen, then Sonnet if `act` is true |
+| A booking confirmation or listing | Pasted in a 1:1 thread, or in the group with "Quorum", and Haiku returns `intent: import` | The agent runs the import flow (section 8) |
 | Scheduled nudge | Designed, not built in the POC | Not in scope |
-| Ordinary banter | Never reaches us in a Telegram group (privacy mode). In web chat, Haiku returns `act: false` | No reply |
+| Ordinary banter | Group messages without "Quorum" are dropped by plain code before any model call. Elsewhere, Haiku returns `act: false` | No reply |
+| STOP | Exact match, plain code | Opt-out (section 3), no model call |
 
 Guardrails in code:
 - In a group, never more than one agent message in a row without a human message in between.
@@ -111,28 +103,36 @@ Guardrails in code:
 
 ## 6. Identity and sign-in
 
-- **Telegram:** a person's Telegram user ID is their identity. The first time someone presses Start with the bot, Quorum creates their account and stores their Telegram ID and first name. The display name is prefilled from Telegram.
-- **Links from the agent to the web app:**
-  1. The agent sends a private message with `https://<app>.vercel.app/l/<token>`.
-  2. Only the token's hash is stored. It's tied to one account, works once, and expires after 30 minutes.
-  3. Opening it shows a "Continue as <first name>" button. Tapping it posts the token, the server verifies it, creates a normal web session, and redirects to the page the link was for (profile, import review, dashboard).
-  4. The tap step exists because chat apps fetch links to draw previews, and a link that signed you in on a plain page load would be used up by the preview.
-  5. An expired or used link says so and tells the person to send `/link` to the bot for a fresh one.
-- **Web chat:** identified by the existing web session. No separate identity.
-- **Organizer fallback:** email magic link through Supabase's built-in sender, for you only.
+- **iMessage:** the phone number (E.164) is the identity. The first time a number texts Quorum, the server creates the account and stores the number in `channel_identities`. The phone number sits in the organizer-only tier, like the profile phone field.
+- **Session for an iMessage user:** Supabase needs an email or phone to make a session, so each iMessage user gets an internal placeholder address (`im-<digits>@users.invalid`). The `.invalid` domain can't receive mail. The server mints a session for it through the admin API without sending anything. The placeholder is never shown and never mailed (the code refuses `.invalid` addresses on every sending path).
+- **How the agent acts as a user:** the server opens a short-lived session for the sender, so every core action runs as that person and row-level security applies. The agent never uses the admin key for feature actions.
+- **Links from the agent to the web app:** single-use link tokens, as built: only the hash is stored, 30-minute expiry, and the link opens a "Continue as <first name>" page so iMessage's link preview can't use it up. An expired link tells the person to text Quorum "link" for a new one.
+- **Web chat:** the existing web session.
+- **Web app fallback:** the 6-digit Gmail code sign-in, as built, for anyone who can't use the link.
 
-How the session is created: Supabase sign-in needs an email or phone, so each Telegram user gets an internal placeholder address (`tg-<telegram id>@users.invalid`). The `.invalid` domain can never receive mail. The server uses Supabase's admin API to create a one-time sign-in for that address and completes it immediately, without sending anything. This keeps Supabase's normal sessions and row-level security working for everyone, and the placeholder address is never shown.
+## 7. Onboarding in iMessage
 
-How the agent acts as a user: for Telegram, the server opens a short-lived session for the sender the same way, so every core action runs as that person and row-level security still applies. The agent never uses the database's admin key for feature actions.
+**Organizer (1:1 thread):**
+1. The organizer texts Quorum's number, for example "Quorum, help me plan a trip." Quorum replies in the same 1:1 thread and asks the basics: what the trip is, when, and a rough budget per person.
+2. Quorum creates the group and the trip as soon as it has a name. Dates and budget are filled in as they're answered. A trip with fixed dates is created with its dates locked.
+3. The organizer adds people by sharing contact cards or typing names and numbers. Quorum reads the list back ("Here's who I have: ... Reply YES to start the group chat, or tell me what to change") and contacts nobody until the organizer replies YES.
+4. Quorum creates a new iMessage group chat with the organizer and everyone on the list. The first message is a fixed template, not model-written: "<Organizer> asked me to help plan <trip>. I'm Quorum. To set yourself up privately, tap this link: <link>. Reply STOP and I'll never message you again."
+5. The link is an https page on our site carrying a short group code. It opens Messages in a 1:1 thread with Quorum, prefilled with "Hi Quorum, set me up (ABC123)". An https link is used because iMessage reliably makes https links tappable; a bare `sms:` link may not be. The sandbox test confirms which works.
+6. Quorum never cold-texts a friend 1:1. Every 1:1 thread with a friend starts with the friend texting first.
 
-## 7. Onboarding in Telegram
+**Second path, an existing group chat:** the organizer adds Quorum's number to the group chat they already have and says "Quorum, help us plan." Quorum asks the organizer in a 1:1 thread to confirm (that thread starts from the organizer's own text), then posts the same intro in the group.
 
-1. The organizer creates a Telegram group (or uses an existing one) and adds the bot by its @username. They don't make it an admin.
-2. The bot posts one intro: what it does, that it only sees messages that tag it, and an organizer setup button.
-3. The organizer taps the setup button, which deep-links them into a private chat with the bot. That creates the Quorum group bound to this Telegram group, with them as organizer, and lets the bot message them privately from then on.
-4. The bot posts a "Get your profile link" button in the group. It's a deep link (`t.me/<bot>?start=<group code>`).
-5. Each member taps it and presses Start. The bot checks with Telegram that they really are in that group (so a forwarded button can't add outsiders), adds them as a member, and sends their private profile link.
-6. Members who never tap the button stay unknown to Quorum, and the dashboard shows them as missing only once they've joined.
+**Who may join:** a friend's setup text carries the group code. On the first path, Quorum checks the number is on the organizer's confirmed list. On the second path, it checks the number against the provider's participant list for that chat if the provider offers one; otherwise it asks the organizer privately ("Sam, +1 ..., wants to join the cabin trip. Reply YES to add them"). A forwarded link alone never adds anyone.
+
+**A friend's private setup (1:1 thread):**
+1. Quorum asks, one or two questions at a time: home airport, dietary needs, activities, budget comfort, a visa note if they're traveling internationally, and who they're paying for (just themselves, themselves plus named others, or someone else is covering them).
+2. Answers are kept as a draft (`profile_drafts`, structured fields only, deleted after confirming or after 7 days). Nothing goes into the profile yet.
+3. Quorum sends a sign-in link to `/setup/<group>`: everything it understood, prefilled and editable, plus "who you're paying for". The person fixes anything and taps Confirm. Only then are the profile and the trip membership written.
+4. Quorum posts only "<first name> is all set" in the group chat. Nothing else about a person ever goes to the group.
+
+**Who's paying for whom:** a new field on trip membership, not the profile: `paying_for` is `self`, `self_plus` (with the names of the others, linked to members when they match), or `covered` (with who covers them, when known). Cost splitting and Splitwise read it in later milestones. The dashboard shows it.
+
+**Google Calendar:** see section 16.5. Not on the confirm page for the cabin trip.
 
 ## 8. Tools mapped to core actions
 
@@ -143,18 +143,23 @@ How the agent acts as a user: for Telegram, the server opens a short-lived sessi
 | `list_bookings` | `bookings.list` (no confirmation codes) | Any member | Same chat |
 | `start_import` | `imports.extract` (the existing Opus extraction), saved as a pending import of extracted fields only | Any member | Same chat |
 | `confirm_import` | `imports.confirm` | Organizers | Same chat |
-| `send_profile_link` | `links.issue` and a private message | Anyone for themselves; organizers for a named member who has started the bot | Private |
+| `send_profile_link` | `links.issue` and a private message | Anyone for themselves, in their own 1:1 thread | Private |
+| `start_trip` | `groups.create` plus `trips.create` (name, dates, rough budget) | The organizer, 1:1 | Private |
+| `add_invitees` / `confirm_invitees` | `invitees.add`, `invitees.confirm` (names and numbers only) | Organizers, 1:1 | Private |
+| `create_group_chat` | `channels.createGroupChat` with the fixed intro, only after `confirm_invitees` | Organizers | New group chat |
+| `save_setup_answer` | `drafts.save` (one field at a time, validated like the profile form) | The sender, 1:1 | Private |
+| `send_setup_link` | `links.issue` for `/setup/<group>` | The sender, 1:1 | Private |
 | `send_import_review_link` | `links.issue` for the import review form | Organizers | Private |
 
 The pasted booking flow, end to end:
 1. A member tags the bot with a pasted confirmation. Haiku screens it as `import`.
 2. Sonnet calls `start_import`. The core runs the Opus extraction, discards the raw text, and stores the extracted fields as a pending import.
-3. The bot posts the summary in the thread (name, dates, total cost, beds) with two buttons, "Confirm" and "Edit on web". The confirmation code is never posted in the group.
-4. "Confirm" is a Telegram button press, handled by plain code: if the presser is an organizer and the dates are present, it calls `imports.confirm`. If dates are missing, the bot privately sends the organizer the review link instead. A non-organizer's press gets a short "only organizers can confirm" reply.
+3. Quorum replies with the summary (name, dates, total cost, beds) and "Reply YES to save it, or I'll send you a link to fix it." The confirmation code is never posted in a group.
+4. YES is handled by plain code: if the sender is an organizer and the dates are present, it calls `imports.confirm`. If dates are missing, Quorum privately sends the organizer the review link instead. A non-organizer's YES gets a short "only organizers can confirm" reply.
 5. If there's no trip yet, the first confirmed booking creates one (imported, dates locked), named from the booking. The POC allows one active trip per group.
 6. Later bookings append to the trip and never change its dates, with the out-of-dates warning in the thread.
 
-Long pastes: Telegram splits messages over 4,096 characters, and only the first part carries the mention. The bot tells people to reply to its message with the rest, or sends the organizer the web import form for long emails.
+Long pastes: pastes over 20,000 characters get the web import form instead.
 
 Untrusted text: pasted bookings and chat messages are untrusted. Permissions come from the verified sender, never from the model. Private messages use fixed templates, and the model can't choose who receives a private message beyond the sender and the group's organizers.
 
@@ -162,7 +167,8 @@ Untrusted text: pasted bookings and chat messages are untrusted. Permissions com
 
 - Organizer-only data (budget comfort, visa notes, citizenship country, phone, confirmation codes) never goes to a group. If a request needs it, the bot sends it to the organizer privately and posts "Sent you the details privately" in the group. Web chat is private, so organizers can see these there.
 - Sign-in links always go privately.
-- Stored about Telegram: user IDs, first names, the group's chat ID, the agent's own outbound messages, and pending actions. Not stored: message text, including pasted bookings, which are discarded after extraction.
+- Stored about iMessage: phone numbers (organizer-only tier), first names, the group chat ID, opt-outs, setup drafts until confirmed, the agent's own outbound messages, and pending actions. Not stored: anyone's message text, including pasted bookings (discarded after extraction) and group messages that don't name Quorum (dropped unread by the model). From a contact card, only the name and number are kept.
+- Nothing personal is ever posted in a group thread. The only per-person group message is "<first name> is all set".
 
 ## 10. Web app
 
@@ -191,15 +197,16 @@ The dashboard shows in, out, maybe, and no answer with names; who has and hasn't
 
 **Changes to the approved plan:**
 - **Sign-in:** link tokens from the agent become the main sign-in. The email magic link stays only as your fallback, on Supabase's built-in sender. The 6-digit email code, Resend, and the custom domain are dropped for the POC.
-- **Invites:** joining happens through the Telegram deep-link button. The web invite link stays in the schema but isn't part of the POC flow.
-- **Schema additions:** `channel_identities` (user, channel, external ID such as the Telegram user ID), `group_channels` (group, channel, external chat ID), `link_tokens` (hash, user, destination, expiry, used at), `pending_imports` (extracted fields only, 24-hour expiry), `agent_runs` (for the daily cap and cost logging: model, tokens, cached tokens). All get RLS, and the agent writes through core actions.
+- **Invites:** joining happens through the iMessage group intro link and the 1:1 setup. The web invite link stays as the fallback.
+- **Schema additions:** `channel_identities` (user, channel, external ID such as the phone number), `group_channels` (group, channel, external chat ID), `link_tokens` (hash, user, destination, expiry, used at), `pending_imports` (extracted fields only, 24-hour expiry), `agent_runs` (for the daily cap and cost logging: model, tokens, cached tokens). All get RLS, and the agent writes through core actions.
 - **Config:** `CLAUDE_MODEL` becomes `IMPORT_MODEL`, plus `SCREEN_MODEL` and `AGENT_MODEL`.
 - **Membership management** (promote, remove, re-add, delete group): stays specced but isn't built for the POC. The schema supports it.
-- **Deferred from the POC:** groups with more than one active trip, new-trip planning, scheduled nudges, and iMessage.
+- **Added on 2026-12-21:** `invitees` (group, name, phone, confirmed), `profile_drafts`, `messaging_opt_outs`, and `trip_members.paying_for`. All with RLS.
+- **Deferred from the POC:** groups with more than one active trip, scheduled nudges, and calendar sync.
 
 ## 12. Build plan and timeline
 
-Each step is a pull request with tests: unit tests for logic, Playwright for each web flow, and agent tests against mocked Claude and Telegram.
+Each step is a pull request with tests: unit tests for logic, Playwright for each web flow, and agent tests against mocked Claude and a fake iMessage provider.
 
 | # | Contents | Days |
 |---|---|---|
@@ -208,13 +215,13 @@ Each step is a pull request with tests: unit tests for logic, Playwright for eac
 | 3 | Profile form and completion logic | 1 |
 | 4 | Import: Opus adapter with fixtures, money conversion, review form, confirm, append | 1.5 |
 | 5 | Agent: screening, the loop, tools, prompt caching, spend caps, web chat window | 2 |
-| 6 | Telegram adapter, webhook, onboarding deep links, buttons, privacy routing | 1.5 |
+| 6 | iMessage adapter, webhook, group chat creation, intro link, opt-out (was Telegram; see section 16) | 3 |
 | 7 | Organizer dashboard | 0.5 |
-| 8 | Live test in a real Telegram group with a few testers, then fixes | 1 |
+| 8 | Live test in a real iMessage group with a few phones, then fixes | 1 |
 
-**Total: about 10.5 working days.** Starting Dec 7, the POC is done around Dec 18.
+**Total: about 12 working days (original estimate; current dates in section 16.6).** Starting Dec 7, the POC is done around Dec 18.
 - The web pieces (steps 1 to 4 and 7) land by about Dec 12.
-- The agent works in web chat around Dec 14, and in Telegram around Dec 16.
+- The agent works in web chat around Dec 14.
 - Dec 21 stays the hard backup.
 - If time runs short, I cut in this order: the per-group daily cap UI, the web chat polish, then the dashboard. Never import.
 
@@ -224,13 +231,15 @@ The full, ordered setup steps, with every environment variable by name and envir
 
 ## 14. PM decisions (2026-12-06)
 
+Items 1, 3 and 5 are superseded by section 16 for Telegram; the placeholder-address rule in item 3 now applies to iMessage users.
+
 1. The cabin trip uses the web app and the organizer dashboard. The Telegram POC runs with 4 to 6 testers on a test trip. The cabin group doesn't move to Telegram.
 2. One active trip per group in the POC.
 3. Placeholder emails for Telegram users are approved. They're never shown in the UI and never used to send mail. Code enforces both: display code never reads a user's auth email, and any email-sending path refuses addresses ending in `.invalid`.
 4. The Anthropic spend limit is $10.
 5. The first live test confirms two Telegram behaviors and reports the results: mentions reach the bot with privacy mode on, and a non-admin bot doesn't receive other group messages.
 
-## 15. Revised plan (2026-12-21)
+## 15. Revised plan (2026-12-21, morning; timeline superseded by section 16.6)
 
 PM direction: build continuously without review stops between features, stop only for irreversible steps or real product decisions, stay on one branch for the whole POC, and have the cabin group onboarded by Jan 15 for the Jan 29 trip.
 
@@ -253,12 +262,86 @@ Decisions made in engineering:
 | Jan 6 to 9 | Telegram live test with 4 to 6 testers; report the two behaviors |
 | Jan 10 to 15 | Fixes and buffer. Cabin onboarding deadline Jan 15 |
 
+## 16. iMessage instead of Telegram (PM, 2026-12-21)
+
+### 16.1 What changed
+
+- The agent channel is iMessage. Telegram and its setup items are dropped. Web chat stays as the second channel.
+- The cabin trip now onboards through iMessage (everyone in its group chat is on iPhone), with the web app and Gmail codes as the fallback.
+- Onboarding follows section 7: the organizer sets up the trip 1:1, confirms the list, and Quorum creates the group chat with a fixed intro. Adding Quorum to an existing chat is the second path. No cold 1:1 texts.
+- Each friend sets up privately 1:1, then confirms on a web page. Nothing is saved before Confirm. The group only ever sees "<name> is all set".
+- Who's paying for whom is a new trip membership field.
+- Cost rule: nothing that costs money, or auto-converts to paid, without a written approval request and the PM's explicit "approved".
+
+### 16.2 Design kept from `m0-agent.md`
+
+The managed-provider approach, the adapter boundary, signed webhooks, the hand-written agent loop with 5 tool rounds, the injection test fixture, and the live test with real phones before the cabin group sees anything. What's different from that design: Quorum creates the group chat rather than only being added, friends always text first, and setup confirms on the web.
+
+### 16.3 Free test plan
+
+Stage 1, no provider at all (free, on every preview):
+1. Both 1:1 conversations run in web chat: the organizer's trip setup (including a typed list of names and numbers, read back, YES) and a friend's private setup through to the confirm page.
+2. The iMessage adapter is tested against `fake.ts` with recorded webhook payloads: signature check, duplicate message IDs, contact cards, STOP, the group "Quorum" filter, group chat creation, the intro template, and "<name> is all set".
+3. Playwright covers the confirm page and the dashboard. Unit tests cover the setup-answer validation and `paying_for`.
+
+Stage 2, the provider's free sandbox (on preview, staging data, a few of our own phones):
+1. Organizer 1:1 setup from a real iPhone, including sharing a real contact card.
+2. A friend's 1:1 setup from a second iPhone, the sign-in link (and that iMessage's link preview doesn't use it up), and the confirm page on the phone.
+3. Whether the intro's https link opens Messages with the text prefilled, and whether a bare `sms:` link is tappable.
+4. STOP in a 1:1 thread.
+5. The webhook signature on real traffic.
+
+Things a free sandbox likely can't do, to be tried and recorded, not relied on: creating a group chat, being added to an existing group, receiving group messages, posting "is all set" to a group, more than a handful of contacts, and messaging numbers that haven't been verified on the sandbox. Those are tested on the paid line on Jan 8, with three or four phones, before the cabin group.
+
+I couldn't open the providers' docs or pricing pages from the build environment (their hosts aren't on its network allowlist), so the sandbox limits above come from third-party comparisons. I'll confirm them against the docs before the sandbox test.
+
+### 16.4 Provider choice
+
+| | Linq | Sendblue | Blooio |
+|---|---|---|---|
+| Creates a new group chat with a first message | Yes: create chat with several recipients and a required first message (documented) | Beta group endpoint takes up to 25 numbers; which plans can create groups is unclear | Groups API listed; its own blog says no outbound groups on the agent plan |
+| Can be added to an existing chat | Unconfirmed | Yes (documented) | Unconfirmed |
+| Friend texts first, organizer texts first | Yes | Yes | Yes |
+| Price, one dedicated line | About $260/month (third-party figures) | $100/month AI Agent plan, inbound-first | About $98/month dedicated; groups on that plan unconfirmed |
+| Free sandbox | Yes, free tier for a small number of contacts | Yes, shared number, 10 contacts, no webhooks | Not found |
+
+Recommendation: Linq for the paid month, because it's the only one whose docs clearly show creating a group chat with the first message, which is step 3 of onboarding. Its free sandbox is also the only one with webhooks, so it's the one the free test uses. If the PM prefers to use the second path (add Quorum to the existing cabin chat), Sendblue's $100 inbound-first plan covers everything else, since organizers and friends always text first. The approval request is in the PM report of 2026-12-21; nothing is bought until the PM replies "approved".
+
+### 16.5 Google Calendar connect
+
+What Google requires for an app that isn't verified:
+- The OAuth consent screen stays in Testing. Only people added by Gmail address as test users (up to 100) can connect, so the organizer would collect and enter 24 addresses in Google Cloud console, and only people on Google Calendar can use it.
+- Each person sees a "Google hasn't verified this app" screen and has to tap through it.
+- In Testing, Google expires the connection after 7 days, so an ongoing sync needs people to reconnect weekly.
+- Leaving Testing for a calendar scope needs Google's verification, which needs a privacy policy on a domain we own. The `vercel.app` address can't be verified as ours, so that means a custom domain, which costs money and needs approval.
+
+Recommendation: build it right after the cabin trip. The cabin dates are fixed, so free/busy data does nothing for this trip, and the test-user steps would add friction to the onboarding we most need to go smoothly. Calendar sync is also a later milestone in the PRD. When it's built it reads free/busy only, never event titles.
+
+### 16.6 Timeline (from 2026-12-21)
+
+| Dates | Work |
+|---|---|
+| Dec 21 | Import done. Spec, checklist, timeline updated |
+| Dec 22 | Organizer dashboard (with RSVPs, setup status, who's paying for whom) |
+| Dec 23 to 27 | Agent core in web chat: screening, Sonnet loop, tools, organizer trip setup, friend setup, drafts, confirm page, `paying_for`, opt-outs. iMessage adapter against the fake provider |
+| Dec 28 | You: sign up for the free sandbox (checklist step 2) |
+| Dec 28 to 29 | Security review, merge to `main` (I'll ask first), production live with web chat |
+| Dec 29 to Jan 2 | Free sandbox test, stage 2, on preview |
+| Jan 3 to 7 | Group chat creation, the existing-chat path, "is all set", group opt-out, fixes from the sandbox test |
+| Jan 8 | Paid line starts, if approved. Live test with three or four phones in a new group |
+| Jan 9 | You text Quorum to start the cabin trip; Quorum creates the group chat |
+| Jan 9 to 15 | Friends set up. I watch the dashboard and fix. Fallback for anyone stuck: web invite link and Gmail code |
+| Jan 15 | Everyone onboarded |
+| Jan 16 to 28 | Cabin booking imported, RSVPs, fixes |
+| Jan 31 | Cancel the paid line |
+
+If time runs short, I cut the existing-chat path first, then web chat polish. Never the 1:1 setup or the confirm page.
+
 ## Sources
 
-- [Telegram bot features: privacy mode](https://core.telegram.org/bots/features.md)
-- [Telegram blog: focused privacy for bots](https://telegram.org/blog/privacy-discussions-web-bots?ln=r)
-- [Group privacy mode of Telegram bots (Teleme)](https://www.teleme.io/articles/group_privacy_mode_of_telegram_bots?hl=en)
-- [Receiving group messages without full access (DEV)](https://dev.to/endykaufman/how-to-receive-messages-in-group-chats-using-telegram-bot-app-without-full-access-in-telegram-bot-on-nestjs-4k6m)
-- [Telegram bug tracker on admin bots and privacy mode](https://bugs.telegram.org/c/17704)
-- [Telegram messages.startBot (deep-link start parameter)](https://core.telegram.org/method/messages.startBot?layer=135)
+- [Linq: create a chat](https://docs.linqapp.com/api/resources/chats/methods/create/), [Linq: group chats](https://docs.linqapp.com/guides/chats/group-chats/)
+- [Sendblue: group messages](https://docs.sendblue.com/getting-started/groups/), [Sendblue: group messaging](https://www.sendblue.com/features/group-messaging)
+- [Blooio API reference](https://docs.blooio.com/), [Blooio pricing announcement](https://salestechstar.com/?p=262270)
+- Price comparisons (several vendor-written): [flow.engineer](https://flow.engineer/blog/imessage-api-pricing), [Tuco](https://tuco.ai/blog/imessage-api-pricing-comparison-2026), [chert.dev](https://chert.dev/blog/best-imessage-api-for-ai-agents), [Osis](https://comms.osis.co/compare/imessage-api-providers)
+- Telegram sources from the earlier design are in git history.
 - Claude model prices: Anthropic's published rates for Haiku 5.5, Sonnet 5.5, and Opus 5.5.

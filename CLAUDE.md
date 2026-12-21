@@ -2,7 +2,7 @@
 
 Quorum is a group trip planner for friend groups. It collects everyone's preferences once per person, finds dates that work across real calendars, recommends flights and lodging that are fair to the whole group, splits costs, and sends reminders. A trip starts one of two ways: the group asks Quorum to help plan a new trip (`entry_mode = new`), or the organizer brings in a trip that's already planned by pasting its bookings (`entry_mode = imported`).
 
-Quorum has one core and two front doors. Every feature is a backend action in `lib/core`, built once. The chat agent (in a Telegram group and a web chat window) calls those actions as tools, and the web app calls the same actions from its screens.
+Quorum has one core and two front doors. Every feature is a backend action in `lib/core`, built once. The chat agent (in iMessage, 1:1 threads and group chats, and a web chat window) calls those actions as tools, and the web app calls the same actions from its screens.
 
 The product name lives in one config constant. Never hard-code "Quorum" in UI, bot messages, or page titles; read it from that constant.
 
@@ -15,16 +15,17 @@ The product name lives in one config constant. Never hard-code "Quorum" in UI, b
 
 ## Current milestone
 
-The agent POC on top of M0: join a group, onboard members with profile links, handle a pasted booking end to end, answer who's in and what's booked, record RSVPs, and a read-only organizer dashboard. Hard deadline Dec 21, 2026. The 24-person Jan 29-31 cabin trip uses the web app and dashboard; the Telegram POC runs with 4 to 6 testers on a test trip. One active trip per group. Calendar sync, the date solver, flights, Splitwise, payments, reminders, itineraries, and per-trip questionnaires are later milestones. If the work seems to need one of them, stop and ask the PM.
+The agent POC on top of M0, now on iMessage (`docs/specs/agent-poc.md` section 16, Dec 21): the organizer sets up a trip 1:1 with Quorum, Quorum creates the group chat, each friend sets up privately 1:1 and confirms on a web page, plus pasted bookings, who's in and what's booked, RSVPs, and a read-only organizer dashboard. The 24-person Jan 29-31 cabin trip onboards this way by Jan 15; the web app with Gmail codes is the fallback. One active trip per group. Calendar sync, the date solver, flights, Splitwise, payments, reminders, itineraries, and per-trip questionnaires are later milestones. If the work seems to need one of them, stop and ask the PM.
 
 ## Stack (decided; ask before changing)
 
 - Next.js App Router with TypeScript, deployed on Vercel.
-- Supabase for Postgres, auth, and row-level security. Schema lives in Supabase migrations in the repo, never dashboard clicks. People sign in through single-use link tokens the agent sends (30-minute expiry); email sign-in is a fallback for the organizer only, on Supabase's built-in sender.
-- Telegram users get a placeholder address `tg-<id>@users.invalid` so Supabase sessions work. It is never shown in the UI and never used to send mail.
+- Supabase for Postgres, auth, and row-level security. Schema lives in Supabase migrations in the repo, never dashboard clicks. Identity is the phone number; people sign in through single-use link tokens the agent sends (30-minute expiry). The web fallback is a 6-digit email code sent through a dedicated Gmail account as Supabase's SMTP server.
+- iMessage users get a placeholder address `im-<digits>@users.invalid` so Supabase sessions work. It is never shown in the UI and never used to send mail.
 - Anthropic SDK behind an adapter. Models live in `lib/config.ts`: Haiku screens messages, Sonnet replies and calls tools, Opus extracts imports.
-- Telegram Bot API behind a channel adapter, privacy mode on, bot never an admin.
+- iMessage through a managed provider behind the channel adapter in `lib/providers/channels/`. Group messages that don't name Quorum are dropped before any model call and never stored. Quorum never cold-texts anyone 1:1, and every send checks the STOP opt-out list.
 - $0 hosting: Vercel Hobby, Supabase free tier, the vercel.app URL. No custom domain, no Resend. Anthropic spend limit is $10.
+- Cost rule: never sign up for, recommend activating, or build on anything paid (or a trial that auto-converts) without sending the PM an approval request (what, exact cost, why, start date, cancel date) and getting an explicit "approved". Free tiers and sandboxes are fine.
 - Tailwind for styling. Mobile first: every screen must work at phone width before desktop.
 - Vitest for unit tests, Playwright for end-to-end tests.
 

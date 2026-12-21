@@ -247,8 +247,39 @@ describe("server-only tables", () => {
     expect((await c.from("link_tokens").insert({ token_hash: "a".repeat(64), user_id: member.id, destination: "/profile", expires_at: new Date(Date.now() + 60_000).toISOString() })).error).not.toBeNull();
     expect(ok(await c.from("link_tokens").select("*"))).toEqual([]);
     expect((await c.from("agent_runs").insert({ channel: "webchat", model: "x" })).error).not.toBeNull();
-    expect((await c.from("channel_identities").insert({ channel: "telegram", external_id: "123", user_id: member.id })).error).not.toBeNull();
-    expect((await c.from("group_channels").insert({ channel: "telegram", external_chat_id: "-100", group_id: groupId })).error).not.toBeNull();
+    expect((await c.from("channel_identities").insert({ channel: "imessage", external_id: "+15555550199", user_id: member.id })).error).not.toBeNull();
+    expect((await c.from("group_channels").insert({ channel: "imessage", external_chat_id: "chat-1", group_id: groupId })).error).not.toBeNull();
+  });
+});
+
+describe("iMessage onboarding tables", () => {
+  it("shows invitee phone numbers to organizers only", async () => {
+    done(await organizer.client.from("invitees").insert({ group_id: groupId, name: "Sam", phone: "+15555550111", added_by: organizer.id }));
+    expect(ok(await organizer.client.from("invitees").select("phone").eq("group_id", groupId))).toEqual([{ phone: "+15555550111" }]);
+    expect(ok(await member.client.from("invitees").select("phone").eq("group_id", groupId))).toEqual([]);
+    expect(ok(await outsider.client.from("invitees").select("phone").eq("group_id", groupId))).toEqual([]);
+    expect((await member.client.from("invitees").insert({ group_id: groupId, name: "X", phone: "+15555550112", added_by: member.id })).error).not.toBeNull();
+    expect((await outsider.client.from("invitees").insert({ group_id: groupId, name: "X", phone: "+15555550113", added_by: outsider.id })).error).not.toBeNull();
+  });
+
+  it("keeps setup drafts private to their owner", async () => {
+    done(await member.client.from("profile_drafts").insert({ user_id: member.id, group_id: groupId, fields: { dietary: ["vegetarian"] } }));
+    expect(ok(await organizer.client.from("profile_drafts").select("fields"))).toEqual([]);
+    expect(ok(await outsider.client.from("profile_drafts").select("fields"))).toEqual([]);
+    expect((await outsider.client.from("profile_drafts").insert({ user_id: outsider.id, group_id: groupId, fields: {} })).error).not.toBeNull();
+    expect((await organizer.client.from("profile_drafts").update({ fields: {} }).eq("user_id", member.id).select()).data).toEqual([]);
+  });
+
+  it("closes the opt-out list to every signed-in user", async () => {
+    expect((await member.client.from("messaging_opt_outs").insert({ phone: "+15555550114" })).error).not.toBeNull();
+    expect((await member.client.from("messaging_opt_outs").select("phone")).error).not.toBeNull();
+  });
+
+  it("lets each person set only their own paying-for answer", async () => {
+    done(await member.client.from("trip_members").upsert({ trip_id: tripId, user_id: member.id, paying_for: "self_plus", paying_for_names: ["Ana"] }, { onConflict: "trip_id,user_id" }));
+    expect((await outsider.client.from("trip_members").select("paying_for").eq("trip_id", tripId)).data).toEqual([]);
+    expect((await organizer.client.from("trip_members").update({ paying_for: "covered" }).eq("user_id", member.id).select()).data).toEqual([]);
+    expect((await member.client.from("trip_members").update({ paying_for: "self", paying_for_names: ["Ana"] }).eq("user_id", member.id)).error).not.toBeNull();
   });
 });
 

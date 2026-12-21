@@ -4,7 +4,7 @@ A group trip planner for friend groups. Product context, rules, and the working 
 
 ## Stack
 
-Next.js (App Router, TypeScript) on Vercel, Supabase (Postgres, auth, row-level security), Tailwind, Vitest, and Playwright. Claude (trip import and the chat agent) and Telegram are called through adapters in `lib/providers`. Features live once in `lib/core` and are shared by the web screens and the agent.
+Next.js (App Router, TypeScript) on Vercel, Supabase (Postgres, auth, row-level security), Tailwind, Vitest, and Playwright. Claude (trip import and the chat agent) and the iMessage provider are called through adapters in `lib/providers`. Features live once in `lib/core` and are shared by the web screens and the agent.
 
 ## Local setup
 

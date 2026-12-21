@@ -5,9 +5,9 @@ Everything needed to run Quorum on free tiers, in the order to do it. About an h
 Two environments:
 
 - **Production** serves the cabin trip. Vercel production deployment (from `main`) plus the `quorum-prod` Supabase project.
-- **Preview** serves every push to the development branch, and the Telegram test with 4 to 6 testers. Vercel preview deployments plus the `quorum-staging` Supabase project. Previews never touch production data.
+- **Preview** serves every push to the development branch, and the free iMessage sandbox test. Vercel preview deployments plus the `quorum-staging` Supabase project. Previews never touch production data.
 
-The Telegram bot lives on Preview only, because the cabin group uses the web app and the bot test uses a test trip on staging data.
+The free iMessage sandbox points at Preview. The paid line, if you approve it, points at Production from Jan 8. Nothing in this checklist costs money; the paid line has its own approval request and isn't part of it.
 
 ## 1. Anthropic API key (5 minutes)
 
@@ -16,16 +16,13 @@ The Telegram bot lives on Preview only, because the cabin group uses the web app
 3. **Settings > Limits**: set the monthly spend limit to $10.
 4. **API Keys > Create Key**. Name it `quorum`. Copy it into your password manager now; the console shows it once. It goes into Vercel in step 5.
 
-## 2. Telegram bot (5 minutes)
+## 2. iMessage sandbox (free, by Dec 28; not needed today)
 
-1. In Telegram, open a chat with **@BotFather** (blue check mark).
-2. Send `/newbot`. For the name, send `Quorum Test`. For the username, send something ending in `bot`, such as `quorum_trip_test_bot`. Try another if it's taken.
-3. BotFather replies with the token (digits, a colon, then letters). Save it in your password manager.
-4. Leave privacy mode alone (don't send `/setprivacy`), and never make the bot an admin in a group. The bot sets its own command list when it first starts.
-5. Note the username without the @. That's `TELEGRAM_BOT_USERNAME`.
-6. Make a webhook secret: on your Mac, open Terminal and run `openssl rand -hex 32`. Save the output as `TELEGRAM_WEBHOOK_SECRET`.
+Skip this today. I'll send exact clicks before Dec 28, once I've read the provider's docs (its site is blocked from my build environment). The outline:
 
-Don't create the test Telegram group yet; that happens at the live test.
+1. Sign up for Linq's free sandbox with your own phone number. Don't enter a card. If sign-up asks for one, or mentions a trial that turns into a paid plan, stop and tell me.
+2. From its dashboard, create an API token and note the sandbox's phone number. Save both in your password manager.
+3. They go into Vercel as `MESSAGING_API_TOKEN` and `MESSAGING_FROM_NUMBER`, Preview only. I'll register the webhook on the preview, which gives the signing secret for `MESSAGING_WEBHOOK_SECRET`; I'll tell you where to copy it from.
 
 ## 3. Supabase projects (10 minutes)
 
@@ -83,11 +80,10 @@ Staging gets the schema on the next push to the development branch. Production g
 | `SUPABASE_SECRET_KEY` | Prod secret key | Staging secret key | Yes |
 | `ANTHROPIC_API_KEY` | The key from step 1 | The same key | Yes |
 | `CRON_SECRET` | Output of `openssl rand -hex 32` (a new one) | Leave unset | Yes |
-| `TELEGRAM_BOT_TOKEN` | Leave unset | Token from step 2 | Yes |
-| `TELEGRAM_BOT_USERNAME` | Leave unset | Username from step 2, no @ | No |
-| `TELEGRAM_WEBHOOK_SECRET` | Leave unset | Secret from step 2.6 | Yes |
 
-5. **Settings > Deployment Protection**: turn **Vercel Authentication** off. Otherwise Vercel asks every tester, and Telegram's webhook, to log in to Vercel before they can open a preview. Previews hold only staging test data, and their URLs are long and unguessable.
+The three `MESSAGING_*` variables from step 2 come later, Preview only. If you already added any `TELEGRAM_*` variables, delete them.
+
+5. **Settings > Deployment Protection**: turn **Vercel Authentication** off. Otherwise Vercel asks every tester, and the iMessage provider's webhook, to log in to Vercel before they can open a preview. Previews hold only staging test data, and their URLs are long and unguessable.
 6. **Deployments** tab: open the latest deployment of branch `claude/loving-darwin-0qgch0` (push a commit or wait for my next one if there isn't one) and click **Redeploy** so it picks up the variables. Copy two URLs and save them:
    - **Production URL**: Settings > Domains, the `.vercel.app` domain.
    - **Branch URL**: on that preview deployment, the domain under Domains that contains `git-claude-loving-darwin`. It stays the same across pushes.
@@ -128,8 +124,8 @@ People sign in with a 6-digit code emailed to them. Supabase sends it through a 
 
 ## 8. Tell me it's done
 
-Say "setup done" and which steps, if any, you skipped. Don't send any values. I'll then:
+Say "setup done" and which steps, if any, you skipped (step 2 waits until Dec 28). Don't send any values. I'll then:
 
 - Run the migration workflow and confirm staging has the schema.
 - Check the preview deployment reads from staging.
-- Register the Telegram webhook myself once the bot code is on the preview. It needs no secret from you: the endpoint only ever points Telegram at its own deployment.
+- Send you the exact sandbox steps (step 2) before Dec 28.

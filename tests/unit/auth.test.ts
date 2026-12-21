@@ -43,15 +43,16 @@ describe("email rules", () => {
   });
 
   it("never treats placeholder addresses as sendable", () => {
-    const placeholder = placeholderEmailFor("tg", "123456789");
-    expect(placeholder).toBe("tg-123456789@users.invalid");
+    const placeholder = placeholderEmailFor("im", "+15555550100");
+    expect(placeholder).toBe("im-15555550100@users.invalid");
     expect(isPlaceholderEmail(placeholder)).toBe(true);
     expect(isSendableEmail(placeholder)).toBe(false);
     expect(isSendableEmail("someone@anything.INVALID")).toBe(false);
   });
 
-  it("rejects non-numeric Telegram IDs", () => {
-    expect(() => placeholderEmailFor("tg", "12a")).toThrow();
+  it("rejects anything that isn't an E.164 number", () => {
+    expect(() => placeholderEmailFor("im", "5555550100")).toThrow();
+    expect(() => placeholderEmailFor("im", "+1555abc0100")).toThrow();
   });
 });
 
