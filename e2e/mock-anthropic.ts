@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { fixtureFor, messageResponse } from "../tests/fixtures/imports";
+import { agentTurn } from "./mock-agent";
 
 export const MOCK_ANTHROPIC_PORT = 54399;
 
@@ -7,13 +8,23 @@ export const MOCK_ANTHROPIC_PORT = 54399;
  * Stands in for the Anthropic API during e2e runs. The dev server is started
  * with ANTHROPIC_BASE_URL pointing here, so no test ever reaches the real API.
  * Pasted text that matches a fixture gets that fixture's extraction; anything
- * else gets a 500, which the app must turn into an empty form.
+ * else gets a 500, which the app must turn into an empty form. Agent calls
+ * (requests with tools) get scripted turns from mock-agent.ts.
  */
 export default async function globalSetup() {
   const server: Server = createServer((req, res) => {
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
+      let parsed: { tools?: unknown[] } | null = null;
+      try {
+        parsed = JSON.parse(body);
+      } catch {}
+      if (parsed?.tools) {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(agentTurn(parsed as Parameters<typeof agentTurn>[0])));
+        return;
+      }
       const fixture = fixtureFor(body);
       if (!fixture) {
         res.writeHead(500, { "content-type": "application/json" });

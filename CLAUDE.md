@@ -15,7 +15,7 @@ The product name lives in one config constant. Never hard-code "Quorum" in UI, b
 
 ## Current milestone
 
-The agent POC on top of M0, now on iMessage (`docs/specs/agent-poc.md` section 16, Dec 21): the organizer sets up a trip 1:1 with Quorum, Quorum creates the group chat, each friend sets up privately 1:1 and confirms on a web page, plus pasted bookings, who's in and what's booked, RSVPs, and a read-only organizer dashboard. The 24-person Jan 29-31 cabin trip onboards this way by Jan 15; the web app with Gmail codes is the fallback. One active trip per group. Calendar sync, the date solver, flights, Splitwise, payments, reminders, itineraries, and per-trip questionnaires are later milestones. If the work seems to need one of them, stop and ask the PM.
+The agent POC on top of M0, now on iMessage (`docs/specs/agent-poc.md` section 16, Dec 21): the organizer sets up a trip 1:1 with Quorum, the organizer adds Quorum to the existing group chat (creating chats waits until after the cabin trip), each friend sets up privately 1:1 and confirms on a web page, plus pasted bookings, who's in and what's booked, RSVPs, and a read-only organizer dashboard. The 24-person Jan 29-31 cabin trip onboards this way by Jan 15; the web app with Gmail codes is the fallback. One active trip per group. Calendar sync, the date solver, flights, Splitwise, payments, reminders, itineraries, and per-trip questionnaires are later milestones. If the work seems to need one of them, stop and ask the PM.
 
 ## Stack (decided; ask before changing)
 
@@ -23,7 +23,7 @@ The agent POC on top of M0, now on iMessage (`docs/specs/agent-poc.md` section 1
 - Supabase for Postgres, auth, and row-level security. Schema lives in Supabase migrations in the repo, never dashboard clicks. Identity is the phone number; people sign in through single-use link tokens the agent sends (30-minute expiry). The web fallback is a 6-digit email code sent through a dedicated Gmail account as Supabase's SMTP server.
 - iMessage users get a placeholder address `im-<digits>@users.invalid` so Supabase sessions work. It is never shown in the UI and never used to send mail.
 - Anthropic SDK behind an adapter. Models live in `lib/config.ts`: Haiku screens messages, Sonnet replies and calls tools, Opus extracts imports.
-- iMessage through a managed provider behind the channel adapter in `lib/providers/channels/`. Group messages that don't name Quorum are dropped before any model call and never stored. Quorum never cold-texts anyone 1:1, and every send checks the STOP opt-out list.
+- iMessage through a managed provider behind the channel adapter in `lib/providers/channels/`. Group messages that don't name Quorum are dropped before any model call and never stored. Quorum never cold-texts anyone 1:1, and every send checks the STOP opt-out list. `MESSAGING_GROUP_MODE` (`group` or `direct`, default `direct`) decides whether Quorum may post in a group; switching is config, never code. Paid line: one Sendblue AI Agent Production line, approved Jan 8 to 31.
 - $0 hosting: Vercel Hobby, Supabase free tier, the vercel.app URL. No custom domain, no Resend. Anthropic spend limit is $10.
 - Cost rule: never sign up for, recommend activating, or build on anything paid (or a trial that auto-converts) without sending the PM an approval request (what, exact cost, why, start date, cancel date) and getting an explicit "approved". Free tiers and sandboxes are fine.
 - Tailwind for styling. Mobile first: every screen must work at phone width before desktop.
@@ -38,6 +38,7 @@ The agent POC on top of M0, now on iMessage (`docs/specs/agent-poc.md` section 1
 5. Secrets live in `.env.local` and Vercel environment settings. Never commit one and never ask for one in chat. `.env.example` lists every variable with a comment on where to get it.
 6. Every feature ships with a Playwright test of its main flow and unit tests for its logic.
 7. Raw pasted import text is discarded after extraction; only confirmed fields are stored.
+8. Budget comfort, visa notes, and citizenship are asked on the web confirm page only, never in a chat. The agent never stores what people type; its conversation state is structured data plus its own last message.
 
 ## Working agreement
 
@@ -69,6 +70,7 @@ npm run db:types   # regenerate lib/supabase/database.types.ts
 
 - `app/`: routes and pages (Next.js 16 App Router, Cache Components on). This Next version differs from older training data; check `node_modules/next/dist/docs/` before using an API (see AGENTS.md). Middleware is called `proxy` in this version.
 - `lib/config.ts`: `APP_NAME`, `IMPORT_MODEL`, `SCREEN_MODEL`, `AGENT_MODEL`, efforts, and agent spend caps.
+- `lib/agent/`: the chat agent (context block, tools, loop in `run.ts`, prompt loader). Tests use a scripted model; e2e uses the mock API in `e2e/mock-anthropic.ts`.
 - `lib/core/`: the actions both front doors call. Each takes an `Actor` (user ID plus a Supabase client signed in as that user), so RLS applies. Never pass the secret-key client to a core action.
 - `lib/supabase/`: Supabase clients (server with user session, browser, anonymous).
 - `lib/providers/`: one adapter per external vendor.

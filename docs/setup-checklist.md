@@ -16,9 +16,11 @@ The free iMessage sandbox points at Preview. The paid line, if you approve it, p
 3. **Settings > Limits**: set the monthly spend limit to $10.
 4. **API Keys > Create Key**. Name it `quorum`. Copy it into your password manager now; the console shows it once. It goes into Vercel in step 5.
 
-## 2. iMessage free tiers (by Dec 28; not needed today)
+## 2. iMessage free tiers (when I ask; not needed today)
 
-Skip this today. I'll send exact steps before Dec 28. All three are free with no card; if any sign-up asks for a card or mentions a trial that turns paid, stop and tell me. Don't start Linq's 7-day trial, only its free Hobby plan.
+The paid Sendblue AI Agent Production line ($100 a month, Jan 8 to 31) is approved; you buy it on Jan 8 and cancel by Jan 31.
+
+Skip this today. I'll send exact steps for one tier at a time, only when I need it, starting with Sendblue Free (it also tests whether a number can join a group chat, which decides group mode by Jan 5). All three are free with no card; if any sign-up asks for a card or mentions a trial that turns paid, stop and tell me. Don't start Linq's 7-day trial, only its free Hobby plan.
 
 - Sendblue Free (sandbox, 10 contacts).
 - Photon Free (25 users).

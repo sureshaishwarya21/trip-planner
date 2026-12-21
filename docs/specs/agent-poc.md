@@ -301,9 +301,24 @@ What only the paid line can show: being added to the real 24-person chat and rec
 - Paid candidate: Sendblue's AI agent line ("Production", $100 a month per line, no per-message fees). Its docs say AI agent plans "can only respond to group chats that the number has been added to — they cannot create new group chats," which is exactly the existing-chat path. Group messages arrive at the webhook with a `group_id` and the participant list.
 - Inbound-first fits: the organizer texts first, every friend texts first, and group posts go only to the chat Quorum was added to.
 - Webhooks authenticate with a shared secret in a header, not a signature. The route compares it in constant time over HTTPS.
-- Sendblue's August 2026 security incident: a flaw in its Firestore security rules was reported on July 31 and fixed that day; unauthorized access to some conversation records happened on July 7 and 10, possibly including message content, phone numbers, contact details, and line associations. Sendblue said on Aug 5 its investigation was still active. Because message content sits with the provider, the friend setup asks for budget comfort and the visa note on the web confirm page, not in the iMessage thread, if the PM agrees.
+- Sendblue's August 2026 security incident: a flaw in its Firestore security rules was reported on July 31 and fixed that day; unauthorized access to some conversation records happened on July 7 and 10, possibly including message content, phone numbers, contact details, and line associations. Sendblue said on Aug 5 its investigation was still active. Because message content sits with the provider, budget comfort, the visa note, and citizenship are asked on the web confirm page only, never in iMessage (PM, 2026-12-21). The group intro and the first 1:1 setup message both say "Private details like your budget or visa situation go on your secure setup page, never in texts."
 - Fallback with no group presence: Photon Pro ($25 a month, up to 100 users, shared numbers, 1:1 only). Not recommended: Photon Free already covers 25 users, and the web app with Gmail codes is a free fallback with one link for everyone.
-- Nothing is bought until the PM replies "approved" to the request in the PM report of 2026-12-21.
+- Approved (PM, 2026-12-21): one Sendblue AI Agent Production line, $100 a month, Jan 8 to Jan 31. The PM buys it.
+
+### 16.4a Group mode or 1:1 mode (PM, 2026-12-21)
+
+- `MESSAGING_GROUP_MODE` picks the mode with no code change. `group`: Quorum reads messages that name it in the cabin chat and posts "<name> is all set." `direct` (the default when unset): Quorum never posts in a group; the organizer posts the intro and setup link in the cabin chat and friends text Quorum privately.
+- Group mode is used only if a Sendblue sandbox number can be added to a test group chat and read and post there. If group access isn't confirmed by Jan 5, the cabin trip runs in direct mode.
+- Possible alternative, not planned: Blooio. It has a groups API (v4, released January 2026). Its reply-only AI agent number is $98 a month, but its docs don't say whether that plan includes group chats, and its blog says the agent plan has no outbound group chats. The dedicated plan that clearly covers groups is about $289 a month. Buying a number through its API needs identity checks and staff approval.
+
+### 16.4b How the agent runs (built 2026-12-21)
+
+- Private messages (web chat now, iMessage 1:1 later) go straight to Sonnet with the tools. Haiku screening runs only on group messages, in group mode.
+- The web chat is a server action (`app/chat/actions.ts`); nothing the person types is stored. Messages show only in the open page.
+- Conversation state is structured: the trip, the invite list, the setup draft, plus the agent's own last message (`agent_threads`, owner-only). The next turn gets that last message in its context block.
+- The loop is hand-written (`lib/agent/run.ts`): at most `AGENT_MAX_TOOL_ROUNDS` tool rounds, every model call logged to `agent_runs`, and a 24-hour cap per group (or per person before they have one) checked before any call.
+- Links and the intro text are attached by code from tool results; the model never types a URL. A friend's first setup reply opens with fixed text that includes the private-details line.
+- `confirm_invitees` runs only when the organizer's own latest message is a clear yes.
 
 ### 16.5 Google Calendar connect
 

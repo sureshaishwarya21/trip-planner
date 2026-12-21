@@ -13,6 +13,7 @@ import { appUrl } from "@/lib/url";
 import { rsvpAction } from "@/app/groups/actions";
 import { CopyField } from "@/components/copy-field";
 import { formatDateRange } from "@/lib/dates";
+import { APP_NAME } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Group" };
 
@@ -130,6 +131,9 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
         </Card>
       )}
 
+      <ButtonLink href={`/chat?group=${group.id}`} variant="secondary">
+        Chat with {APP_NAME}
+      </ButtonLink>
       {profileDone ? (
         <ButtonLink href={`/profile?next=${encodeURIComponent(`/groups/${group.id}`)}`} variant="secondary">
           Your profile

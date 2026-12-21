@@ -52,6 +52,7 @@ async function HomeContent() {
           ))}
         </ul>
       )}
+      <ButtonLink href="/chat">Chat with {APP_NAME}</ButtonLink>
       <ButtonLink href="/profile" variant="secondary">
         Your profile
       </ButtonLink>

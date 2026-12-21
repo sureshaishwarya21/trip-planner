@@ -283,6 +283,18 @@ describe("iMessage onboarding tables", () => {
   });
 });
 
+describe("agent conversation state", () => {
+  it("keeps each thread private to its owner and tied to their own groups", async () => {
+    done(await member.client.from("agent_threads").insert({ channel: "webchat", external_id: member.id, user_id: member.id, group_id: groupId, last_agent_message: "Any dietary needs?" }));
+    expect(ok(await organizer.client.from("agent_threads").select("last_agent_message"))).toEqual([]);
+    expect(ok(await outsider.client.from("agent_threads").select("last_agent_message"))).toEqual([]);
+    // An outsider can't attach a thread to a group they're not in, or take over someone's thread.
+    expect((await outsider.client.from("agent_threads").insert({ channel: "webchat", external_id: outsider.id, user_id: outsider.id, group_id: groupId })).error).not.toBeNull();
+    expect((await outsider.client.from("agent_threads").update({ last_agent_message: "x" }).eq("external_id", member.id).select()).data).toEqual([]);
+    expect((await outsider.client.from("agent_threads").insert({ channel: "webchat", external_id: "someone-else", user_id: member.id })).error).not.toBeNull();
+  });
+});
+
 describe("leaving a group", () => {
   it("removes the member and their RSVPs, and they lose access", async () => {
     done(await member.client.rpc("leave_group", { p_group_id: groupId }));

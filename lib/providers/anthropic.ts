@@ -1,7 +1,9 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { IMPORT_EFFORT, IMPORT_MODEL } from "@/lib/config";
+import { z } from "zod";
+import type { Block, ModelClient, ModelRequest, ModelResponse, Screener } from "@/lib/agent/model";
+import { AGENT_EFFORT, AGENT_MODEL, IMPORT_EFFORT, IMPORT_MODEL, SCREEN_MODEL } from "@/lib/config";
 import { ExtractionSchema, type Extraction } from "@/lib/import/fields";
 
 /**
@@ -66,4 +68,94 @@ export async function extractBooking(
     console.error("Booking extraction failed", { status, name: (error as Error)?.name });
     return { ok: false, reason: error instanceof Anthropic.APIError && error.status === 400 ? "invalid" : "failed" };
   }
+}
+
+// ---------------------------------------------------------------------------
+// The chat agent: Sonnet replies and calls tools; Haiku screens group messages.
+// ---------------------------------------------------------------------------
+
+
+function toParam(b: Block): unknown {
+  switch (b.type) {
+    case "text":
+      return { type: "text", text: b.text };
+    case "tool_use":
+      return { type: "tool_use", id: b.id, name: b.name, input: b.input };
+    case "tool_result":
+      return { type: "tool_result", tool_use_id: b.tool_use_id, content: b.content, is_error: b.is_error ?? false };
+    case "other":
+      return b.raw;
+  }
+}
+
+function fromResponseBlock(b: { type: string } & Record<string, unknown>): Block {
+  if (b.type === "text") return { type: "text", text: String(b.text) };
+  if (b.type === "tool_use") return { type: "tool_use", id: String(b.id), name: String(b.name), input: b.input };
+  return { type: "other", raw: b };
+}
+
+const STOP_REASONS = new Set(["end_turn", "tool_use", "max_tokens", "refusal"]);
+
+/**
+ * One agent model call. The system prompt and tool list form a fixed prefix
+ * marked for caching; everything that changes per message is in `messages`.
+ */
+export function agentModel(client: Anthropic = defaultClient()): ModelClient {
+  return async (req: ModelRequest): Promise<ModelResponse> => {
+    const tools = req.tools.map((t, i) => ({
+      ...t,
+      ...(i === req.tools.length - 1 ? { cache_control: { type: "ephemeral" as const } } : {}),
+    }));
+    const response = await client.beta.messages.create({
+      model: AGENT_MODEL,
+      max_tokens: 2000,
+      // If a safety classifier declines, the API retries on its default fallback model.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      // Thinking off: short replies and simple tool calls don't need it, and it keeps cost down.
+      thinking: { type: "between_tools" },
+      output_config: { effort: AGENT_EFFORT },
+      system: [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }],
+      tools: tools as never,
+      messages: req.messages.map((m) => ({ role: m.role, content: m.content.map(toParam) })) as never,
+    });
+    const usage = response.usage;
+    return {
+      content: (response.content as unknown as ({ type: string } & Record<string, unknown>)[]).map(fromResponseBlock),
+      stopReason: STOP_REASONS.has(String(response.stop_reason)) ? (response.stop_reason as ModelResponse["stopReason"]) : "other",
+      model: response.model,
+      usage: {
+        input: (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
+        cachedInput: usage.cache_read_input_tokens ?? 0,
+        output: usage.output_tokens ?? 0,
+      },
+    };
+  };
+}
+
+const ScreenSchema = z.object({
+  act: z.boolean(),
+  intent: z.enum(["rsvp", "whos_in", "bookings", "import", "setup", "help", "other"]),
+});
+
+/** Haiku decides whether a group message that names the app needs the agent at all. */
+export function screener(prompt: string, client: Anthropic = defaultClient()): Screener {
+  return async (text: string) => {
+    const response = await client.beta.messages.parse({
+      model: SCREEN_MODEL,
+      max_tokens: 200,
+      thinking: { type: "disabled" },
+      output_config: { effort: "low", format: betaZodOutputFormat(ScreenSchema) },
+      system: [{ type: "text", text: prompt, cache_control: { type: "ephemeral" } }],
+      messages: [{ role: "user", content: `<message>\n${text}\n</message>` }],
+    });
+    const usage = {
+      input: (response.usage.input_tokens ?? 0) + (response.usage.cache_creation_input_tokens ?? 0),
+      cachedInput: response.usage.cache_read_input_tokens ?? 0,
+      output: response.usage.output_tokens ?? 0,
+    };
+    // A refusal or unparseable answer means: don't act.
+    const parsed = response.stop_reason === "refusal" ? null : response.parsed_output;
+    return { ...(parsed ?? { act: false, intent: "other" as const }), usage, model: response.model };
+  };
 }
