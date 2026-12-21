@@ -48,7 +48,7 @@ export async function GET(): Promise<Response> {
   try {
     const { error } = await createAdminClient().from("group_members").select("user_id", { count: "exact", head: true });
     tablesReadable = !error;
-    if (error) problems.push(`table access: ${error.code ?? "error"}`);
+    if (error) problems.push(`table access: ${error.code ?? ""} ${(error.message ?? "").slice(0, 120)} ${(error as { hint?: string }).hint?.slice(0, 120) ?? ""}`.trim());
   } catch (e) {
     problems.push(`admin client failed: ${(e as Error).name}`);
   }
