@@ -350,6 +350,11 @@ isOneToOne: false
             "booking_group":
 { Args: { "p_booking_id": string }; Returns: string
                            },
+"confirm_import":
+{ Args: { "p_booking": Json,"p_confirmation_code": string,"p_group_id": string,"p_pending_id"?: string,"p_trip_end": string,"p_trip_name": string,"p_trip_start": string }; Returns: {
+              "booking_id": string,"created_trip": boolean,"trip_id": string
+            }[]
+                           },
 "create_group":
 { Args: { "p_name": string }; Returns: string
                            },

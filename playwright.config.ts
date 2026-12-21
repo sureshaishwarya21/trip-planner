@@ -14,6 +14,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL, trace: "off" },
+  // A local stand-in for the Anthropic API (see e2e/mock-anthropic.ts).
+  globalSetup: "./e2e/mock-anthropic.ts",
   // Mobile first: the main project runs at phone size.
   projects: [
     { name: "phone", use: { ...devices["Pixel 7"] } },
@@ -28,5 +30,6 @@ export default defineConfig({
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
+        env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:54399", ANTHROPIC_API_KEY: "test-key-not-real" },
       },
 });
