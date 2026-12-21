@@ -164,11 +164,13 @@ export function screener(prompt: string, client: Anthropic = defaultClient()): S
  * Checks the API key and that the agent model is reachable, with a model
  * lookup that uses no tokens. Returns the HTTP status only, never the error body.
  */
-export async function checkAnthropic(client: Anthropic = defaultClient()): Promise<{ ok: boolean; status: number | null }> {
+export async function checkAnthropic(client?: Anthropic): Promise<{ ok: boolean; status: number | null; problem?: string }> {
   try {
-    await client.models.retrieve(AGENT_MODEL);
+    await (client ?? defaultClient()).models.retrieve(AGENT_MODEL);
     return { ok: true, status: 200 };
   } catch (e) {
-    return { ok: false, status: e instanceof Anthropic.APIError ? (e.status ?? null) : null };
+    if (e instanceof Anthropic.APIError) return { ok: false, status: e.status ?? null };
+    // Usually a missing key: the client refuses to start without one.
+    return { ok: false, status: null, problem: process.env.ANTHROPIC_API_KEY ? "client_error" : "ANTHROPIC_API_KEY missing" };
   }
 }
