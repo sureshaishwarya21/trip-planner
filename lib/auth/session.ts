@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { connection } from "next/server";
 import type { Actor } from "@/lib/core/actor";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -26,6 +27,8 @@ export async function startSessionFor(userId: string, client: Db): Promise<void>
 
 /** The signed-in person for this request, or null. Checks the token's signature. */
 export const getActor = cache(async (): Promise<Actor | null> => {
+  // Session checks read the clock (token expiry); mark this render as per-request first.
+  await connection();
   const db = await createClient();
   const { data } = await db.auth.getClaims();
   const userId = data?.claims?.sub;

@@ -56,9 +56,12 @@ test("organizer creates a group, a friend joins by invite link and RSVPs", async
   await signInWithCode(friend, uniqueEmail("friend"));
   await expect(friend.getByRole("heading", { name: "Join Cabin crew" })).toBeVisible();
   await friend.getByRole("button", { name: "Join the group" }).click();
+  await expect(friend.getByRole("heading", { name: "Your profile" })).toBeVisible();
+  await friend.getByRole("link", { name: "Finish later" }).click();
   await expect(friend.getByRole("heading", { name: "Otter Lodge weekend" })).toBeVisible();
+  await expect(friend.getByText("Your group needs your profile")).toBeVisible();
   await expect(friend.getByText("Jan 29 to 31, 2027")).toBeVisible();
-  await expect(friend.getByText("Organizer")).toHaveCount(0);
+  await expect(friend.getByRole("heading", { name: "Organizer" })).toHaveCount(0);
 
   await friend.getByRole("button", { name: "I'm in" }).click();
   await expect(friend.getByRole("button", { name: "I'm in" })).toHaveAttribute("aria-pressed", "true");

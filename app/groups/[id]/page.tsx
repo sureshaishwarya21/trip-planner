@@ -5,6 +5,7 @@ import { Header } from "@/components/header";
 import { ButtonLink, Card, Muted, Page } from "@/components/ui";
 import { getActor } from "@/lib/auth/session";
 import { getGroup, getInviteToken } from "@/lib/core/groups";
+import { isMyProfileComplete } from "@/lib/core/profiles";
 import { getActiveTrip, rsvpSummary, type RsvpPerson } from "@/lib/core/trips";
 import { listBookings } from "@/lib/core/bookings";
 import { formatMinor } from "@/lib/money";
@@ -33,9 +34,10 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
   const group = await getGroup(actor, id);
   if (!group) notFound();
 
-  const [trip, invite] = await Promise.all([
+  const [trip, invite, profileDone] = await Promise.all([
     getActiveTrip(actor, id),
     group.role === "organizer" ? getInviteToken(actor, id) : Promise.resolve(null),
+    isMyProfileComplete(actor),
   ]);
   const [rsvps, bookings] = trip
     ? await Promise.all([rsvpSummary(actor, trip.id), listBookings(actor, trip.id)])
@@ -53,6 +55,13 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
           {group.role === "organizer" ? " · You're an organizer" : ""}
         </Muted>
       </div>
+
+      {!profileDone ? (
+        <Card className="flex flex-col gap-3 border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950">
+          <p className="text-sm">Your group needs your profile: your name, home airport, and citizenship take about a minute.</p>
+          <ButtonLink href={`/profile?next=${encodeURIComponent(`/groups/${group.id}`)}`}>Finish your profile</ButtonLink>
+        </Card>
+      ) : null}
 
       {trip ? (
         <Card className="flex flex-col gap-4">
@@ -121,9 +130,11 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
         </Card>
       )}
 
-      <ButtonLink href="/profile" variant="secondary">
-        Your profile
-      </ButtonLink>
+      {profileDone ? (
+        <ButtonLink href={`/profile?next=${encodeURIComponent(`/groups/${group.id}`)}`} variant="secondary">
+          Your profile
+        </ButtonLink>
+      ) : null}
 
       {group.role === "organizer" ? (
         <Card className="flex flex-col gap-3">
