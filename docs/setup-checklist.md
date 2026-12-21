@@ -1,6 +1,6 @@
 # Setup checklist
 
-Everything needed to run Quorum on free tiers, in the order to do it. Never paste a key, token, or password into chat; each one goes straight into the place named below. Keep a copy of each in your password manager.
+Everything needed to run Quorum on free tiers, in the order to do it. About an hour in total. Never paste a key, token, or password into chat; each one goes straight into the place named below. Keep a copy of each in your password manager.
 
 Two environments:
 
@@ -103,7 +103,30 @@ So that sign-in links send people back to the right site. In each Supabase proje
 
 Your Vercel team slug is the last part of the branch URL before `.vercel.app` (for example, `jane-does-projects`).
 
-## 7. Tell me it's done
+## 7. Gmail sign-in emails (15 minutes)
+
+People sign in with a 6-digit code emailed to them. Supabase sends it through a Gmail account, free up to 500 emails a day. Use a new Gmail account made for this (for example, `quorum.trips@gmail.com`) rather than your personal one: the address is visible to everyone who signs in, and its password shouldn't unlock your own mail.
+
+1. Create the Gmail account. On it, turn on **2-Step Verification**: myaccount.google.com > Security > 2-Step Verification. Google requires this before step 2.
+2. Make an app password: myaccount.google.com/apppasswords. Name it `supabase`. Google shows 16 letters once; save them in your password manager.
+3. In **each** Supabase project (`quorum-staging` and `quorum-prod`), go to **Authentication > Emails > SMTP Settings**, turn on **Enable custom SMTP**, and fill in:
+
+| Field | Value |
+|---|---|
+| Sender email | The Gmail address |
+| Sender name | `Quorum` |
+| Host | `smtp.gmail.com` |
+| Port | `465` |
+| Minimum interval between emails | `30` seconds |
+| Username | The Gmail address |
+| Password | The 16-letter app password, without spaces |
+
+4. In each project, **Authentication > Rate Limits**: set **Rate limit for sending emails** to `100` per hour. Supabase's default after switching to custom SMTP is lower than 24 people joining at once needs.
+5. In each project, **Authentication > Sign In / Providers > Email**: set **Email OTP Length** to `6`, and leave Email OTP Expiration at `3600`.
+6. In each project, **Authentication > Emails > Templates**. For both the **Confirm signup** and **Magic Link** templates, set the subject to `Your sign-in code`, switch the body to source view, and replace it with the contents of [`supabase/templates/sign-in-code.html`](../supabase/templates/sign-in-code.html) from the repository. Save each.
+7. Send yourself a test: on the preview's sign-in page, enter your email and check that the code arrives (and check spam the first time).
+
+## 8. Tell me it's done
 
 Say "setup done" and which steps, if any, you skipped. Don't send any values. I'll then:
 
