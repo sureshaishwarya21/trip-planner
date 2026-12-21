@@ -245,7 +245,10 @@ describe("server-only tables", () => {
   it("are closed to signed-in users, even for their own rows", async () => {
     const c = member.client;
     expect((await c.from("link_tokens").insert({ token_hash: "a".repeat(64), user_id: member.id, destination: "/profile", expires_at: new Date(Date.now() + 60_000).toISOString() })).error).not.toBeNull();
-    expect(ok(await c.from("link_tokens").select("*"))).toEqual([]);
+    expect((await c.from("link_tokens").select("*")).error?.code).toBe("42501");
+    for (const t of ["agent_runs", "channel_identities", "group_channels", "messaging_opt_outs"] as const) {
+      expect((await c.from(t).select("*")).error?.code).toBe("42501");
+    }
     expect((await c.from("agent_runs").insert({ channel: "webchat", model: "x" })).error).not.toBeNull();
     expect((await c.from("channel_identities").insert({ channel: "imessage", external_id: "+15555550199", user_id: member.id })).error).not.toBeNull();
     expect((await c.from("group_channels").insert({ channel: "imessage", external_chat_id: "chat-1", group_id: groupId })).error).not.toBeNull();

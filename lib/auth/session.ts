@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
+import { signInPath } from "@/lib/auth/paths";
 import type { Actor } from "@/lib/core/actor";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -30,7 +32,20 @@ export const getActor = cache(async (): Promise<Actor | null> => {
   // Session checks read the clock (token expiry); mark this render as per-request first.
   await connection();
   const db = await createClient();
-  const { data } = await db.auth.getClaims();
+  const { data, error } = await db.auth.getClaims();
+  // A session cookie that can't be checked reads as signed out; log why (never the token).
+  if (error) console.error("Session check failed", { name: error.name, code: (error as { code?: string }).code });
   const userId = data?.claims?.sub;
   return userId ? { userId, db } : null;
 });
+
+/**
+ * The signed-in person, or a redirect to sign-in that comes back to `path`.
+ * The proxy normally catches signed-out visitors first; this covers a session
+ * that expires or fails its check after the proxy let the request through.
+ */
+export async function requireActor(path: string): Promise<Actor> {
+  const actor = await getActor();
+  if (!actor) redirect(signInPath(path));
+  return actor;
+}

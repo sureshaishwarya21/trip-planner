@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Header } from "@/components/header";
 import { Card, Muted, Page } from "@/components/ui";
-import { getActor } from "@/lib/auth/session";
+import { requireActor } from "@/lib/auth/session";
 import { CoreError } from "@/lib/core/actor";
 import { type Dashboard, type DashboardPerson, getDashboard } from "@/lib/core/dashboard";
 import { formatDateRange } from "@/lib/dates";
@@ -26,8 +26,7 @@ export default function DashboardPage(props: PageProps<"/dashboard/[groupId]">) 
 
 async function DashboardView({ params }: PageProps<"/dashboard/[groupId]">) {
   const { groupId } = await params;
-  const actor = await getActor();
-  if (!actor) notFound();
+  const actor = await requireActor(`/dashboard/${groupId}`);
   let data: Dashboard;
   try {
     data = await getDashboard(actor, groupId);

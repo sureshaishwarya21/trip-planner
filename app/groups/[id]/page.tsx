@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Header } from "@/components/header";
 import { ButtonLink, Card, Muted, Page } from "@/components/ui";
-import { getActor } from "@/lib/auth/session";
+import { requireActor } from "@/lib/auth/session";
 import { getGroup, getInviteToken } from "@/lib/core/groups";
 import { isMyProfileComplete } from "@/lib/core/profiles";
 import { getActiveTrip, rsvpSummary, type RsvpPerson } from "@/lib/core/trips";
@@ -30,8 +30,7 @@ export default function GroupPage(props: PageProps<"/groups/[id]">) {
 
 async function Group({ params }: PageProps<"/groups/[id]">) {
   const { id } = await params;
-  const actor = await getActor();
-  if (!actor) notFound();
+  const actor = await requireActor(`/groups/${id}`);
   const group = await getGroup(actor, id);
   if (!group) notFound();
 

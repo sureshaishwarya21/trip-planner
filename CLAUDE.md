@@ -32,7 +32,7 @@ The agent POC on top of M0, now on iMessage (`docs/specs/agent-poc.md` section 1
 ## Rules for every line of code
 
 1. Never store passport numbers, government ID numbers, loyalty account numbers, card numbers, or raw calendar event titles. On visas, the profile holds citizenship country and a free-text note the person writes, nothing more.
-2. Every table has row-level security. A user reads and writes only rows for groups and trips they belong to. A test proves a non-member can't read a group's data.
+2. Every table has row-level security. A user reads and writes only rows for groups and trips they belong to. A test proves a non-member can't read a group's data. Hosted Supabase grants no table access by default, so every new table's migration grants it explicitly (`authenticated` for client tables, `service_role` always) and every new function gets an explicit `grant execute`; the local stack is set up to fail the same way.
 3. Money is stored as integer cents (minor units) with a currency code.
 4. External services (Anthropic now; Duffel, Google Calendar, Splitwise later) are called only through an adapter in `/lib/providers`. Pages and API routes never import a vendor SDK directly.
 5. Secrets live in `.env.local` and Vercel environment settings. Never commit one and never ask for one in chat. `.env.example` lists every variable with a comment on where to get it.

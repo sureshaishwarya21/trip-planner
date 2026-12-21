@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Header } from "@/components/header";
 import { Muted, Page } from "@/components/ui";
-import { getActor } from "@/lib/auth/session";
+import { requireActor } from "@/lib/auth/session";
 import { getGroup } from "@/lib/core/groups";
 import { getActiveTrip } from "@/lib/core/trips";
 import { ImportFlow } from "@/app/import/[groupId]/import-flow";
@@ -23,8 +23,7 @@ export default function ImportPage(props: PageProps<"/import/[groupId]">) {
 
 async function Import({ params }: PageProps<"/import/[groupId]">) {
   const { groupId } = await params;
-  const actor = await getActor();
-  if (!actor) notFound();
+  const actor = await requireActor(`/import/${groupId}`);
   const group = await getGroup(actor, groupId);
   if (!group || group.role !== "organizer") notFound();
   const trip = await getActiveTrip(actor, groupId);

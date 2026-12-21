@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Header } from "@/components/header";
 import { Muted, Page } from "@/components/ui";
-import { getActor } from "@/lib/auth/session";
+import { requireActor } from "@/lib/auth/session";
 import { getGroup } from "@/lib/core/groups";
 import { getMyProfile } from "@/lib/core/profiles";
 import { getSetupDraft } from "@/lib/core/setup";
@@ -25,8 +25,7 @@ export default function SetupPage(props: PageProps<"/setup/[groupId]">) {
 
 async function Setup({ params }: PageProps<"/setup/[groupId]">) {
   const { groupId } = await params;
-  const actor = await getActor();
-  if (!actor) notFound();
+  const actor = await requireActor(`/setup/${groupId}`);
   const group = await getGroup(actor, groupId);
   if (!group) notFound();
   const [draft, profile, trip] = await Promise.all([getSetupDraft(actor, groupId), getMyProfile(actor), getActiveTrip(actor, groupId)]);
