@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { checkAnthropic } from "@/lib/providers/anthropic";
 import { createAnonClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * Preview-only setup check: which Supabase project the deployment uses, that
@@ -42,6 +43,15 @@ export async function GET(): Promise<Response> {
   } catch (e) {
     problems.push(`database client failed: ${(e as Error).name}`);
   }
+  // Table access for the server's own key: a head count, so no rows are read.
+  let tablesReadable = false;
+  try {
+    const { error } = await createAdminClient().from("group_members").select("user_id", { count: "exact", head: true });
+    tablesReadable = !error;
+    if (error) problems.push(`table access: ${error.code ?? "error"}`);
+  } catch (e) {
+    problems.push(`admin client failed: ${(e as Error).name}`);
+  }
   const anthropic = await checkAnthropic();
   if (anthropic.problem) problems.push(anthropic.problem);
 
@@ -50,6 +60,7 @@ export async function GET(): Promise<Response> {
       environment: env.VERCEL_ENV ?? "local",
       database_host: databaseHost,
       schema_loaded: schemaLoaded,
+      tables_readable: tablesReadable,
       secret_key_set: !!secret,
       anthropic_ok: anthropic.ok,
       anthropic_status: anthropic.status,
