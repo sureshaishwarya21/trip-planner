@@ -159,3 +159,16 @@ export function screener(prompt: string, client: Anthropic = defaultClient()): S
     return { ...(parsed ?? { act: false, intent: "other" as const }), usage, model: response.model };
   };
 }
+
+/**
+ * Checks the API key and that the agent model is reachable, with a model
+ * lookup that uses no tokens. Returns the HTTP status only, never the error body.
+ */
+export async function checkAnthropic(client: Anthropic = defaultClient()): Promise<{ ok: boolean; status: number | null }> {
+  try {
+    await client.models.retrieve(AGENT_MODEL);
+    return { ok: true, status: 200 };
+  } catch (e) {
+    return { ok: false, status: e instanceof Anthropic.APIError ? (e.status ?? null) : null };
+  }
+}

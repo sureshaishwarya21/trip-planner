@@ -17,6 +17,11 @@ export default async function globalSetup() {
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
+      if (req.method === "GET" && req.url?.startsWith("/v1/models/")) {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ type: "model", id: req.url.split("/").pop(), display_name: "mock", created_at: "2026-01-01T00:00:00Z" }));
+        return;
+      }
       // The iMessage provider: record sends, and list them for tests.
       if (req.url?.startsWith("/sendblue/")) {
         if (req.method === "POST") outbox.push(JSON.parse(body));
