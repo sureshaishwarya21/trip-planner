@@ -43,4 +43,4 @@ jobs:
       - if: steps.secrets.outputs.ready == 'true'
         run: npx supabase link --project-ref "$PROJECT_REF"
       - if: steps.secrets.outputs.ready == 'true'
-        run: npx supabase db push
+        run: npx supabase db push --remote
