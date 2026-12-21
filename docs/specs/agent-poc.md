@@ -120,6 +120,8 @@ Guardrails in code:
 5. The link is an https page on our site carrying a short group code. It opens Messages in a 1:1 thread with Quorum, prefilled with "Hi Quorum, set me up (ABC123)". An https link is used because iMessage reliably makes https links tappable; a bare `sms:` link may not be. The sandbox test confirms which works.
 6. Quorum never cold-texts a friend 1:1. Every 1:1 thread with a friend starts with the friend texting first.
 
+**For the cabin trip (PM, 2026-12-21): the existing-chat path below is the one we build and use. Creating group chats (steps 4 and 5 above) waits until after the cabin trip.**
+
 **Second path, an existing group chat:** the organizer adds Quorum's number to the group chat they already have and says "Quorum, help us plan." Quorum asks the organizer in a 1:1 thread to confirm (that thread starts from the organizer's own text), then posts the same intro in the group.
 
 **Who may join:** a friend's setup text carries the group code. On the first path, Quorum checks the number is on the organizer's confirmed list. On the second path, it checks the number against the provider's participant list for that chat if the provider offers one; otherwise it asks the organizer privately ("Sam, +1 ..., wants to join the cabin trip. Reply YES to add them"). A forwarded link alone never adds anyone.
@@ -280,32 +282,28 @@ The managed-provider approach, the adapter boundary, signed webhooks, the hand-w
 ### 16.3 Free test plan
 
 Stage 1, no provider at all (free, on every preview):
-1. Both 1:1 conversations run in web chat: the organizer's trip setup (including a typed list of names and numbers, read back, YES) and a friend's private setup through to the confirm page.
-2. The iMessage adapter is tested against `fake.ts` with recorded webhook payloads: signature check, duplicate message IDs, contact cards, STOP, the group "Quorum" filter, group chat creation, the intro template, and "<name> is all set".
+1. Both 1:1 conversations run in web chat: the organizer's trip setup and a friend's private setup through to the confirm page.
+2. The iMessage adapter is tested against `fake.ts` with recorded webhook payloads: the webhook secret check, duplicate message IDs, contact cards, STOP, the group "Quorum" filter, the intro, and "<name> is all set".
 3. Playwright covers the confirm page and the dashboard. Unit tests cover the setup-answer validation and `paying_for`.
 
-Stage 2, the provider's free sandbox (on preview, staging data, a few of our own phones):
-1. Organizer 1:1 setup from a real iPhone, including sharing a real contact card.
-2. A friend's 1:1 setup from a second iPhone, the sign-in link (and that iMessage's link preview doesn't use it up), and the confirm page on the phone.
-3. Whether the intro's https link opens Messages with the text prefilled, and whether a bare `sms:` link is tappable.
-4. STOP in a 1:1 thread.
-5. The webhook signature on real traffic.
+Stage 2, free provider tiers (on preview, staging data, our own phones). None needs a card or turns into a paid plan:
+- **Linq Hobby** ($0, set up through its CLI): 20 lifetime contacts, inbound only, no group chats. Tests the 1:1 conversations when people text first.
+- **Photon Free** ($0): up to 25 users, 1:1 only. Photon's free and Pro plans use shared numbers: each person's phone number is registered first and gets its own assigned Quorum number, which they must text first. Tests the 1:1 conversations, but not the single-number experience.
+- **Sendblue Free** ($0, no card): 10 verified contacts, webhooks included, each contact texts first. This is the same vendor and API as the paid candidate, so it's the closest test of production. It also tells us whether a shared sandbox line can be added to a test group chat and receive its messages.
 
-Things a free sandbox likely can't do, to be tried and recorded, not relied on: creating a group chat, being added to an existing group, receiving group messages, posting "is all set" to a group, more than a handful of contacts, and messaging numbers that haven't been verified on the sandbox. Those are tested on the paid line on Jan 8, with three or four phones, before the cabin group.
+What stage 2 checks: organizer 1:1 setup from a real iPhone with a shared contact card; a friend's setup through the sign-in link (and that iMessage's preview doesn't use it up) and the confirm page; the intro link opening Messages prefilled; STOP; the webhook secret on real traffic.
 
-I couldn't open the providers' docs or pricing pages from the build environment (their hosts aren't on its network allowlist), so the sandbox limits above come from third-party comparisons. I'll confirm them against the docs before the sandbox test.
+What only the paid line can show: being added to the real 24-person chat and receiving its messages reliably. That's tested on Jan 8 with three or four phones in a new test chat before Quorum joins the cabin chat.
 
-### 16.4 Provider choice
+### 16.4 Provider for the cabin trip (PM, 2026-12-21)
 
-| | Linq | Sendblue | Blooio |
-|---|---|---|---|
-| Creates a new group chat with a first message | Yes: create chat with several recipients and a required first message (documented) | Beta group endpoint takes up to 25 numbers; which plans can create groups is unclear | Groups API listed; its own blog says no outbound groups on the agent plan |
-| Can be added to an existing chat | Unconfirmed | Yes (documented) | Unconfirmed |
-| Friend texts first, organizer texts first | Yes | Yes | Yes |
-| Price, one dedicated line | About $260/month (third-party figures) | $100/month AI Agent plan, inbound-first | About $98/month dedicated; groups on that plan unconfirmed |
-| Free sandbox | Yes, free tier for a small number of contacts | Yes, shared number, 10 contacts, no webhooks | Not found |
-
-Recommendation: Linq for the paid month, because it's the only one whose docs clearly show creating a group chat with the first message, which is step 3 of onboarding. Its free sandbox is also the only one with webhooks, so it's the one the free test uses. If the PM prefers to use the second path (add Quorum to the existing cabin chat), Sendblue's $100 inbound-first plan covers everything else, since organizers and friends always text first. The approval request is in the PM report of 2026-12-21; nothing is bought until the PM replies "approved".
+- Linq is out for the cabin trip, since Quorum won't create the group chat.
+- Paid candidate: Sendblue's AI agent line ("Production", $100 a month per line, no per-message fees). Its docs say AI agent plans "can only respond to group chats that the number has been added to — they cannot create new group chats," which is exactly the existing-chat path. Group messages arrive at the webhook with a `group_id` and the participant list.
+- Inbound-first fits: the organizer texts first, every friend texts first, and group posts go only to the chat Quorum was added to.
+- Webhooks authenticate with a shared secret in a header, not a signature. The route compares it in constant time over HTTPS.
+- Sendblue's August 2026 security incident: a flaw in its Firestore security rules was reported on July 31 and fixed that day; unauthorized access to some conversation records happened on July 7 and 10, possibly including message content, phone numbers, contact details, and line associations. Sendblue said on Aug 5 its investigation was still active. Because message content sits with the provider, the friend setup asks for budget comfort and the visa note on the web confirm page, not in the iMessage thread, if the PM agrees.
+- Fallback with no group presence: Photon Pro ($25 a month, up to 100 users, shared numbers, 1:1 only). Not recommended: Photon Free already covers 25 users, and the web app with Gmail codes is a free fallback with one link for everyone.
+- Nothing is bought until the PM replies "approved" to the request in the PM report of 2026-12-21.
 
 ### 16.5 Google Calendar connect
 
@@ -315,7 +313,7 @@ What Google requires for an app that isn't verified:
 - In Testing, Google expires the connection after 7 days, so an ongoing sync needs people to reconnect weekly.
 - Leaving Testing for a calendar scope needs Google's verification, which needs a privacy policy on a domain we own. The `vercel.app` address can't be verified as ours, so that means a custom domain, which costs money and needs approval.
 
-Recommendation: build it right after the cabin trip. The cabin dates are fixed, so free/busy data does nothing for this trip, and the test-user steps would add friction to the onboarding we most need to go smoothly. Calendar sync is also a later milestone in the PRD. When it's built it reads free/busy only, never event titles.
+Decided (PM, 2026-12-21): build it right after the cabin trip. The cabin dates are fixed, so free/busy data does nothing for this trip, and the test-user steps would add friction to the onboarding we most need to go smoothly. Calendar sync is also a later milestone in the PRD. When it's built it reads free/busy only, never event titles.
 
 ### 16.6 Timeline (from 2026-12-21)
 
@@ -324,18 +322,18 @@ Recommendation: build it right after the cabin trip. The cabin dates are fixed, 
 | Dec 21 | Import done. Spec, checklist, timeline updated |
 | Dec 22 | Organizer dashboard (with RSVPs, setup status, who's paying for whom) |
 | Dec 23 to 27 | Agent core in web chat: screening, Sonnet loop, tools, organizer trip setup, friend setup, drafts, confirm page, `paying_for`, opt-outs. iMessage adapter against the fake provider |
-| Dec 28 | You: sign up for the free sandbox (checklist step 2) |
+| Dec 28 | You: sign up for the free tiers (checklist step 2) |
 | Dec 28 to 29 | Security review, merge to `main` (I'll ask first), production live with web chat |
-| Dec 29 to Jan 2 | Free sandbox test, stage 2, on preview |
-| Jan 3 to 7 | Group chat creation, the existing-chat path, "is all set", group opt-out, fixes from the sandbox test |
-| Jan 8 | Paid line starts, if approved. Live test with three or four phones in a new group |
-| Jan 9 | You text Quorum to start the cabin trip; Quorum creates the group chat |
+| Dec 29 to Jan 2 | Free tier test, stage 2, on preview |
+| Jan 3 to 7 | The existing-chat path, "is all set", group opt-out, fixes from the free tier test |
+| Jan 8 | Paid line starts, if approved. Live test with three or four phones in a test group chat |
+| Jan 9 | You add Quorum to the cabin chat and text it to set up the trip |
 | Jan 9 to 15 | Friends set up. I watch the dashboard and fix. Fallback for anyone stuck: web invite link and Gmail code |
 | Jan 15 | Everyone onboarded |
 | Jan 16 to 28 | Cabin booking imported, RSVPs, fixes |
 | Jan 31 | Cancel the paid line |
 
-If time runs short, I cut the existing-chat path first, then web chat polish. Never the 1:1 setup or the confirm page.
+Creating group chats is built after the cabin trip. If time runs short, I cut web chat polish first. Never the 1:1 setup or the confirm page.
 
 ## Sources
 

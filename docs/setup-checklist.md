@@ -16,13 +16,15 @@ The free iMessage sandbox points at Preview. The paid line, if you approve it, p
 3. **Settings > Limits**: set the monthly spend limit to $10.
 4. **API Keys > Create Key**. Name it `quorum`. Copy it into your password manager now; the console shows it once. It goes into Vercel in step 5.
 
-## 2. iMessage sandbox (free, by Dec 28; not needed today)
+## 2. iMessage free tiers (by Dec 28; not needed today)
 
-Skip this today. I'll send exact clicks before Dec 28, once I've read the provider's docs (its site is blocked from my build environment). The outline:
+Skip this today. I'll send exact steps before Dec 28. All three are free with no card; if any sign-up asks for a card or mentions a trial that turns paid, stop and tell me. Don't start Linq's 7-day trial, only its free Hobby plan.
 
-1. Sign up for Linq's free sandbox with your own phone number. Don't enter a card. If sign-up asks for one, or mentions a trial that turns into a paid plan, stop and tell me.
-2. From its dashboard, create an API token and note the sandbox's phone number. Save both in your password manager.
-3. They go into Vercel as `MESSAGING_API_TOKEN` and `MESSAGING_FROM_NUMBER`, Preview only. I'll register the webhook on the preview, which gives the signing secret for `MESSAGING_WEBHOOK_SECRET`; I'll tell you where to copy it from.
+- Sendblue Free (sandbox, 10 contacts).
+- Photon Free (25 users).
+- Linq Hobby (20 contacts, set up through its command-line tool).
+
+Their keys go into Vercel, Preview only, under names I'll give you then.
 
 ## 3. Supabase projects (10 minutes)
 
@@ -81,7 +83,7 @@ Staging gets the schema on the next push to the development branch. Production g
 | `ANTHROPIC_API_KEY` | The key from step 1 | The same key | Yes |
 | `CRON_SECRET` | Output of `openssl rand -hex 32` (a new one) | Leave unset | Yes |
 
-The three `MESSAGING_*` variables from step 2 come later, Preview only. If you already added any `TELEGRAM_*` variables, delete them.
+The iMessage variables from step 2 come later, Preview only. If you already added any `TELEGRAM_*` variables, delete them.
 
 5. **Settings > Deployment Protection**: turn **Vercel Authentication** off. Otherwise Vercel asks every tester, and the iMessage provider's webhook, to log in to Vercel before they can open a preview. Previews hold only staging test data, and their URLs are long and unguessable.
 6. **Deployments** tab: open the latest deployment of branch `claude/loving-darwin-0qgch0` (push a commit or wait for my next one if there isn't one) and click **Redeploy** so it picks up the variables. Copy two URLs and save them:
@@ -128,4 +130,4 @@ Say "setup done" and which steps, if any, you skipped (step 2 waits until Dec 28
 
 - Run the migration workflow and confirm staging has the schema.
 - Check the preview deployment reads from staging.
-- Send you the exact sandbox steps (step 2) before Dec 28.
+- Send you the exact free-tier steps (step 2) before Dec 28.
