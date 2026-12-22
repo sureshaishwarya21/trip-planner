@@ -71,7 +71,7 @@ npm run db:types   # regenerate lib/supabase/database.types.ts
 ## Code layout
 
 - `app/`: routes and pages (Next.js 16 App Router, Cache Components on). This Next version differs from older training data; check `node_modules/next/dist/docs/` before using an API (see AGENTS.md). Middleware is called `proxy` in this version.
-- `lib/config.ts`: `APP_NAME`, `IMPORT_MODEL`, `SCREEN_MODEL`, `AGENT_MODEL`, efforts, and agent spend caps.
+- `lib/config.ts`: `APP_NAME`, `IMPORT_MODEL`, `SCREEN_MODEL`, `AGENT_MODEL`, `GUEST_MODEL`, efforts, and the dated switches (guest launch, app pause $8 then $7, evals). Limits are read only through `limitsFor()` in `lib/agent/limits.ts`, the one place to add paid plans later. AI cost per trip and organizer: `/admin` (gated by `ADMIN_USER_IDS`), `lib/admin/costs.ts`.
 - Guest mode: `app/try/` (the guest chat and the claim page after sign-in), `lib/agent/guest.ts` (the guest planner loop and its draft-only tools), `lib/guest/` (draft, encrypted contacts cookie, session, guest budget). Spec: `docs/specs/guest-planner.md`.
 - `lib/messaging/`: inbound iMessage handling (STOP, identity by phone, invite-list joins, group filter). The webhook is `app/api/channels/imessage/route.ts`.
 - `lib/agent/`: the chat agent (context block, tools, loop in `run.ts`, prompt loader). Tests use a scripted model; e2e uses the mock API in `e2e/mock-anthropic.ts`.

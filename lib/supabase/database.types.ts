@@ -23,16 +23,30 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "agent_runs": {
+            "agent_reply_days": {
                   Row: {
-                    "cached_input_tokens": number,"channel": Database["public"]['Enums']["channel_kind"],"cost_microusd": number,"created_at": string,"group_id": string | null,"guest": boolean,"guest_session_id": string | null,"id": string,"input_tokens": number,"kind": string,"model": string,"output_tokens": number,"user_id": string | null
+                    "day": string,"replies": number,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cached_input_tokens"?: number,"channel": Database["public"]['Enums']["channel_kind"],"cost_microusd"?: number,"created_at"?: string,"group_id"?: string | null,"guest"?: boolean,"guest_session_id"?: string | null,"id"?: string,"input_tokens"?: number,"kind"?: string,"model": string,"output_tokens"?: number,"user_id"?: string | null
+                    "day"?: string,"replies"?: number,"user_id": string
                   }
                   Update: {
-                    "cached_input_tokens"?: number,"channel"?: Database["public"]['Enums']["channel_kind"],"cost_microusd"?: number,"created_at"?: string,"group_id"?: string | null,"guest"?: boolean,"guest_session_id"?: string | null,"id"?: string,"input_tokens"?: number,"kind"?: string,"model"?: string,"output_tokens"?: number,"user_id"?: string | null
+                    "day"?: string,"replies"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"agent_runs": {
+                  Row: {
+                    "cached_input_tokens": number,"channel": Database["public"]['Enums']["channel_kind"],"cost_microusd": number,"created_at": string,"group_id": string | null,"guest": boolean,"guest_session_id": string | null,"id": string,"input_tokens": number,"kind": string,"model": string,"organizer_id": string | null,"output_tokens": number,"trip_id": string | null,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cached_input_tokens"?: number,"channel": Database["public"]['Enums']["channel_kind"],"cost_microusd"?: number,"created_at"?: string,"group_id"?: string | null,"guest"?: boolean,"guest_session_id"?: string | null,"id"?: string,"input_tokens"?: number,"kind"?: string,"model": string,"organizer_id"?: string | null,"output_tokens"?: number,"trip_id"?: string | null,"user_id"?: string | null
+                  }
+                  Update: {
+                    "cached_input_tokens"?: number,"channel"?: Database["public"]['Enums']["channel_kind"],"cost_microusd"?: number,"created_at"?: string,"group_id"?: string | null,"guest"?: boolean,"guest_session_id"?: string | null,"id"?: string,"input_tokens"?: number,"kind"?: string,"model"?: string,"organizer_id"?: string | null,"output_tokens"?: number,"trip_id"?: string | null,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -46,6 +60,12 @@ isOneToOne: false
       columns: ["guest_session_id"]
 isOneToOne: false
       referencedRelation: "guest_sessions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "agent_runs_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
       referencedColumns: ["id"]
     }
                   ]
@@ -1047,6 +1067,24 @@ isOneToOne: false
           Functions: {
             "add_expense":
 { Args: { "p_amount_minor": number,"p_booking_id"?: string,"p_currency": string,"p_description": string,"p_paid_by": string,"p_shares": Json,"p_trip_id": string }; Returns: string
+                           },
+"admin_month_totals":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "all_microusd": number,"calls": number,"guest_microusd": number
+            }[]
+                           },
+"admin_organizer_costs":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "month_microusd": number,"organizer_id": string,"organizer_name": string,"total_microusd": number,"trips": number
+            }[]
+                           },
+"admin_trip_costs":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "group_id": string,"guest_microusd": number,"month_microusd": number,"organizer_id": string,"organizer_name": string,"people": number,"total_microusd": number,"trip_id": string,"trip_name": string
+            }[]
+                           },
+"agent_take_reply":
+{ Args: { "p_max": number,"p_user": string }; Returns: boolean
                            },
 "anonymous_alone":
 { Args: Record<PropertyKey, never>; Returns: boolean
