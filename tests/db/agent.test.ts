@@ -75,19 +75,32 @@ describe("organizer trip setup in web chat", () => {
     expect(await getActiveTrip(actor(org), groupId)).toMatchObject({ name: "Cabin weekend", status: "dates_locked", budget_per_person_minor: 40000 });
     expect((await listInvitees(actor(org), groupId))[0]).toMatchObject({ name: "Sam", confirmed: false });
 
-    const yes = scripted([[{ name: "confirm_invitees", input: {} }, { name: "get_intro_message", input: {} }], "Confirmed. Post the intro below in your group chat."]);
+    // The organizer has no name yet: the list is confirmed, but the intro waits for a name (never "Someone").
+    // Like an organizer who started by text: no name on the profile.
+    await admin.from("profiles").update({ display_name: "" }).eq("user_id", org.id);
+    const yes = scripted([[{ name: "confirm_invitees", input: {} }, { name: "get_intro_message", input: {} }], "Confirmed. What name do your friends know you by?"]);
     const r2 = await handlePrivateMessage(actor(org), { channel: "webchat", text: "YES" }, deps(yes.model));
-    expect(results(yes.seen[1]).every((b) => b.type === "tool_result" && !b.is_error)).toBe(true);
+    expect(JSON.stringify(yes.seen[0].messages[0])).toContain("sender: (name not known yet)");
+    const [confirmed, introRefused] = results(yes.seen[1]);
+    expect(confirmed).toMatchObject({ type: "tool_result" });
+    expect(confirmed.is_error).toBeFalsy();
+    expect(introRefused).toMatchObject({ is_error: true });
+    expect(JSON.stringify(introRefused)).toContain("name isn't set");
     expect((await listInvitees(actor(org), groupId))[0].confirmed).toBe(true);
-    // Approving the list sends the organizer their dashboard link (design boards), then the intro.
-    expect(r2.attachments).toHaveLength(2);
-    expect(r2.attachments[0]).toEqual({ kind: "link", label: "Open dashboard", href: `/dashboard/${groupId}` });
-    expect(r2.attachments[1]).toMatchObject({ kind: "copy" });
-    const intro = r2.attachments[1].kind === "copy" ? r2.attachments[1].text : "";
+    // Approving the list sends the organizer their dashboard link (design boards).
+    expect(r2.attachments).toEqual([{ kind: "link", label: "Open dashboard", href: `/dashboard/${groupId}` }]);
+
+    const named = scripted([[{ name: "set_my_name", input: { name: "Priya Shah" } }, { name: "get_intro_message", input: {} }], "Thanks, Priya. Post the intro below in your group chat."]);
+    const r3 = await handlePrivateMessage(actor(org), { channel: "webchat", text: "Priya Shah" }, deps(named.model));
+    expect(results(named.seen[1]).every((b) => b.type === "tool_result" && !b.is_error)).toBe(true);
+    expect(ok(await admin.from("profiles").select("display_name").eq("user_id", org.id).single()).display_name).toBe("Priya Shah");
+    expect(r3.attachments[0]).toMatchObject({ kind: "copy" });
+    const intro = r3.attachments[0].kind === "copy" ? r3.attachments[0].text : "";
     expect(intro).toContain("/join/");
     expect(intro).toContain("never go in texts");
     // The previous agent message is carried into the next turn's context.
     expect(JSON.stringify(yes.seen[0].messages[0])).toContain("Reply YES to confirm");
+    expect(JSON.stringify(named.seen[0].messages[0])).toContain("What name do your friends know you by?");
   });
 
   it("stores only the agent's own message, never the person's text", async () => {

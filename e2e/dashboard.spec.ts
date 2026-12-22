@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { FIXTURES } from "../tests/fixtures/imports";
-import { signInWithCode, uniqueEmail, joinAndApprove } from "./helpers";
+import { admin, signInWithCode, uniqueEmail, joinAndApprove } from "./helpers";
 
 test("the organizer's dashboard shows who's in, who's set up, and the bookings", async ({ browser }) => {
   test.setTimeout(120_000);
@@ -47,4 +47,30 @@ test("the organizer's dashboard shows who's in, who's set up, and the bookings",
   await nav.getByRole("link", { name: "Overview" }).click();
   // The group page stays mounted but hidden after navigating, so match visible text only.
   await expect(organizer.getByText("Confirmation: HMXJ4Q9T2A").filter({ visible: true })).toBeVisible();
+});
+
+test("an organizer without a name is asked for one, and their row never says Someone", async ({ page }) => {
+  const email = uniqueEmail("noname");
+  await page.goto("/sign-in");
+  await signInWithCode(page, email);
+  await page.getByLabel("Group name").fill("Nameless crew");
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(page.getByLabel("Invite link")).toBeVisible();
+  const dashboard = new URL(page.url()).pathname.replace("/groups/", "/dashboard/");
+
+  // Like an organizer who started by text: no name on the profile.
+  const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
+  const userId = data.users.find((u) => u.email === email)!.id;
+  await admin.from("profiles").update({ display_name: "" }).eq("user_id", userId);
+
+  await page.goto(dashboard);
+  await expect(page.getByRole("heading", { name: "What should your friends call you?" })).toBeVisible();
+  await expect(page.getByText("No name yet")).toBeVisible();
+  await expect(page.getByText("Someone", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Save my name" }).click();
+  await expect(page.getByText("Add the name your friends know you by.")).toBeVisible();
+  await page.getByLabel("Your name", { exact: true }).fill("Aria Lee");
+  await page.getByRole("button", { name: "Save my name" }).click();
+  await expect(page.getByRole("heading", { name: "What should your friends call you?" })).toHaveCount(0);
+  await expect(page.getByText("Aria Lee")).toBeVisible();
 });

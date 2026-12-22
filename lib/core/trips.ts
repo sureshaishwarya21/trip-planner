@@ -54,12 +54,12 @@ export async function rsvpSummary(actor: Actor, tripId: string): Promise<RsvpSum
   const userIds = members.data.map((m) => m.user_id);
   const profiles = await actor.db.from("profiles").select("user_id, display_name").in("user_id", userIds);
   if (profiles.error) throw fromDbError(profiles.error);
-  const names = new Map(profiles.data.map((p) => [p.user_id, p.display_name.trim() || "Someone"]));
+  const names = new Map(profiles.data.map((p) => [p.user_id, p.display_name.trim() || "No name yet"]));
 
   const byUser = new Map(rsvps.data.map((r) => [r.user_id, r.rsvp]));
   const summary: RsvpSummary = { in: [], out: [], maybe: [], noAnswer: [] };
   for (const userId of userIds) {
-    const person = { userId, displayName: names.get(userId) ?? "Someone" };
+    const person = { userId, displayName: names.get(userId) ?? "No name yet" };
     const rsvp = byUser.get(userId);
     if (rsvp === "in") summary.in.push(person);
     else if (rsvp === "out") summary.out.push(person);

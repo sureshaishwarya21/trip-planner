@@ -67,7 +67,7 @@ export async function pushTripToSplitwise(actor: Actor, groupId: string, sw: Spl
   const mine = (conns ?? []).find((c) => c.user_id === actor.userId);
   if (!mine) throw new CoreError("invalid", "Connect your own Splitwise account first.");
   const token = decryptSecret(mine.token_sealed);
-  const name = (id: string) => view.people.find((p) => p.userId === id)?.name ?? "Someone";
+  const name = (id: string) => view.people.find((p) => p.userId === id)?.name ?? "No name yet";
 
   let groupCreated = false;
   const { data: linked } = await admin.from("splitwise_groups").select("splitwise_group_id").eq("trip_id", view.trip.id).maybeSingle();

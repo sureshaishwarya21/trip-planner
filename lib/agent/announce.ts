@@ -19,7 +19,9 @@ export async function announceSetupComplete(groupId: string, displayName: string
   const admin = createAdminClient();
   const { data } = await admin.from("group_channels").select("external_chat_id").eq("group_id", groupId).eq("channel", "imessage").maybeSingle();
   if (!data) return null;
-  const firstName = displayName.trim().split(/\s+/)[0] || "Someone";
+  // Never "Someone": without a name there's no post (setup asks everyone's name first).
+  const firstName = displayName.trim().split(/\s+/)[0];
+  if (!firstName) return null;
   const p = await setupProgress(groupId);
   const line = p ? `${firstName} is all set. ${p.done} of ${p.total} done.` : `${firstName} is all set.`;
   await channel.sendToChat(data.external_chat_id, line);

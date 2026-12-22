@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { consentDates, consentIntro, consentNudge } from "@/lib/agent/templates";
+import { consentDates, consentIntro, consentNudge, MissingOrganizerName } from "@/lib/agent/templates";
 import { APP_NAME } from "@/lib/config";
 
 const cabin = { firstName: "Sam Rivera", organizer: "Priya Shah", tripName: "Tahoe cabin trip", startDate: "2027-01-29", endDate: "2027-01-31", now: new Date("2027-01-05T18:00:00Z") };
@@ -18,5 +18,9 @@ describe("consent texts", () => {
     const bare = { ...cabin, firstName: null, tripName: "The Big Weekend", startDate: null, endDate: null };
     expect(consentIntro(bare)).toMatch(/^Hi, it's .+\. Priya added you to the Big Weekend and asked me/);
     expect(consentNudge(bare)).toMatch(/^Hi, Priya's Big Weekend is coming up\. Reply YES/);
+  });
+  it("refuses to render without the organizer's name, rather than saying Someone or Your organizer", () => {
+    expect(() => consentIntro({ ...cabin, organizer: "" })).toThrow(MissingOrganizerName);
+    expect(() => consentNudge({ ...cabin, organizer: "  " })).toThrow(MissingOrganizerName);
   });
 });

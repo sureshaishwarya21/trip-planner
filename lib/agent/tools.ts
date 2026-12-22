@@ -6,6 +6,7 @@ import { getInviteToken } from "@/lib/core/groups";
 import { addInvitees, confirmInvitees, listInvitees, removeInvitee } from "@/lib/core/invitees";
 import { type Tailor, approveTripQuestions, draftTripQuestions, saveTripQuestions } from "@/lib/core/questions";
 import { saveSetupAnswers } from "@/lib/core/setup";
+import { saveProfileField } from "@/lib/core/profiles";
 import { announceSetupComplete } from "@/lib/agent/announce";
 import { savedSummary } from "@/lib/setup/summary";
 import { QuestionSchema } from "@/lib/trip/questions";
@@ -183,16 +184,27 @@ const TOOLS = [
     },
   }),
   tool({
+    name: "set_my_name",
+    description: "Save the sender's own name, the one their friends know them by. Use it when the context block says the sender's name isn't known.",
+    schema: z.object({ name: z.string().trim().min(1).max(80) }),
+    async run(env, i) {
+      await saveProfileField(env.actor, "display_name", i.name);
+      env.ctx.senderName = i.name.trim();
+      return { saved: true, name: i.name.trim() };
+    },
+  }),
+  tool({
     name: "get_intro_message",
     description: "Organizers only: prepare the intro for the group chat, with the setup link. It's attached below your reply for the organizer to copy; don't repeat it.",
     schema: z.object({}),
     async run(env) {
       organizer(env);
+      need(env.ctx.senderName, "The organizer's name isn't set. Ask what name their friends know them by, save it with set_my_name, then try again.");
       const gid = groupId(env);
       const token = await getInviteToken(env.actor, gid);
       need(token, "Couldn't get the group's link.");
       const text = introMessage({
-        organizerName: env.ctx.senderName || "Your organizer",
+        organizerName: env.ctx.senderName,
         tripName: env.ctx.trip?.name ?? env.ctx.group!.name,
         // With iMessage set up, the link opens a page that starts a text to the app; otherwise it's the web invite.
         link: getChannel("imessage") ? `${appUrl()}/text/${token}` : `${appUrl()}/join/${token}`,

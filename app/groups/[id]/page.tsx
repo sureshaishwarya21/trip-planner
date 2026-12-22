@@ -314,7 +314,7 @@ async function CostsCard({ actor, groupId }: { actor: Parameters<typeof getMoney
   const view = await getMoneyView(actor, groupId).catch(() => null);
   if (!view) return null;
   const money = (m: number) => formatMinor(m, view.currency);
-  const name = (uid: string) => view.people.find((p) => p.userId === uid)?.name ?? "Someone";
+  const name = (uid: string) => view.people.find((p) => p.userId === uid)?.name ?? "No name yet";
   const owe = view.transfers.filter((t) => t.from === actor.userId);
   const owed = view.transfers.filter((t) => t.to === actor.userId);
   const line = owe.length

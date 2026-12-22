@@ -47,7 +47,7 @@ export async function runReminders(channel: Channel, now = new Date(), db: Admin
     const phone = new Map((identities.data ?? []).map((i) => [i.user_id, i.external_id]));
     const texted = new Set((threads.data ?? []).map((t) => t.user_id));
     const profile = new Map((profiles.data ?? []).map((p) => [p.user_id, p]));
-    const name = (id: string) => profile.get(id)?.display_name?.trim() || "Someone";
+    const name = (id: string) => profile.get(id)?.display_name?.trim() || "a friend";
     const organizer = (members.data ?? []).find((m) => m.role === "organizer")?.user_id;
     const organizerTz = organizer ? recipientTimeZone({ timeZone: profile.get(organizer)?.time_zone, phone: phone.get(organizer) }) : null;
     const already = new Set((sent.data ?? []).map((s) => `${s.user_id}:${s.kind}:${s.stage}`));
