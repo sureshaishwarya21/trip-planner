@@ -53,13 +53,36 @@ The pause message is the same at $8 or $7.
 
 - Destination questions: 3 to 4 options, each with a one-line reason, a rough cost per person, the weather for those dates and group lodging fit. Then the one or two questions that matter most.
 - Flight questions: airport choices, booking timing and typical fares labeled as estimates, plus prefilled Google Flights links for the route, dates and each person's home airport. The Duffel stub stays off until the PM approves it.
-- Every question starts a draft trip with the fields above, confirmed in one line ("Starting a draft: 15 people, spring break, deciding between Tulum, Miami and Puerto Rico."). Guests keep it in the session; signed-in users see it on their dashboard. Phone numbers and emails are never extracted from questions.
+- Open-ended questions get expert answers, for example "where should I go with 15 people for spring break", "best flights to Lisbon from NYC", "cheap warm weekend in February", "what do we do in Kauai with a group". How the planner answers lives in the versioned playbook, `docs/agent/planner-playbook.md`, appended to the guest and signed-in prompts.
+- Every question starts a draft trip: group size, dates or season, destination or candidates, origin cities, budget, vibe and must-dos go into structured trip fields (`trips.plan` for signed-in users, the session draft for guests), confirmed in one line ("Starting a draft: 15 people, spring break, deciding between Tulum, Miami and Puerto Rico."). Guests keep it in the session; signed-in users see it on their dashboard. Phone numbers and emails are never extracted from questions.
+
+Booking honesty (PM, Dec 22, before merging PR B):
+
+- Quorum can't book. When asked to book or find a place, it says so plainly, attaches prefilled Airbnb and Vrbo searches with the draft's destination, check-in, check-out and guest count (capped at 16, with a note to search twice for bigger groups), and offers to compare listings the group pastes in. Code adds a "can't book" line to any reply carrying those searches that doesn't already say it.
+- Pasted Airbnb, Vrbo and Booking.com listing links are shown side by side (Option A, B, ...) and saved to the trip, where each member picks one on the group page ("Places to stay"). Only the site and listing id are stored, and the link is rebuilt from them, so tracking parameters are dropped. Nothing is fetched: no prices, availability, scraping or unofficial APIs. A guest's pasted places come along at sign-in.
+- Once someone books, Quorum reminds them they can paste or forward the confirmation to save it.
+- Guests: anything that would contact people gets the sign-in link and "Nothing is sent to anyone until you sign in." Code adds that line when a reply with the sign-in link leaves it out.
 
 ## Evals (PR B)
 
 - At least 30 conversations: the PM's Paris message, typos, everything in one message, vague requests, a group of 24, and open-ended questions ("where should I go with 15 people for spring break", "best flights to Lisbon from NYC", "cheap warm weekend in February", "what do we do in Kauai with a group").
 - Graded on: facts understood, nothing re-asked, a useful next question, no echoed phone number or email, budget rules kept. The first four of those checks that can be code are code; "useful next question" is graded by Haiku.
-- CI uses a separate Anthropic key, `quorum-ci`, added by the PM as a GitHub secret. Score reported in each PR. A score is recorded before and after the playbook goes in.
+- CI uses a separate Anthropic key, `quorum-ci`, added by the PM as the GitHub secret `ANTHROPIC_API_KEY_CI`. Score reported in each PR.
+- When evals run (PM, Dec 22): in January only when the PM starts them (the `eval-guest` or `eval-full` label, or "Run workflow"), with the app pause at $8. From Feb 1, by date: the guest set runs on its own on every PR touching the prompt or agent, the signed-in set only with the `eval-full` label, a $1 monthly eval cap, and the app pause at $7.
+- The set and graders are in `evals/`, the workflow in `.github/workflows/evals.yml`. Each run's cost is kept in its artifact's name, so the monthly cap holds across runs.
+
+## 8. Product metrics (PR D and /admin; tracking only, no payments)
+
+Added by the PM on Dec 22.
+
+- Funnel per trip: trip started (guest or signed in), guest signed in, friends invited, friends finished setup, dates locked, bookings added, trip completed.
+- Activation: share of started trips that reach dates locked, and the median number of friends set up per trip.
+- Retention: organizers who start a second trip, and how many days after their first.
+- Cost: AI cost per friend set up, next to cost per trip and per organizer.
+- Drop-off and value moments: where trips stall, abandoned guest chats, and the time from trip start to 5 friends set up and to dates locked.
+- /admin: a monthly view of trips started, activation rate, second-trip rate and AI cost per trip by group size (under 6, 6 to 15, 16+), plus a simple funnel chart. The PM's test trips, and any flagged internal, are excluded from every metric.
+- Fake door, off by default: when on, organizers who lock dates on a trip with 6 or more people see "Unlock premium planning, $[X]." A click is counted and shows "It's free while Quorum is in early access," and nothing else changes. Build the flag, counter and copy slot; don't turn it on or show a price until the PM approves one.
+- Privacy: metrics are counts and timings only, visible only to the PM. /privacy says we measure how trips progress, in anonymous totals. Trips from organizers who opt out count in cost totals only.
 
 ## 4. Getting smarter over time (PRs C and D)
 
@@ -99,8 +122,11 @@ From the per-call costs in `docs/specs/agent-poc.md` and current list prices. Th
 - [ ] Preference memory works across two test trips, and is editable on the profile.
 - [ ] "Where should I go with 15 people for spring break" gives 3 to 4 grounded options and creates a draft trip with those fields.
 - [ ] "Best flights to X" gives advice plus working prefilled flight links, with no paid API calls.
+- [ ] "Book us an Airbnb" says it can't book and attaches Airbnb and Vrbo searches with the right dates and guests; pasted listings show side by side and the group can pick one.
 - [ ] Outcome logging is anonymous, and the opt-out toggle works (tested).
 - [ ] The eval set runs in CI with a score in the PR, and includes open-ended questions.
 - [ ] The privacy page is updated.
+- [ ] All funnel steps are logged, test trips are excluded, and /admin shows the metrics and funnel.
+- [ ] The fake-door flag exists, is off by default, and changes nothing when off.
 - [ ] Lint, typecheck, unit, database and Playwright tests pass, with retries listed.
 - [ ] Preview link sent for the PM to test on a phone.

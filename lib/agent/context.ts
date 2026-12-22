@@ -7,6 +7,7 @@ import { getApprovedQuestions, getTripQuestions } from "@/lib/core/questions";
 import { getSetupState } from "@/lib/core/setup";
 import type { TripQuestion } from "@/lib/trip/questions";
 import { type Trip, getActiveTrip } from "@/lib/core/trips";
+import { describePlan, parsePlan } from "@/lib/trips/plan";
 import { type GroupMode, groupMode } from "@/lib/config";
 import { formatDateRange } from "@/lib/dates";
 import { formatMinor } from "@/lib/money";
@@ -123,7 +124,10 @@ export function renderContext(c: AgentContext, today: string): string {
     else parts.push("dates not set");
     if (c.trip.budget_per_person_minor !== null && c.trip.budget_currency) parts.push(`rough budget ${formatMinor(c.trip.budget_per_person_minor, c.trip.budget_currency)} a person`);
     else parts.push("budget not set");
+    if (c.trip.destination) parts.push(`destination ${c.trip.destination}`);
     lines.push(`trip: ${parts.join("; ")}`);
+    const plan = describePlan(parsePlan(c.trip.plan));
+    if (plan.length) lines.push(`trip details already known (don't ask again): ${plan.join("; ")}`);
   } else lines.push("trip: none yet");
   if (c.trip?.window_start && c.trip.window_end && c.trip.dates_status !== "locked") {
     const status = c.trip.dates_status === "voting" ? "a date vote is open (get_date_options, then vote_dates)" : "finding dates";

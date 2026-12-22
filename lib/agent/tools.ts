@@ -1,3 +1,8 @@
+import { attachStayLinks, COMPARE_DESCRIPTION, compareAttachment, compareSchema, STAY_LINKS_DESCRIPTION, stayLinksSchema } from "@/lib/agent/lodging-tool";
+import { addListings, readListingLinks } from "@/lib/core/listings";
+import { parsePlan, pickPlan, planHasContact } from "@/lib/trips/plan";
+import { attachFlightLinks, FLIGHT_LINKS_DESCRIPTION, flightLinksSchema } from "@/lib/agent/flight-links-tool";
+import { placeWeather } from "@/lib/agent/weather-lookup";
 import "server-only";
 import { z } from "zod";
 import { type Actor, CoreError } from "@/lib/core/actor";
@@ -53,7 +58,9 @@ export type Attachment =
   | { kind: "link"; label: string; href: string }
   | { kind: "copy"; label: string; text: string }
   /** The "Saved: ..." line under a reply: what code just saved to the profile. */
-  | { kind: "saved"; text: string };
+  | { kind: "saved"; text: string }
+  /** Places to stay side by side: each listing's option letter, site and link. No prices, nothing fetched. */
+  | { kind: "compare"; title: string; items: { label: string; site: string; href: string }[]; voteHref?: string };
 
 interface Tool<S extends z.ZodType> {
   name: string;
@@ -76,6 +83,22 @@ const shapeBasics = (i: { destination?: string; has_lodging?: boolean; needs_fli
   needsFlights: i.needs_flights,
   international: i.international,
 });
+/** Planning details pulled out of any trip question (docs/specs/guest-planner.md, section 7). */
+const plan = {
+  candidates: z.array(z.string().min(1).max(80)).max(6).optional().describe("Destinations still being considered"),
+  season: z.string().min(1).max(60).optional().describe("When, if not exact dates: spring break, late June, a February weekend"),
+  dates_fixed: z.boolean().optional().describe("True if the dates can't move"),
+  group_size: z.number().int().min(1).max(200).optional().describe("How many people are going, roughly"),
+  origins: z.array(z.string().min(1).max(80)).max(12).optional().describe("Cities or airports people come from"),
+  vibe: z.string().min(1).max(200).optional().describe("The feel they want: relaxed beach, outdoorsy, nightlife"),
+  must_dos: z.array(z.string().min(1).max(120)).max(12).optional().describe("Things they want to do"),
+  lodging: z.string().min(1).max(200).optional().describe("Lodging they want: a big house, a hotel block"),
+};
+const planInput = (i: Record<string, unknown>) => {
+  const p = pickPlan(i);
+  need(!planHasContact(p), "Trip details can't hold phone numbers or emails. Leave contact details out.");
+  return Object.keys(p).length ? { plan: p } : {};
+};
 const budget = {
   budget_per_person: z.union([z.number().nonnegative().max(1e7), z.string().max(20)]).optional().describe("Rough budget per person as a plain number, like 400"),
   currency: z.string().regex(/^[A-Z]{3}$/).optional().describe("ISO code, default USD"),
@@ -115,23 +138,25 @@ const YES = /^\s*(yes|yep|yeah|y|yup|confirm(ed)?|looks good|correct|that'?s rig
 const TOOLS = [
   tool({
     name: "start_trip",
-    description: "Create the trip once you know at least its name. Pass dates and rough budget if already known; they can be filled in later with update_trip. Creates the group too if the sender has none.",
-    schema: z.object({ name: z.string().min(1).max(120), start_date: date.optional(), end_date: date.optional(), ...budget, ...shape }),
+    description:
+      "Create the trip, as a draft, as soon as the sender asks any trip question and has no trip yet (where to go, flights, a budget weekend). Pass every detail you can pull from their message: a short name (like \"Spring break trip\"), dates or season, group size, destination or candidates, origin cities, rough budget, vibe and must-dos. Anything can be filled in later with update_trip. Creates the group too if the sender has none.",
+    schema: z.object({ name: z.string().min(1).max(120), start_date: date.optional(), end_date: date.optional(), ...budget, ...shape, ...plan }),
     async run(env, i) {
       if (env.ctx.group) organizer(env);
       need(!env.ctx.trip, "This group already has a trip.");
-      const r = await startTrip(env.actor, { name: i.name, startDate: i.start_date, endDate: i.end_date, ...budgetMinor(i), ...shapeBasics(i) }, env.ctx.group?.id);
+      const r = await startTrip(env.actor, { name: i.name, startDate: i.start_date, endDate: i.end_date, ...budgetMinor(i), ...shapeBasics(i), ...planInput(i) }, env.ctx.group?.id);
       env.setGroup(r.groupId);
       return { created: true, trip: i.name };
     },
   }),
   tool({
     name: "update_trip",
-    description: "Organizers only: set or change the trip's name, dates, rough budget per person, destination, or shape (shared lodging, flying in, international).",
-    schema: z.object({ name: z.string().min(1).max(120).optional(), start_date: date.optional(), end_date: date.optional(), ...budget, ...shape }),
+    description:
+      "Organizers only: set or change the trip's name, dates, rough budget per person, destination, shape (shared lodging, flying in, international), or planning details (candidates, season, group size, origins, vibe, must-dos, lodging). Save new details as soon as they're mentioned.",
+    schema: z.object({ name: z.string().min(1).max(120).optional(), start_date: date.optional(), end_date: date.optional(), ...budget, ...shape, ...plan }),
     async run(env, i) {
       organizer(env);
-      const t = await updateTrip(env.actor, tripId(env), { name: i.name, startDate: i.start_date, endDate: i.end_date, ...budgetMinor(i), ...shapeBasics(i) });
+      const t = await updateTrip(env.actor, tripId(env), { name: i.name, startDate: i.start_date, endDate: i.end_date, ...budgetMinor(i), ...shapeBasics(i), ...planInput(i) });
       return {
         trip: t.name,
         dates: t.start_date && t.end_date ? formatDateRange(t.start_date, t.end_date) : "not set",
@@ -532,6 +557,48 @@ const TOOLS = [
     async run(env, i) {
       await setFlightBooked(env.actor, tripId(env), i.booked);
       return { flight_booked: i.booked };
+    },
+  }),
+  tool({
+    name: "get_weather",
+    description: "Weather for any place and dates, for comparing destinations before the trip has one (a forecast within about two weeks, otherwise last year's weather on the same dates). Say which it is. For the trip's own destination use get_trip_weather.",
+    schema: z.object({ place: z.string().trim().min(2).max(120), start_date: date, end_date: date }),
+    async run(env, i) {
+      return placeWeather({ guest: false })(i.place, i.start_date, i.end_date, new Date().toISOString().slice(0, 10));
+    },
+  }),
+  tool({
+    name: "flight_links",
+    description: FLIGHT_LINKS_DESCRIPTION,
+    schema: flightLinksSchema,
+    async run(env, i) {
+      return attachFlightLinks(env.attach, i);
+    },
+  }),
+  tool({
+    name: "stay_links",
+    description: STAY_LINKS_DESCRIPTION,
+    schema: stayLinksSchema,
+    async run(env, i) {
+      const t = env.ctx.trip;
+      const p = t ? parsePlan(t.plan) : {};
+      return attachStayLinks(env.attach, i, { place: t?.destination, checkIn: t?.start_date, checkOut: t?.end_date, guests: p.group_size });
+    },
+  }),
+  tool({
+    name: "compare_listings",
+    description: `${COMPARE_DESCRIPTION} They're saved to the trip, and everyone in the group can vote for one on the group page.`,
+    schema: compareSchema,
+    async run(env, i) {
+      const { listings, unreadable } = readListingLinks(i.urls);
+      need(listings.length, "Those don't look like Airbnb, Vrbo or Booking.com listing links. Ask them to paste the listing's own link.");
+      const saved = await addListings(env.actor, tripId(env), listings);
+      env.attach(compareAttachment(saved, await pageLink(env, `/groups/${groupId(env)}#places-to-stay`)));
+      return {
+        side_by_side: saved.map((l) => `${l.label}: ${l.siteName}, ${l.votes} ${l.votes === 1 ? "vote" : "votes"}`),
+        unreadable,
+        note: "Shown side by side below your reply, with a link where the group votes. You can't see prices, photos or availability, so don't describe the places.",
+      };
     },
   }),
   tool({

@@ -1,10 +1,12 @@
 import type { Actor } from "@/lib/core/actor";
 import { fromDbError } from "@/lib/core/actor";
 import { addInvitees, confirmInvitees } from "@/lib/core/invitees";
+import { addListings } from "@/lib/core/listings";
 import { startTrip } from "@/lib/core/trips";
 import type { GuestContacts } from "@/lib/guest/contacts";
 import { draftTripName, type GuestDraft } from "@/lib/guest/draft";
 import { toMinor } from "@/lib/money";
+import { pickPlan } from "@/lib/trips/plan";
 
 export type ClaimResult = { groupId: string; tripId: string; invited: string[]; withoutNumber: string[] };
 
@@ -24,6 +26,7 @@ export async function claimGuestDraft(actor: Actor, draft: GuestDraft, contacts:
     hasLodging: draft.has_lodging,
     needsFlights: draft.needs_flights,
     international: draft.international,
+    plan: pickPlan(draft),
   });
 
   const withNumber: { name: string; phone: string }[] = [];
@@ -37,6 +40,8 @@ export async function claimGuestDraft(actor: Actor, draft: GuestDraft, contacts:
     await addInvitees(actor, groupId, withNumber);
     await confirmInvitees(actor, groupId);
   }
+  // Places the guest pasted to compare come along, for the group to vote on.
+  if (draft.listings?.length) await addListings(actor, tripId, draft.listings);
 
   // The web chat picks up where the guest left off, on this trip.
   const { error } = await actor.db.from("agent_threads").upsert(

@@ -1,0 +1,143 @@
+# The eval set (docs/specs/guest-planner.md, section 4 and decision 2).
+#
+# January: runs only when the PM starts it, by adding the "eval-guest" or
+# "eval-full" label to a pull request, or with "Run workflow" here.
+# From EVALS_AUTO_DATE in lib/config.ts (Feb 1): the guest set also runs on its
+# own on every pull request that touches the prompt or the agent, and the
+# signed-in set runs only with the "eval-full" label.
+#
+# Uses its own key (the ANTHROPIC_API_KEY_CI secret), never the app's. Every
+# run's cost is kept in an artifact's name, and a run is skipped or cut short
+# so the month's eval spend stays under EVAL_MONTHLY_CAP_MICROUSD ($1).
+name: Evals
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - "docs/agent/**"
+      - "lib/agent/**"
+      - "lib/guest/**"
+      - "lib/providers/anthropic.ts"
+      - "evals/**"
+  workflow_dispatch:
+    inputs:
+      path:
+        description: "guest (about $0.15 to $0.20) or full (adds signed-in conversations)"
+        required: true
+        default: guest
+        type: choice
+        options: [guest, full]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+concurrency:
+  group: evals-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    name: Eval set
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Decide whether to run, and which set
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          INPUT_PATH: ${{ inputs.path }}
+          HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY_CI != '' }}
+        run: |
+          auto_date=$(grep -oP 'EVALS_AUTO_DATE = "\K[0-9-]+' lib/config.ts)
+          today=$(date -u +%F)
+          run=false; path=guest
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            run=true; path="$INPUT_PATH"
+          elif [ "$ACTION" = "labeled" ]; then
+            if [ "$LABEL" = "eval-guest" ]; then run=true; path=guest; fi
+            if [ "$LABEL" = "eval-full" ]; then run=true; path=full; fi
+          elif [[ "$today" > "$auto_date" || "$today" = "$auto_date" ]]; then
+            run=true
+            if echo "$LABELS" | grep -q '"eval-full"'; then path=full; fi
+          fi
+          if [ "$run" = true ] && [ "$HAS_KEY" != true ]; then
+            echo "::notice::No ANTHROPIC_API_KEY_CI secret here (a fork, or not set), so the eval set is skipped."
+            run=false
+          fi
+          [ "$run" = true ] || echo "Not running: evals run by hand until $auto_date (add the eval-guest or eval-full label)." >> "$GITHUB_STEP_SUMMARY"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+
+      - name: Check this month's eval spend against the cap
+        id: budget
+        if: steps.decide.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATH_SET: ${{ steps.decide.outputs.path }}
+        run: |
+          monthly=$(grep -oP 'EVAL_MONTHLY_CAP_MICROUSD = \K[0-9_]+' lib/config.ts | tr -d _)
+          month=$(date -u +%Y-%m-01)
+          spent=0
+          for page in 1 2 3 4 5; do
+            part=$(gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100&page=$page" \
+              --jq "[.artifacts[] | select(.name | startswith(\"eval-cost-\")) | select(.created_at >= \"$month\") | (.name | split(\"-\")[2] | tonumber)] | add // 0")
+            spent=$((spent + part))
+            [ "$(gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100&page=$page" --jq '.artifacts | length')" -lt 100 ] && break
+          done
+          default=300000; [ "$PATH_SET" = full ] && default=800000
+          left=$((monthly - spent))
+          cap=$(( left < default ? left : default ))
+          echo "Eval spend this month: \$$(awk "BEGIN{printf \"%.2f\", $spent/1e6}") of \$$(awk "BEGIN{printf \"%.2f\", $monthly/1e6}")." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$cap" -lt 50000 ]; then
+            echo "Skipped: this month's eval budget is used up." >> "$GITHUB_STEP_SUMMARY"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "cap=$cap" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.budget.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.budget.outputs.ok == 'true'
+        run: npm ci
+
+      - name: Start local Supabase (signed-in conversations only)
+        if: steps.budget.outputs.ok == 'true' && steps.decide.outputs.path == 'full'
+        run: npm run db:start && npm run db:env
+
+      - name: Run the eval set
+        if: steps.budget.outputs.ok == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY_CI }}
+          EVAL_PATH: ${{ steps.decide.outputs.path }}
+          EVAL_RUN_CAP_MICROUSD: ${{ steps.budget.outputs.cap }}
+          EVAL_OUT: eval-output
+        run: |
+          npm run eval
+          cat eval-output/report.md >> "$GITHUB_STEP_SUMMARY"
+          echo "cost=$(cat eval-output/cost.txt)" >> "$GITHUB_ENV"
+
+      # The artifact's name carries the run's cost, so later runs can add up the month.
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.budget.outputs.ok == 'true' && env.cost != ''
+        with:
+          name: eval-cost-${{ env.cost }}-${{ github.run_id }}
+          path: eval-output/
+          retention-days: 90
+
+      - name: Put the score on the pull request
+        if: steps.budget.outputs.ok == 'true' && github.event_name == 'pull_request' && env.cost != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments" -F body=@eval-output/report.md > /dev/null

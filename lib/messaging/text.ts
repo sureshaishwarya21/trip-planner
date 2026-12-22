@@ -73,6 +73,9 @@ export function toTexts(reply: string, attachments: Attachment[]): string[] {
   const links = attachments.filter((a) => a.kind === "link").map((a) => a.href);
   const copies = attachments.filter((a) => a.kind === "copy").map((a) => a.text);
   const saved = attachments.filter((a) => a.kind === "saved").map((a) => a.text);
-  const first = [[reply, ...saved].filter(Boolean).join("\n"), ...links].filter(Boolean).join("\n\n");
+  const compares = attachments.flatMap((a) =>
+    a.kind === "compare" ? [[a.title, ...a.items.map((i) => `${i.label} (${i.site}): ${i.href}`), ...(a.voteHref ? [`Vote: ${a.voteHref}`] : [])].join("\n")] : [],
+  );
+  const first = [[reply, ...saved].filter(Boolean).join("\n"), ...compares, ...links].filter(Boolean).join("\n\n");
   return [first, ...copies].filter(Boolean);
 }

@@ -1,5 +1,6 @@
 import { type Actor, CoreError, fromDbError } from "@/lib/core/actor";
 import type { Database } from "@/lib/supabase/database.types";
+import { mergePlan, parsePlan, planHasContact, type TripPlan, TripPlanSchema } from "@/lib/trips/plan";
 
 export type Rsvp = Database["public"]["Enums"]["rsvp_status"];
 export type Trip = Database["public"]["Tables"]["trips"]["Row"];
@@ -92,6 +93,8 @@ export interface TripBasics {
   hasLodging?: boolean;
   needsFlights?: boolean;
   international?: boolean;
+  /** Planning details (candidates, season, group size, origins, vibe, must-dos, lodging), merged into what's there. */
+  plan?: TripPlan;
 }
 
 function checkBasics(b: TripBasics) {
@@ -103,6 +106,10 @@ function checkBasics(b: TripBasics) {
   }
   if (b.startDate && b.endDate && b.endDate < b.startDate) throw new CoreError("invalid", "The trip ends before it starts.");
   if (b.destination != null && b.destination.trim().length > 300) throw new CoreError("invalid", "Keep the destination under 300 characters.");
+  if (b.plan !== undefined) {
+    if (!TripPlanSchema.safeParse(b.plan).success) throw new CoreError("invalid", "Some trip details don't fit.");
+    if (planHasContact(b.plan)) throw new CoreError("invalid", "Trip details can't hold phone numbers or emails.");
+  }
   if (b.budgetPerPersonMinor != null) {
     if (!Number.isInteger(b.budgetPerPersonMinor) || b.budgetPerPersonMinor < 0) throw new CoreError("invalid", "Budget must be a positive amount.");
     if (!b.budgetCurrency || !/^[A-Z]{3}$/.test(b.budgetCurrency)) throw new CoreError("invalid", "Budget needs a currency like USD.");
@@ -139,6 +146,7 @@ export async function startTrip(actor: Actor, basics: TripBasics & { name: strin
       has_lodging: basics.hasLodging ?? true,
       needs_flights: basics.needsFlights ?? false,
       international: basics.international ?? false,
+      plan: basics.plan ?? {},
       created_by: actor.userId,
     })
     .select("id")
@@ -166,6 +174,7 @@ export async function updateTrip(actor: Actor, tripId: string, basics: TripBasic
   for (const [k, col] of [["hasLodging", "has_lodging"], ["needsFlights", "needs_flights"], ["international", "international"]] as const) {
     if (basics[k] !== undefined) patch[col] = basics[k];
   }
+  if (basics.plan !== undefined) patch.plan = mergePlan(parsePlan(trip.plan), basics.plan);
   if (trip.status === "draft" && start && end) patch.status = "dates_locked";
   if (trip.status === "dates_locked" && (!start || !end)) patch.status = "draft";
   const { data, error } = await actor.db.from("trips").update(patch as never).eq("id", tripId).select("*").maybeSingle();

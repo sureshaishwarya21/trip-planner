@@ -17,6 +17,10 @@ export function agentTurn(body: Body) {
   if (result) {
     const tool = result.tool_use_id!.split("_").slice(1, -1).join("_");
     if (result.is_error) return reply([say(`That didn't work: ${JSON.stringify(result.content)}`)]);
+    if (tool === "start_trip" && JSON.stringify(result.content).includes("Spring break trip")) {
+      return reply([say("Starting a draft: 15 people, spring break, deciding between Tulum, Miami and Puerto Rico. Where is everyone coming from?")]);
+    }
+    if (tool === "compare_listings") return reply([say("Here are both places side by side. Everyone can pick one on the group page.")]);
     if (tool === "start_trip") return reply([say("Your trip is started. Who's coming? Send names and numbers.")]);
     if (tool === "save_setup_answers") return reply([say("You're all set, Sam. Text me anytime to change something.")]);
     const data = (() => {
@@ -36,6 +40,12 @@ export function agentTurn(body: Body) {
   const message = text.slice(text.indexOf("<message>"));
   if (/Your reservation at/.test(message)) return reply([call("import_booking", {})], "tool_use");
   if (/<message>\s*YES\s*<\/message>/.test(message)) return reply([call("confirm_booking", {})], "tool_use");
+  if (/airbnb\.com\/rooms/i.test(message)) {
+    return reply([call("compare_listings", { urls: [...message.matchAll(/https:\/\/\S+?(?=[\s<]|$)/g)].map((m) => m[0]) })], "tool_use");
+  }
+  if (/spring break/i.test(message)) {
+    return reply([call("start_trip", { name: "Spring break trip", season: "spring break", group_size: 15, candidates: ["Tulum", "Miami", "Puerto Rico"] })], "tool_use");
+  }
   if (/plan a trip/i.test(message)) return reply([call("start_trip", { name: "Lake weekend", start_date: "2027-03-05", end_date: "2027-03-07", budget_per_person: 300 })], "tool_use");
   if (/I'm Sam/i.test(message)) {
     return reply(
@@ -51,12 +61,28 @@ function guestTurn(blocks: Block[]) {
   const result = blocks.find((b) => b.type === "tool_result");
   if (result) {
     const tool = result.tool_use_id!.split("_").slice(1, -1).join("_");
+    if (tool === "flight_links") {
+      return reply([say("Starting a draft: Lisbon from New York. JFK and EWR both fly direct; book 2 to 6 months out, and round trips usually run about $600 to $900 (an estimate).")], "end_turn", "claude-haiku-5-5");
+    }
     if (tool === "update_draft") return reply([say("Paris, Jan 15 to 18, with Aayush. Where is everyone flying from?")], "end_turn", "claude-haiku-5-5");
+    if (tool === "stay_links") return reply([say("I can't book places, but here are Airbnb and Vrbo searches for your dates and group. Paste links to places you like and I'll put them side by side.")], "end_turn", "claude-haiku-5-5");
+    if (tool === "compare_listings") return reply([say("Here they are side by side. Once you sign in, your group can vote.")], "end_turn", "claude-haiku-5-5");
     if (tool === "sign_in_to_continue") return reply([say("Nothing goes out until you sign in. Signing in is free and your plan comes with you.")], "end_turn", "claude-haiku-5-5");
     return reply([say("Done.")], "end_turn", "claude-haiku-5-5");
   }
   const text = blocks.map((b) => b.text ?? "").join("\n");
   const message = text.slice(text.indexOf("<message>"));
+  if (/airbnb\.com\/rooms/i.test(message)) {
+    return reply([call("compare_listings", { urls: [...message.matchAll(/https:\/\/\S+?(?=[\s<]|$)/g)].map((m) => m[0]) })], "tool_use", "claude-haiku-5-5");
+  }
+  if (/book us/i.test(message)) return reply([call("stay_links", { guests: 6 })], "tool_use", "claude-haiku-5-5");
+  if (/lisbon/i.test(message)) {
+    return reply(
+      [call("flight_links", { to: "LIS", from: ["JFK", "EWR"], depart: "2027-03-12", return: "2027-03-19" }), call("update_draft", { destination: "Lisbon", origins: ["New York"], start_date: "2027-03-12", end_date: "2027-03-19" })],
+      "tool_use",
+      "claude-haiku-5-5",
+    );
+  }
   if (/paris/i.test(message)) {
     return reply(
       [

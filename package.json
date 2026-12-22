@@ -17,6 +17,7 @@
     "db:status": "supabase status",
     "db:env": "scripts/local-env.sh",
     "test:db": "vitest run --config vitest.db.config.mts",
+    "eval": "vitest run --config vitest.eval.config.mts",
     "db:types": "supabase gen types typescript --local > lib/supabase/database.types.ts"
   },
   "dependencies": {

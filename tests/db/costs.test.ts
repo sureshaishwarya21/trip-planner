@@ -17,7 +17,7 @@ describe("cost by trip and organizer", () => {
     expect(rows).toEqual([{ trip_id: tripId, organizer_id: org.id, user_id: friend.id }]);
 
     // A guest's calls have no trip until they sign in and the session is claimed.
-    const session = ok(await admin.rpc("guest_start", { p_token_hash: "a".repeat(63) + Math.floor(Math.random() * 10), p_ip_hash: crypto.randomUUID().replaceAll("-", "").repeat(2), p_max: 1000 }))!;
+    const session = ok(await admin.rpc("guest_start", { p_token_hash: crypto.randomUUID().replaceAll("-", "").repeat(2), p_ip_hash: crypto.randomUUID().replaceAll("-", "").repeat(2), p_max: 1000 }))!;
     done(await admin.from("agent_runs").insert({ guest: true, guest_session_id: session, channel: "webchat", model: "claude-haiku-5-5", cost_microusd: 1500 }));
     expect(ok(await admin.from("agent_runs").select("trip_id, organizer_id").eq("guest_session_id", session))).toEqual([{ trip_id: null, organizer_id: null }]);
     done(await admin.from("agent_runs").update({ user_id: org.id, group_id: groupId }).eq("guest_session_id", session));

@@ -130,6 +130,8 @@ export function ChatWindow({ appName, groupId, guest = false, carried = false }:
                     </svg>
                     {a.text}
                   </p>
+                ) : a.kind === "compare" ? (
+                  <CompareCard title={a.title} items={a.items} voteHref={a.voteHref} />
                 ) : (
                   <CopyField value={a.text} label={a.label} />
                 )}
@@ -189,5 +191,30 @@ export function ChatWindow({ appName, groupId, guest = false, carried = false }:
       </form>
       <div ref={endRef} aria-hidden="true" />
     </div>
+  );
+}
+
+/** Pasted places to stay, side by side. Only what the links say: no prices or availability. */
+function CompareCard(props: { title: string; items: { label: string; site: string; href: string }[]; voteHref?: string }) {
+  return (
+    <section aria-label={props.title} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3">
+      <p className="text-sm font-semibold">{props.title}</p>
+      <ul className="grid grid-cols-2 gap-2">
+        {props.items.map((i) => (
+          <li key={i.href} className="flex flex-col gap-1 rounded-xl bg-surface-2 p-3 text-sm">
+            <span className="font-semibold">{i.label}</span>
+            <span className="text-muted">{i.site}</span>
+            <a href={i.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-4">
+              Open listing
+            </a>
+          </li>
+        ))}
+      </ul>
+      {props.voteHref ? (
+        <a href={props.voteHref} className="text-sm font-semibold text-primary underline underline-offset-4">
+          Vote on a place
+        </a>
+      ) : null}
+    </section>
   );
 }

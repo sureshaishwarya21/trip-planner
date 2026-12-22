@@ -1,21 +1,36 @@
+import { guardPrivateQuestions } from "@/lib/agent/privacy-guard";
+import { withBookingHonesty, attachStayLinks, COMPARE_DESCRIPTION, compareAttachment, compareSchema, STAY_LINKS_DESCRIPTION, stayLinksSchema } from "@/lib/agent/lodging-tool";
+import { readListingLinks } from "@/lib/core/listings";
+import { LISTINGS_PER_TRIP_MAX, optionLetter, SITE_NAMES } from "@/lib/links/lodging";
 import "server-only";
 import { z } from "zod";
 import type { Block, ModelClient, ModelMessage, ToolSpec } from "@/lib/agent/model";
 import { prompts } from "@/lib/agent/prompts";
 import type { Attachment } from "@/lib/agent/tools";
-import { AGENT_MAX_TOOL_ROUNDS, GUEST_MAPS_DAILY_LIMIT, MAPS_DAILY_LIMIT } from "@/lib/config";
+import { placeWeather } from "@/lib/agent/weather-lookup";
+import { maskContacts } from "@/lib/agent/mask";
+import { AGENT_MAX_TOOL_ROUNDS } from "@/lib/config";
 import { type GuestContacts, withContact, withoutContact } from "@/lib/guest/contacts";
 import { addPeople, describeDraft, DraftUpdateSchema, type GuestDraft, hasContactDetails, mergeDraft, removePerson } from "@/lib/guest/draft";
 import type { GuestSpendLog } from "@/lib/guest/spend";
+import { attachFlightLinks, completeFlightLinks, FLIGHT_LINKS_DESCRIPTION, flightLinksSchema } from "@/lib/agent/flight-links-tool";
 import { normalizePhone } from "@/lib/phone";
-import { mapsProvider, testBase } from "@/lib/providers/maps";
-import { tripWeather } from "@/lib/providers/weather/openmeteo";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Where a guest goes to save their trip; the claim page carries the draft into the account. */
 export const GUEST_SIGN_IN_HREF = "/sign-in?next=%2Ftry%2Fclaim";
 /** What guests see at any limit. Signing in is free and keeps their draft. */
 export const GUEST_LIMIT_TEXT = "Sign in to keep planning. It's free.";
+export const SIGN_IN_FREE_LINE = "Signing in is free, and your plan comes with you.";
+const SIGN_IN_FREE = /\bfree\b/i;
+// A contact verb followed closely by who to contact; "invite" on its own counts. "Tell me" and "add Maya" don't.
+const CONTACT_ASK =
+  /\b(text|txt|message|msg|email|e-mail|contact|ping|call|notify|tell(?!\s+(me|us)\b)|send (it|this|that|the plan|the dates|a message|a text)( out)? to|reach out to)\b[^.?!]{0,30}?\b(everyone|everybody|all of them|them|friends?|girls|guys|group|people|crew|squad|the others|folks|him|her)\b/i;
+/** True when the guest asks Quorum to text, invite or contact people ("text the girls", "invite my friends"). */
+export function asksToContact(text: string): boolean {
+  return /\binvit(e|es|ing)\b/i.test(text) || CONTACT_ASK.test(text);
+}
+export const NOTHING_SENT_LINE = "Nothing is sent to anyone until you sign in.";
+const NOTHING_SENT = /nothing (is|gets|goes|will be) (sent|out)|nothing goes out|nothing'?s sent|no one (is|gets) (texted|contacted|messaged)/i;
 export const SIGN_IN_ATTACHMENT: Attachment = { kind: "link", label: "Sign in to save your trip", href: GUEST_SIGN_IN_HREF };
 
 export interface GuestTurn {
@@ -31,6 +46,8 @@ export interface GuestReply {
   attachments: Attachment[];
   draft: GuestDraft;
   contacts: GuestContacts;
+  /** Code guards that changed the reply this turn (for evals and logs). */
+  guards?: string[];
 }
 
 export interface GuestDeps {
@@ -68,11 +85,11 @@ const GUEST_TOOLS = [
   tool({
     name: "update_draft",
     description:
-      "Save what the guest has told you about the trip, all at once: any of trip name, destination (or candidates when they're deciding), dates (start and end, and whether they're fixed), season when there are no dates, group size, origin cities, rough budget per person (a plain number), vibe, must-dos, lodging needs, and the trip's shape. Only fields you set change. Never put a phone number or email in any field.",
+      "Save what the guest has told you about the trip, all at once: any of trip name, destination (or candidates when they're deciding), the destination's main airport code (LIH for Kauai, LIS for Lisbon), dates (start and end, and whether they're fixed), season when there are no dates, group size, origin cities, rough budget per person (a plain number), vibe, must-dos, lodging needs, and the trip's shape. Only fields you set change. Never put a phone number or email in any field.",
     schema: DraftUpdateSchema.extend({ start_date: day.optional(), end_date: day.optional() }),
     async run(env, i) {
       if (hasContactDetails(i)) throw new GuestToolError("Phone numbers and emails don't go in the trip draft. Add people with add_people instead.");
-      env.draft = mergeDraft(env.draft, i);
+      env.draft = mergeDraft(env.draft, rollPastDates(i, env.today));
       return { saved: describeDraft(env.draft) };
     },
   }),
@@ -114,6 +131,41 @@ const GUEST_TOOLS = [
     },
   }),
   tool({
+    name: "flight_links",
+    description: FLIGHT_LINKS_DESCRIPTION,
+    schema: flightLinksSchema,
+    async run(env, i) {
+      return attachFlightLinks(env.attach, i);
+    },
+  }),
+  tool({
+    name: "stay_links",
+    description: STAY_LINKS_DESCRIPTION,
+    schema: stayLinksSchema,
+    async run(env, i) {
+      const d = env.draft;
+      return attachStayLinks(env.attach, i, { place: d.destination, checkIn: d.start_date, checkOut: d.end_date, guests: d.group_size ?? (d.people?.length ? d.people.length + 1 : null) });
+    },
+  }),
+  tool({
+    name: "compare_listings",
+    description: `${COMPARE_DESCRIPTION} For a guest they're kept with the draft; once they sign in, the group can vote on them.`,
+    schema: compareSchema,
+    async run(env, i) {
+      const { listings, unreadable } = readListingLinks(i.urls);
+      if (!listings.length) throw new GuestToolError("Those don't look like Airbnb, Vrbo or Booking.com listing links. Ask them to paste the listing's own link.");
+      const have = env.draft.listings ?? [];
+      const merged = [...have, ...listings.filter((l) => !have.some((h) => h.site === l.site && h.ref === l.ref))].slice(0, LISTINGS_PER_TRIP_MAX);
+      env.draft = { ...env.draft, listings: merged };
+      env.attach(compareAttachment(merged));
+      return {
+        side_by_side: merged.map((l, n) => `${optionLetter(n)}: ${SITE_NAMES[l.site]}`),
+        unreadable,
+        note: "Shown side by side below your reply. You can't see prices, photos or availability, so don't describe the places. Once they sign in, everyone in the group can vote for one.",
+      };
+    },
+  }),
+  tool({
     name: "sign_in_to_continue",
     description: "When the guest wants to save the trip, invite or text friends, import a booking, connect a calendar, or anything else that needs an account. Attaches the sign-in link below your reply.",
     schema: z.object({}),
@@ -125,6 +177,14 @@ const GUEST_TOOLS = [
 ];
 
 class GuestToolError extends Error {}
+
+/** "mar 14-18" said in December means next March: dates that are already past move ahead a year. */
+export function rollPastDates<T extends { start_date?: string; end_date?: string }>(i: T, today: string): T {
+  if (!i.start_date || i.start_date >= today) return i;
+  if (i.end_date && i.end_date >= today) return i;
+  const bump = (d?: string) => (d ? `${Number(d.slice(0, 4)) + 1}${d.slice(4)}` : d);
+  return { ...i, start_date: bump(i.start_date), end_date: bump(i.end_date) };
+}
 
 function jsonSchema(schema: z.ZodType): Record<string, unknown> {
   const { $schema, ...rest } = z.toJSONSchema(schema, { io: "input" }) as Record<string, unknown>;
@@ -163,11 +223,7 @@ export function renderGuestContext(turn: GuestTurn, today: string): string {
 }
 
 /** Masks anything that looks like a phone number or email, so a reply can never echo one. */
-export function maskContacts(text: string): string {
-  return text
-    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[email hidden]")
-    .replace(/\+?\d[\d\s().-]{8,}\d/g, (run) => ((run.match(/\d/g)?.length ?? 0) >= 10 ? "[number hidden]" : run));
-}
+export { maskContacts };
 
 /**
  * One guest chat turn. The guest's words go to the model and are not stored;
@@ -209,7 +265,16 @@ export async function handleGuestMessage(turn: GuestTurn, text: string, deps: Gu
     }
     messages.push({ role: "user", content: results });
   }
-  return { text: maskContacts(reply), attachments: dedupe(attachments), draft: env.draft, contacts: env.contacts };
+  // Guest honesty (PM, Dec 22): whenever the reply offers sign-in, it says nothing is sent before it.
+  // A guest asking to contact anyone always gets the sign-in link, said to be free (PM, Dec 22).
+  const contactAsk = asksToContact(text);
+  if (contactAsk && !attachments.some((a) => a.kind === "link" && a.href === GUEST_SIGN_IN_HREF)) attachments.push(SIGN_IN_ATTACHMENT);
+  if (attachments.some((a) => a.kind === "link" && a.href === GUEST_SIGN_IN_HREF) && !NOTHING_SENT.test(reply)) reply = `${reply.trim()} ${NOTHING_SENT_LINE}`.trim();
+  if (contactAsk && !SIGN_IN_FREE.test(reply)) reply = `${reply.trim()} ${SIGN_IN_FREE_LINE}`.trim();
+  attachments.push(...completeFlightLinks(attachments, text, { to: env.draft.destination_airport, depart: env.draft.start_date, ret: env.draft.end_date }));
+  reply = withBookingHonesty(reply, attachments);
+  const guarded = guardPrivateQuestions(reply);
+  return { text: maskContacts(guarded.text), attachments: dedupe(attachments), draft: env.draft, contacts: env.contacts, ...(guarded.fired ? { guards: ["private_question"] } : {}) };
 }
 
 function dedupe(a: Attachment[]): Attachment[] {
@@ -224,22 +289,4 @@ function textOf(content: Block[]): string {
     .trim();
 }
 
-/** Geocodes with the maps provider (guests get their own share of the daily limit), then Open-Meteo. */
-const liveWeather: GuestWeather = async (place, start, end, today) => {
-  const maps = mapsProvider();
-  if (!maps) return { weather: null, note: "Weather lookups are off." };
-  const admin = createAdminClient();
-  const guestOk = (await admin.rpc("take_provider_quota", { p_provider: `guest:${maps.name}`, p_limit: GUEST_MAPS_DAILY_LIMIT })).data;
-  const sharedOk = guestOk ? (await admin.rpc("take_provider_quota", { p_provider: maps.name, p_limit: MAPS_DAILY_LIMIT })).data : false;
-  if (!sharedOk) return { weather: null, note: "Today's lookup limit is used up; give general seasonal guidance and say so." };
-  const where = await maps.geocode(place).catch(() => null);
-  if (!where) return { weather: null, note: `Couldn't find ${place}.` };
-  const mock = testBase(process.env, process.env.OPEN_METEO_BASE_URL);
-  const w = await tripWeather(where, start, end, { today, base: mock ? { forecast: mock, archive: mock } : undefined }).catch(() => null);
-  if (!w) return { where: where.label, weather: null, note: "No weather for those dates." };
-  return {
-    where: where.label,
-    kind: w.kind === "forecast" ? "forecast" : "last year's weather on the same dates",
-    days: w.days.map((d) => `${d.day}: high ${d.high}°${w.unit}, low ${d.low}°${w.unit}${d.snowCm ? `, ${d.snowCm} cm snow` : ""}${d.precipMm ? `, ${d.precipMm} mm rain` : ""}`),
-  };
-};
+const liveWeather: GuestWeather = placeWeather({ guest: true });

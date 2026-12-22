@@ -16,6 +16,7 @@ export const GuestPersonSchema = z.object({
 export const GuestDraftSchema = z.object({
   name: shortText(120).optional(),
   destination: shortText(200).optional(),
+  destination_airport: z.string().regex(/^[A-Z]{3}$/).optional(),
   candidates: z.array(shortText(80)).max(6).optional(),
   start_date: day.optional(),
   end_date: day.optional(),
@@ -31,12 +32,17 @@ export const GuestDraftSchema = z.object({
   needs_flights: z.boolean().optional(),
   international: z.boolean().optional(),
   people: z.array(GuestPersonSchema).max(40).optional(),
+  /** Pasted places to stay: only the site and listing id (lib/links/lodging.ts). */
+  listings: z
+    .array(z.object({ site: z.enum(["airbnb", "vrbo", "booking"]), ref: z.string().regex(/^[A-Za-z0-9/_.-]{1,120}$/) }))
+    .max(12)
+    .optional(),
 });
 export type GuestDraft = z.infer<typeof GuestDraftSchema>;
 export type GuestPerson = z.infer<typeof GuestPersonSchema>;
 
 /** The fields the model may set with update_draft (people go through add_people). */
-export const DraftUpdateSchema = GuestDraftSchema.omit({ people: true });
+export const DraftUpdateSchema = GuestDraftSchema.omit({ people: true, listings: true });
 export type DraftUpdate = z.infer<typeof DraftUpdateSchema>;
 
 /** Reads a stored draft, dropping anything that doesn't fit (never throws). */
