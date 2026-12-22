@@ -33,6 +33,17 @@ export default function PrivacyPage() {
         </ul>
       </section>
 
+      <section className="flex flex-col gap-3" aria-labelledby="waitlist">
+        <h2 id="waitlist">If you join the waitlist</h2>
+        <p>
+          The preview on our home page runs in your browser, and nothing you type in it is sent or saved. If you ask for a text when {APP_NAME} is
+          ready, we keep your phone number, when you agreed, and the wording you agreed to. To stop sign-up spam we also keep a scrambled
+          (hashed) version of your IP address for 24 hours, never the address itself. We&apos;ll send one text when {APP_NAME} launches. If you
+          don&apos;t reply within 30 days, your number is deleted, and every waitlist number is deleted 12 months after sign-up either way. Email{" "}
+          <Contact /> to be removed sooner.
+        </p>
+      </section>
+
       <section className="flex flex-col gap-3" aria-labelledby="never">
         <h2 id="never">What we never store</h2>
         <ul>
