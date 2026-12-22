@@ -17,6 +17,34 @@ export const SCREEN_MODEL = "claude-haiku-5-5";
 export const AGENT_MODEL = "claude-sonnet-5-5";
 export const AGENT_EFFORT = "low" as const;
 
+/**
+ * Guest mode: the real chat at /try, no account (docs/specs/guest-planner.md).
+ * Guests use the cheapest model that does the job; signed-in chat is unchanged.
+ */
+export const GUEST_MODEL = "claude-haiku-5-5";
+export const GUEST_EFFORT = "low" as const;
+/** Guests are off in production until this date (PM, Dec 22); Preview and local always have them. */
+export const GUEST_LAUNCH_DATE = "2027-02-01";
+/** All guests together, per calendar month (UTC), inside the app pause. */
+export const GUEST_MONTHLY_BUDGET_MICROUSD = 2_000_000;
+export const GUEST_REPLIES_PER_SESSION = 20;
+export const GUEST_SESSIONS_PER_IP_PER_DAY = 3;
+/** A first message sooner than this after the page opened is treated as a bot. */
+export const GUEST_MIN_MS = 3000;
+/** Maps lookups guests may use per day, out of the app's shared daily limit. */
+export const GUEST_MAPS_DAILY_LIMIT = 300;
+
+/**
+ * Whether guest mode is open. GUEST_MODE=off turns it off anywhere (a kill
+ * switch); otherwise production waits for the launch date and everything
+ * else has it.
+ */
+export function guestModeOn(env: Record<string, string | undefined> = process.env, now: Date = new Date()): boolean {
+  if (env.GUEST_MODE === "off") return false;
+  if (env.VERCEL_ENV !== "production") return true;
+  return now.toISOString().slice(0, 10) >= GUEST_LAUNCH_DATE;
+}
+
 /** Spend guardrails for the chat agent (PM decision D1). */
 export const AGENT_MAX_TOOL_ROUNDS = 5;
 /** Model calls per group in 24 hours: enough for 24 friends to set up in one day (about 15 calls each). */

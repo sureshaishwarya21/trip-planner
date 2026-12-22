@@ -5,6 +5,7 @@ import { CopyField } from "@/components/copy-field";
 import { ErrorText, Muted, buttonClass, inputClass } from "@/components/ui";
 import type { Attachment } from "@/lib/agent/tools";
 import { sendChatMessage } from "./actions";
+import { sendGuestMessage } from "@/app/try/actions";
 
 // Long enough for a pasted booking confirmation; matches the server's cap.
 const MAX_CHARS = 20_000;
@@ -19,15 +20,52 @@ function grow(el: HTMLTextAreaElement) {
 
 type Line = { id: number; from: "me" | "agent"; text: string; attachments: Attachment[] };
 
-/** Messages live only in this page's memory; nothing the person types is stored. */
-export function ChatWindow({ appName, groupId }: { appName: string; groupId: string | null }) {
+/** A guest's visible conversation, kept only in this browser tab so it can follow them through sign-in. */
+const TRANSCRIPT_KEY = "qg_transcript";
+const GUEST_SIGN_IN_HREF = "/sign-in?next=%2Ftry%2Fclaim";
+
+/**
+ * Messages live only in this page's memory (and, for a guest, this tab's
+ * session storage); nothing the person types is stored on the server.
+ * Guests talk to the guest planner; `carried` shows a guest conversation
+ * that just moved into the account.
+ */
+export function ChatWindow({ appName, groupId, guest = false, carried = false }: { appName: string; groupId: string | null; guest?: boolean; carried?: boolean }) {
   const [lines, setLines] = useState<Line[]>([]);
+  const [canSave, setCanSave] = useState(false);
+  const [website, setWebsite] = useState("");
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const nextId = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!guest && !carried) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(TRANSCRIPT_KEY) ?? "[]") as Line[];
+      if (Array.isArray(saved) && saved.length) {
+        nextId.current = saved.length;
+        // Restoring a saved transcript on mount; it can't be read during render.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setLines(saved.map((l, i) => ({ ...l, id: i })));
+        if (guest) setCanSave(true);
+      }
+      if (carried) sessionStorage.removeItem(TRANSCRIPT_KEY);
+    } catch {
+      // Storage off or unreadable: start fresh.
+    }
+  }, [guest, carried]);
+
+  useEffect(() => {
+    if (!guest) return;
+    try {
+      sessionStorage.setItem(TRANSCRIPT_KEY, JSON.stringify(lines.slice(-60)));
+    } catch {
+      // Storage full or off: the chat still works, it just won't carry over.
+    }
+  }, [guest, lines]);
 
   // QA #9: keep the newest message and the input in view.
   useEffect(() => {
@@ -44,7 +82,11 @@ export function ChatWindow({ appName, groupId }: { appName: string; groupId: str
     setLines((l) => [...l, { id: nextId.current++, from: "me", text: message, attachments: [] }]);
     startTransition(async () => {
       // QA #14: a dropped connection shows an error here instead of replacing the page.
-      const result = await sendChatMessage(message, groupId).catch(() => ({ ok: false as const, error: "Couldn't reach the server. Check your connection and send it again." }));
+      const offline = { ok: false as const, error: "Couldn't reach the server. Check your connection and send it again." };
+      const result = guest
+        ? await sendGuestMessage(message, { website, elapsedMs: Math.round(performance.now()) }).catch(() => offline)
+        : await sendChatMessage(message, groupId).catch(() => offline);
+      if (result.ok && "canSave" in result) setCanSave(result.canSave === true);
       if (!result.ok) setText((t) => t || message);
       if (result.ok) {
         setLines((l) => [...l, { id: nextId.current++, from: "agent", text: result.reply.text, attachments: result.reply.attachments }]);
@@ -56,8 +98,14 @@ export function ChatWindow({ appName, groupId }: { appName: string; groupId: str
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">Chat with {appName}</h1>
-      {lines.length === 0 ? <Muted>Say hi to start. To plan a new trip, tell {appName} what you have in mind.</Muted> : null}
+      <h1 className="text-xl font-semibold">{guest ? `Plan a trip with ${appName}` : `Chat with ${appName}`}</h1>
+      {lines.length === 0 ? (
+        guest ? (
+          <Muted>Tell {appName} what you have in mind, like where, when and who&apos;s coming. No account needed, and nothing is sent to anyone.</Muted>
+        ) : (
+          <Muted>Say hi to start. To plan a new trip, tell {appName} what you have in mind.</Muted>
+        )
+      ) : null}
       <ol aria-label="Conversation" className="flex flex-col gap-3">
         {lines.map((line) => (
           <li key={line.id} className={line.from === "me" ? "self-end max-w-[85%]" : "self-start max-w-[85%]"}>
@@ -96,7 +144,19 @@ export function ChatWindow({ appName, groupId }: { appName: string; groupId: str
         ) : null}
       </ol>
       {error ? <ErrorText>{error}</ErrorText> : null}
+      {guest && canSave ? (
+        <a href={GUEST_SIGN_IN_HREF} className="self-start text-sm font-semibold text-primary underline underline-offset-4">
+          Sign in to save your trip. It&apos;s free.
+        </a>
+      ) : null}
       <form onSubmit={send} className="flex items-end gap-2">
+        {guest ? (
+          // A field people never see; simple bots fill it in.
+          <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+            <label htmlFor="chat-website">Website</label>
+            <input id="chat-website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+          </div>
+        ) : null}
         <label className="sr-only" htmlFor="chat-input">
           Message
         </label>

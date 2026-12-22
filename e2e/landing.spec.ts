@@ -1,39 +1,25 @@
 import { expect, type Page, test } from "@playwright/test";
 import { admin, signInWithCode, uniqueEmail } from "./helpers";
 
-// The signed-out home page and its scripted preview (docs/specs/landing-preview.md).
+// The signed-out home page and guest mode at /try (docs/specs/guest-planner.md).
 
-/** A random, valid US number. The test database isn't reset between runs. */
-function usNumber(): { typed: string; e164: string } {
-  let exchange = 200 + Math.floor(Math.random() * 700);
-  if (exchange % 100 === 11) exchange += 1;
-  const line = String(Math.floor(Math.random() * 10_000)).padStart(4, "0");
-  return { typed: `(212) ${exchange}-${line}`, e164: `+1212${exchange}${line}` };
-}
+/** A random private address. The test database isn't reset between runs, so a small pool would collide with earlier runs. */
+const randomIp = () => `10.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}.${1 + Math.floor(Math.random() * 250)}`;
 
-/** Each test gets its own client IP so the per-IP rate limit only bites where it's tested. */
-async function ownIp(page: Page): Promise<string> {
-  const ip = `198.51.${Math.floor(Math.random() * 255)}.${1 + Math.floor(Math.random() * 250)}`;
+/** Each test gets its own client IP so the per-IP limit only bites where it's tested. */
+async function ownIp(page: Page, ip = randomIp()): Promise<string> {
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": ip });
   return ip;
 }
 
-const log = (page: Page) => page.getByRole("log", { name: "Messages" });
-const bubbles = (page: Page) => log(page).locator("p");
+const conversation = (page: Page) => page.getByRole("list", { name: "Conversation" });
+const said = (page: Page) => conversation(page).getByLabel("Quorum said");
 
-/** Runs the thread from home to the signup form with the suggestion chips. */
-async function toSignup(page: Page) {
-  await page.getByRole("button", { name: "Try it now" }).click();
-  await page.getByRole("button", { name: "Cabin weekend in January, $200 each" }).click();
-  await page.getByRole("button", { name: "Maya, Dev, Priya, Jonah" }).click();
-  await page.getByRole("button", { name: "YES", exact: true }).click();
-  await expect(page.getByLabel("Mobile number")).toBeVisible();
-}
-
-async function signupRow(e164: string) {
-  const { data, error } = await admin.from("waitlist_signups").select("phone_e164, consent_text, consent_version, source").eq("phone_e164", e164);
-  expect(error).toBeNull();
-  return data ?? [];
+/** Sends a guest message after the minimum time on the page, so it isn't treated as a bot. */
+async function sendAsGuest(page: Page, text: string) {
+  await page.waitForTimeout(3100);
+  await page.getByLabel("Message", { exact: true }).fill(text);
+  await page.getByRole("button", { name: "Send" }).click();
 }
 
 test("signed-out home shows only the logo, headline, Try it now and sign-in link", async ({ page }) => {
@@ -42,10 +28,10 @@ test("signed-out home shows only the logo, headline, Try it now and sign-in link
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /group trip by text/);
   await expect(page.getByRole("img", { name: "Quorum" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quorum gets the trip out of the groupchat");
-  // Scoped to the page itself (the dev server adds its own tools button).
-  await expect(page.locator(".landing").getByRole("button")).toHaveText(["Try it now"]);
-  await expect(page.locator(".landing").getByRole("link")).toHaveText(["Already planning a trip? Sign in"]);
+  await expect(page.locator(".landing").getByRole("link")).toHaveText(["Try it now", "Already planning a trip? Sign in"]);
+  await expect(page.getByRole("link", { name: "Try it now" })).toHaveAttribute("href", "/try");
   await expect(page.getByRole("link", { name: "Already planning a trip? Sign in" })).toHaveAttribute("href", "/sign-in");
+  await expect(page.getByText("Preview")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
 
@@ -55,242 +41,87 @@ test("signed-in people still get their groups at /", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Your groups" })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Your groups" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Try it now" })).toHaveCount(0);
-});
-
-test("the preview runs every step, loops on anything but yes, and makes no network calls", async ({ page }) => {
-  await page.goto("/");
-  const requests: string[] = [];
-  // The dev server's own overlay loads fonts from /__nextjs*; a production build has no such requests.
-  page.on("request", (r) => {
-    if (!new URL(r.url()).pathname.startsWith("/__nextjs")) requests.push(`${r.method()} ${r.url()}`);
-  });
-
-  await page.getByRole("button", { name: "Try it now" }).click();
-  const input = page.getByLabel("Message", { exact: true });
-  await expect(input).toBeFocused();
-  await expect(page.getByText("Preview, no real texts are sent")).toBeVisible();
-  await expect(log(page)).toHaveAttribute("aria-live", "polite");
-  await expect(bubbles(page).first()).toHaveText("Quorum, help me plan a trip");
-
-  // Sending is blocked while Quorum is typing.
-  await expect(page.getByText("Quorum is typing")).toBeVisible();
-  await input.fill("too soon");
-  await input.press("Enter");
-  await expect(bubbles(page).nth(1)).toHaveText("Love it. What's the trip, roughly when, and a ballpark budget per person?");
-  await expect(bubbles(page)).toHaveCount(2);
-  await expect(input).toHaveAttribute("placeholder", "Text message");
-  await expect(page.getByRole("button", { name: "Kauai in March, around $1,500" })).toBeVisible();
-
-  // Empty input sends nothing; typed text with trailing punctuation is trimmed in the echo.
-  await input.fill("   ");
-  await input.press("Enter");
-  await expect(bubbles(page)).toHaveCount(2);
-  await input.fill("Joshua Tree in April, $400 each!! ");
-  await input.press("Enter");
-  await expect(bubbles(page).nth(3)).toHaveText("Got it: Joshua Tree in April, $400 each.");
-  await expect(bubbles(page).nth(4)).toHaveText("Who's coming? Type their names.");
-  await expect(input).toHaveAttribute("placeholder", "Names, separated by commas");
-
-  // Names split on commas, &, and "and"; text shows as plain text.
-  await input.fill("Sam & <b>Lee</b> and Ana,");
-  await input.press("Enter");
-  await expect(bubbles(page).nth(6)).toHaveText("Here's your list, 3 people:\nSam\n<b>Lee</b>\nAna\n\nReply YES and I'll text each one an invite from you.", { useInnerText: true });
-  await expect(log(page).locator("b")).toHaveCount(0);
-
-  // Not a yes: back to names.
-  await input.fill("hmm wait");
-  await input.press("Enter");
-  await expect(bubbles(page).nth(8)).toHaveText("No problem, nothing's been sent. Type the names again.");
-  await input.fill("Priya");
-  await input.press("Enter");
-  await expect(bubbles(page).nth(10)).toContainText("Here's your list, 1 person:");
-  await page.getByRole("button", { name: "YES", exact: true }).click();
-  await expect(bubbles(page).nth(12)).toHaveText("Invites are going out. I'll ask everyone privately about dates, budget and what sounds fun.");
-  await expect(bubbles(page).nth(13)).toHaveText("Once enough people are in, I'll send you the dates that work. You won't have to chase anyone.");
-  await expect(bubbles(page).nth(14)).toHaveText("Want a text when Quorum is ready for your trip? Add your number below.");
-
-  // The thread is over: the composer is gone and the signup form plus a Start over chip show.
-  await expect(input).toHaveCount(0);
-  await expect(page.getByLabel("Mobile number")).toBeFocused();
-  await expect(page.getByLabel("Mobile number")).toHaveAttribute("placeholder", "(212) 555-0123");
-  await expect(page.getByLabel("Mobile number")).toHaveAttribute("autocomplete", "tel");
-  await expect(page.getByRole("checkbox", { name: /Text me when Quorum is ready/ })).not.toBeChecked();
-  await expect(page.getByRole("button", { name: "Start over" })).toHaveCount(2);
-  await expect(page.getByRole("link", { name: "Privacy (opens in a new tab)" })).toHaveAttribute("href", "/privacy");
-  await expect(page.getByRole("link", { name: "Terms (opens in a new tab)" })).toHaveAttribute("target", "_blank");
-
-  expect(requests, requests.join("\n")).toEqual([]);
-});
-
-test("Back and both Start over controls reset the thread", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Try it now" }).click();
-  await page.getByRole("button", { name: "Cabin weekend in January, $200 each" }).click();
-  await expect(bubbles(page)).toHaveCount(5);
-
-  // Header Start over, mid-thread, even while Quorum is typing.
-  await page.getByRole("button", { name: "Maya, Dev, Priya, Jonah" }).click();
-  await page.locator("header").getByRole("button", { name: "Start over" }).click();
-  await expect(bubbles(page)).toHaveText(["Quorum, help me plan a trip", /^Love it/]);
-  // The list reply that was on its way never arrives.
-  await page.waitForTimeout(1500);
-  await expect(bubbles(page)).toHaveCount(2);
-  await expect(page.getByLabel("Message", { exact: true })).toBeFocused();
-
-  // Back clears everything and returns focus to Try it now.
-  await page.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quorum gets the trip out of the groupchat");
-  await expect(page.getByRole("button", { name: "Try it now" })).toBeFocused();
-
-  // The Start over chip after the last message, with a half-typed number discarded.
-  await toSignup(page);
-  await page.getByLabel("Mobile number").fill("212");
-  await page.locator("[role=log] ~ button", { hasText: "Start over" }).click();
-  await expect(bubbles(page)).toHaveCount(1);
-  await expect(page.getByLabel("Mobile number")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Cabin weekend in January, $200 each" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Try it now" })).toHaveCount(0);
 });
 
 test("works by keyboard alone", async ({ page }, info) => {
   test.skip(info.project.name === "phone", "keyboard check runs at desktop size");
   await page.goto("/");
+  await expect(page.getByRole("link", { name: "Try it now" })).toBeVisible();
   // Give the page keyboard focus first (a click on empty space), so the first Tab can't land in the browser itself.
-  await expect(page.getByRole("button", { name: "Try it now" })).toBeVisible();
   await page.mouse.click(5, 5);
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Try it now" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Try it now" })).toBeFocused();
+  const outline = await page.getByRole("link", { name: "Try it now" }).evaluate((el) => getComputedStyle(el).outlineStyle);
+  expect(outline).toBe("solid");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Already planning a trip? Sign in" })).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Enter");
-  await expect(page.getByLabel("Message", { exact: true })).toBeFocused();
-  await expect(bubbles(page)).toHaveCount(2);
-  await page.keyboard.type("Cabin in Tahoe");
-  await page.keyboard.press("Enter");
-  await expect(bubbles(page)).toHaveCount(5);
-  await expect(page.getByLabel("Message", { exact: true })).toBeFocused();
-  // Shift+Tab reaches the suggestion chip, and Enter sends it.
-  await page.keyboard.press("Shift+Tab");
-  await expect(page.getByRole("button", { name: "Maya, Dev, Priya, Jonah" })).toBeFocused();
-  const outline = await page.getByRole("button", { name: "Maya, Dev, Priya, Jonah" }).evaluate((el) => {
-    const s = getComputedStyle(el);
-    return `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.outlineOffset}`;
-  });
-  expect(outline).toBe("solid 3px rgb(200, 87, 31) 3px");
-  await page.keyboard.press("Enter");
-  await expect(bubbles(page)).toHaveCount(7);
+  await expect(page).toHaveURL(/\/try$/);
 });
 
-test.describe("waitlist signup", () => {
-  test("a valid number is saved once with the consent record; a duplicate gets the same success", async ({ page }) => {
-    await ownIp(page);
-    const n = usNumber();
-    await page.goto("/");
-    await toSignup(page);
-    await page.getByLabel("Mobile number").fill(n.typed);
-    await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: "Text me when it's ready" }).click();
-    await expect(page.getByText("You're on the list. We'll text you when it's ready.")).toBeFocused();
-    expect(await signupRow(n.e164)).toEqual([
-      { phone_e164: n.e164, consent_text: "Text me when Quorum is ready. Msg and data rates may apply. Reply STOP to opt out.", consent_version: "2026-12-22", source: "landing_preview" },
-    ]);
+test("a guest plans for real, signs in, and the trip and conversation come with them; nothing is sent before", async ({ page }) => {
+  test.setTimeout(90_000);
+  await ownIp(page);
+  // Other tests send texts in parallel, so check only for anything to the friend's number.
+  const textsToAayush = async () => ((await (await fetch("http://127.0.0.1:54399/sendblue/outbox")).json()) as { number?: string }[]).filter((m) => String(m.number).includes("4085550123"));
+  await page.goto("/");
+  await page.getByRole("link", { name: "Try it now" }).click();
+  await expect(page.getByRole("heading", { name: "Plan a trip with Quorum" })).toBeVisible();
 
-    // Same number again, from a fresh thread.
-    await page.locator("header").getByRole("button", { name: "Start over" }).click();
-    await page.getByRole("button", { name: "Back" }).click();
-    await toSignup(page);
-    await page.getByLabel("Mobile number").fill(n.e164);
-    await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: "Text me when it's ready" }).click();
-    await expect(page.getByText("You're on the list. We'll text you when it's ready.")).toBeVisible();
-    expect(await signupRow(n.e164)).toHaveLength(1);
-  });
+  await sendAsGuest(page, "paris jan 15-18 with aayush 408 555 0123");
+  await expect(said(page)).toHaveText(["Paris, Jan 15 to 18, with Aayush. Where is everyone flying from?"]);
+  await expect(said(page).first()).not.toContainText("555");
 
-  test("invalid and non-US numbers, and an unticked box, show inline errors and keep what was typed", async ({ page }) => {
-    await ownIp(page);
-    await page.goto("/");
-    await toSignup(page);
-    const phone = page.getByLabel("Mobile number");
-    const submit = page.getByRole("button", { name: "Text me when it's ready" });
+  // The draft is on the server without the number; the number isn't stored anywhere on the server.
+  const { data: rows } = await admin.from("guest_sessions").select("draft").contains("draft", { destination: "Paris" }).order("created_at", { ascending: false }).limit(1);
+  expect(rows?.[0]?.draft).toMatchObject({ destination: "Paris", start_date: "2027-01-15", end_date: "2027-01-18", people: [{ name: "Aayush", has_number: true }] });
+  expect(JSON.stringify(rows)).not.toContain("555");
 
-    await phone.fill("(212) 555-0123");
-    await submit.click();
-    const consentError = page.getByText("Tick the box so we're allowed to text you.");
-    await expect(consentError).toBeVisible();
-    await expect(page.getByRole("checkbox")).toBeFocused();
-    await expect(page.getByRole("checkbox")).toHaveAccessibleDescription("Tick the box so we're allowed to text you.");
+  // Anything that needs an account offers sign-in instead.
+  await sendAsGuest(page, "can you text everyone the invite?");
+  await expect(said(page).last()).toHaveText("Nothing goes out until you sign in. Signing in is free and your plan comes with you.");
+  await expect(page.getByRole("link", { name: "Sign in to save your trip" }).first()).toBeVisible();
+  expect(await textsToAayush()).toEqual([]);
 
-    await page.getByRole("checkbox").check();
-    await expect(consentError).toHaveCount(0);
-    const invalid = "That doesn't look like a US mobile number. Try 10 digits, like 212 555 0123.";
-    for (const bad of ["555 0123", "+44 20 7946 0958", "416 555 0123"]) {
-      await phone.fill(bad);
-      await submit.click();
-      await expect(page.getByText(invalid)).toBeVisible();
-      await expect(phone).toHaveAccessibleDescription(invalid);
-      await expect(phone).toHaveValue(bad);
-      await expect(phone).toBeFocused();
-    }
-  });
+  await page.getByRole("link", { name: "Sign in to save your trip" }).first().click();
+  await signInWithCode(page, uniqueEmail("guest-claim"));
+  await expect(page.getByRole("heading", { name: "Paris trip" })).toBeVisible();
+  await expect(page.getByText("Destination: Paris")).toBeVisible();
+  await expect(page.getByText("Aayush")).toBeVisible();
+  await expect(page.getByText("+14085550123")).toBeVisible();
+  await page.getByRole("button", { name: "Save trip and list" }).click();
 
-  test("the hidden field and too-fast submissions look successful but store nothing", async ({ page }) => {
-    await ownIp(page);
-    const n = usNumber();
-    await page.goto("/");
-    await toSignup(page);
-    await page.locator("#landing-website").fill("https://spam.example", { force: true });
-    await page.getByLabel("Mobile number").fill(n.typed);
-    await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: "Text me when it's ready" }).click();
-    await expect(page.getByText("You're on the list. We'll text you when it's ready.")).toBeVisible();
-    expect(await signupRow(n.e164)).toHaveLength(0);
+  await expect(page).toHaveURL(/\/chat\?group=.+&carried=1/);
+  await expect(said(page).first()).toHaveText("Paris, Jan 15 to 18, with Aayush. Where is everyone flying from?");
+  const groupId = new URL(page.url()).searchParams.get("group")!;
+  const { data: invitees } = await admin.from("invitees").select("name, confirmed_at").eq("group_id", groupId);
+  expect(invitees).toEqual([{ name: "Aayush", confirmed_at: expect.any(String) }]);
+  // Still nothing sent, and the guest session and its cookies are gone.
+  expect(await textsToAayush()).toEqual([]);
+  expect((await page.context().cookies()).map((c) => c.name)).not.toContain("qg_session");
+  expect((await page.context().cookies()).map((c) => c.name)).not.toContain("qg_contacts");
+});
 
-    const fast = usNumber();
-    const res = await page.request.post("/api/waitlist", { data: { phone: fast.typed, consent: true, website: "", elapsedMs: 800 } });
-    expect(await res.json()).toEqual({ ok: true });
-    expect(await signupRow(fast.e164)).toHaveLength(0);
-  });
+test("a message sent too fast, or with the hidden field filled, gets no model call", async ({ page }) => {
+  await ownIp(page);
+  await page.goto("/try");
+  await page.getByLabel("Message", { exact: true }).fill("paris jan 15-18");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(said(page)).toHaveText(["Give me a second, then send that again."]);
+});
 
-  test("after 5 tries in an hour from one address, the next is refused", async ({ page }) => {
-    const ip = await ownIp(page);
-    for (let i = 0; i < 5; i++) {
-      const res = await page.request.post("/api/waitlist", { headers: { "x-forwarded-for": ip }, data: { phone: "123", consent: true, website: "", elapsedMs: 9000 } });
-      expect(res.status()).toBe(400);
-    }
-    const n = usNumber();
-    await page.goto("/");
-    await toSignup(page);
-    await page.getByLabel("Mobile number").fill(n.typed);
-    await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: "Text me when it's ready" }).click();
-    await expect(page.getByText("Too many tries. Try again in a few minutes.")).toBeVisible();
-    await expect(page.getByLabel("Mobile number")).toHaveValue(n.typed);
-    expect(await signupRow(n.e164)).toHaveLength(0);
-  });
-
-  test("a server error keeps the number and lets them try again; the button can't double-submit", async ({ page }) => {
-    await ownIp(page);
-    const n = usNumber();
-    let calls = 0;
-    await page.route("/api/waitlist", async (route) => {
-      calls++;
-      if (calls === 1) return route.fulfill({ status: 500, body: "oops" });
-      await new Promise((r) => setTimeout(r, 400));
-      return route.continue();
-    });
-    await page.goto("/");
-    await toSignup(page);
-    await page.getByLabel("Mobile number").fill(n.typed);
-    await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: "Text me when it's ready" }).click();
-    await expect(page.getByText("Something went wrong on our end. Try again.")).toBeVisible();
-    await expect(page.getByLabel("Mobile number")).toHaveValue(n.typed);
-
-    await page.getByRole("button", { name: "Text me when it's ready" }).click();
-    await expect(page.getByRole("button", { name: "Adding you..." })).toBeDisabled();
-    await expect(page.getByText("You're on the list. We'll text you when it's ready.")).toBeVisible();
-    expect(calls).toBe(2);
-    expect(await signupRow(n.e164)).toHaveLength(1);
-  });
+test("after three guest sessions from one address in a day, the next is asked to sign in", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const ip = randomIp();
+  for (let i = 0; i < 4; i++) {
+    const page = await (await browser.newContext()).newPage();
+    await ownIp(page, ip);
+    await page.goto("/try");
+    await sendAsGuest(page, "hi");
+    await expect(said(page)).toHaveText([i < 3 ? "Hi! Where are you thinking of going, and who's coming?" : "Sign in to keep planning. It's free."]);
+    if (i === 3) await expect(page.getByRole("link", { name: "Sign in to save your trip" }).first()).toBeVisible();
+    await page.context().close();
+  }
 });

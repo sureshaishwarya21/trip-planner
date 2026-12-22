@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "agent_runs": {
                   Row: {
-                    "cached_input_tokens": number,"channel": Database["public"]['Enums']["channel_kind"],"cost_microusd": number,"created_at": string,"group_id": string | null,"id": string,"input_tokens": number,"kind": string,"model": string,"output_tokens": number,"user_id": string | null
+                    "cached_input_tokens": number,"channel": Database["public"]['Enums']["channel_kind"],"cost_microusd": number,"created_at": string,"group_id": string | null,"guest": boolean,"guest_session_id": string | null,"id": string,"input_tokens": number,"kind": string,"model": string,"output_tokens": number,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cached_input_tokens"?: number,"channel": Database["public"]['Enums']["channel_kind"],"cost_microusd"?: number,"created_at"?: string,"group_id"?: string | null,"id"?: string,"input_tokens"?: number,"kind"?: string,"model": string,"output_tokens"?: number,"user_id"?: string | null
+                    "cached_input_tokens"?: number,"channel": Database["public"]['Enums']["channel_kind"],"cost_microusd"?: number,"created_at"?: string,"group_id"?: string | null,"guest"?: boolean,"guest_session_id"?: string | null,"id"?: string,"input_tokens"?: number,"kind"?: string,"model": string,"output_tokens"?: number,"user_id"?: string | null
                   }
                   Update: {
-                    "cached_input_tokens"?: number,"channel"?: Database["public"]['Enums']["channel_kind"],"cost_microusd"?: number,"created_at"?: string,"group_id"?: string | null,"id"?: string,"input_tokens"?: number,"kind"?: string,"model"?: string,"output_tokens"?: number,"user_id"?: string | null
+                    "cached_input_tokens"?: number,"channel"?: Database["public"]['Enums']["channel_kind"],"cost_microusd"?: number,"created_at"?: string,"group_id"?: string | null,"guest"?: boolean,"guest_session_id"?: string | null,"id"?: string,"input_tokens"?: number,"kind"?: string,"model"?: string,"output_tokens"?: number,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -40,6 +40,12 @@ export type Database = {
       columns: ["group_id"]
 isOneToOne: false
       referencedRelation: "groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "agent_runs_guest_session_id_fkey"
+      columns: ["guest_session_id"]
+isOneToOne: false
+      referencedRelation: "guest_sessions"
       referencedColumns: ["id"]
     }
                   ]
@@ -395,6 +401,20 @@ isOneToOne: false
                   }
                   Update: {
                     "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"guest_sessions": {
+                  Row: {
+                    "created_at": string,"draft": NonNullable<Json>,"id": string,"ip_hash": string,"last_agent_message": string | null,"replies": number,"token_hash": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"draft"?: NonNullable<Json>,"id"?: string,"ip_hash": string,"last_agent_message"?: string | null,"replies"?: number,"token_hash": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"draft"?: NonNullable<Json>,"id"?: string,"ip_hash"?: string,"last_agent_message"?: string | null,"replies"?: number,"token_hash"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -1075,6 +1095,15 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "group_id": string,"group_name": string
             }[]
+                           },
+"guest_purge":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"guest_start":
+{ Args: { "p_ip_hash": string,"p_max": number,"p_token_hash": string }; Returns: string
+                           },
+"guest_take_reply":
+{ Args: { "p_id": string,"p_max": number }; Returns: boolean
                            },
 "invite_preview":
 { Args: { "p_token": string }; Returns: {

@@ -1,5 +1,7 @@
 # Landing page and scripted preview
 
+Superseded Dec 22, 2026: Try it now now opens the real planner as a guest (`docs/specs/guest-planner.md`), and the waitlist signup is replaced by sign-in. The waitlist table, its entries and its purge job stay. This page is kept as a record.
+
 Approved by the PM on Dec 22. Design source of truth: the PM's landing artifact (`project/Main.dc.html`). Ships on `claude/landing-preview`, merged after the cabin release.
 
 ## What it is
