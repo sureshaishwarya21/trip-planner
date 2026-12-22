@@ -1,6 +1,6 @@
 # Release check: cabin trip (Jan 29 to 31)
 
-Status: decisions in section 5 made by the PM on Dec 22; waiting on the production Splitwise app and Geoapify key, then the PM's merge approval. Nothing goes to `main` until the PM approves the merge, which must happen before Jan 8 (the Sendblue line starts that day). Merging pull request 1 into `main` does two things at once: the "Apply migrations" workflow builds the schema in `quorum-prod`, and Vercel deploys the app to the production URL.
+Status: decisions in section 5 made by the PM on Dec 22; waiting on the Geoapify key, then the PM's merge approval. Nothing goes to `main` until the PM approves the merge, which must happen before Jan 8 (the Sendblue line starts that day). Merging pull request 1 into `main` does two things at once: the "Apply migrations" workflow builds the schema in `quorum-prod`, and Vercel deploys the app to the production URL.
 
 ## 1. Production environment variables
 
@@ -17,8 +17,8 @@ Set these in Vercel > Settings > Environment Variables, scoped to **Production**
 | 7 | `MESSAGING_GROUP_MODE` | Type `direct` | Not secret. Change to `group` only if the Jan 8 group test passes |
 | 8 | `MAPS_PROVIDER` | Type `geoapify` | Not secret |
 | 9 | `GEOAPIFY_API_KEY` | myprojects.geoapify.com > new project for production > API key | Secret. Separate from Preview's so testing can't use up production's 3,000 daily requests |
-| 10 | `SPLITWISE_CLIENT_ID` | secure.splitwise.com/apps > the production app > Consumer Key | Not secret. Callback `https://<production URL>/api/splitwise/callback` |
-| 11 | `SPLITWISE_CLIENT_SECRET` | Same page > Consumer Secret | Secret. Set 10 and 11 together or neither |
+| 10 | `SPLITWISE_CLIENT_ID` | Leave unset. Splitwise is off in production (PM, Dec 22): registering an app needs a paid Splitwise Pro account | With 10 and 11 unset, the Splitwise box and connect link don't show, and the startup check is fine |
+| 11 | `SPLITWISE_CLIENT_SECRET` | Leave unset, as above | If it's ever turned on: set 10 and 11 together or neither |
 | 12 | `MESSAGING_API_KEY_ID` | Sendblue dashboard > API keys, on the paid line (Jan 8) | Not secret |
 | 13 | `MESSAGING_API_SECRET` | Same page | Secret |
 | 14 | `MESSAGING_FROM_NUMBER` | Sendblue dashboard: the paid line's number, as `+1...` | Not secret |
@@ -74,7 +74,7 @@ On the preview (`https://trip-planner-git-claude-loving-darwin-0qgch0-quorum22.v
 5. As the friend, add an $80 cost. The friend sees "You owe ... $260.00" and a "Pay with Venmo" button. On a phone, tap it: Venmo should open with $260.00 and the trip name filled in. Back in the app, answer "Yes, I paid". Both sides show square.
 6. As the organizer, Undo that payment, then "Mark paid" it yourself.
 7. Try "I'm paying for" (cover the friend) and "Cover part of the trip" and check the balances change as you'd expect.
-8. Splitwise: add `SPLITWISE_FAKE=1` to Vercel Preview and redeploy to try it with the test fake (or register the app, section 6). Then "Connect your Splitwise" on both accounts and "Send costs to Splitwise" as the organizer. Without either, the Splitwise box doesn't show.
+8. Splitwise (Preview only; it's off in production, and pay links plus mark-as-paid are the cabin trip's payment path): keep `SPLITWISE_FAKE=1` in Vercel Preview. Then "Connect your Splitwise" on both accounts and "Send costs to Splitwise" as the organizer. Without either, the Splitwise box doesn't show.
 
 **C. Bookings (5 minutes)**
 9. In web chat, as the organizer, paste a real Airbnb, Resy or airline confirmation email. Check the one-line read-back, reply with a correction ("make it 7 people"), then YES. It shows on the trip page. The confirmation code shows only to organizers.
@@ -109,7 +109,7 @@ Anything that fails: tell me the step number and what you saw.
 
 ## 6. Setup items for the PM
 
-- Splitwise (free): sign in at secure.splitwise.com/apps, "Register your application". Name it after the app, homepage the production URL, callback `https://<production URL>/api/splitwise/callback`. Copy the consumer key and secret into Vercel Production as `SPLITWISE_CLIENT_ID` and `SPLITWISE_CLIENT_SECRET`. For Preview, register a second app with callback `https://trip-planner-git-claude-loving-darwin-0qgch0-quorum22.vercel.app/api/splitwise/callback`, add its pair under Preview, and remove `SPLITWISE_FAKE` there.
+- Splitwise: on hold. Registering an app needs a paid Splitwise Pro account, so production runs without it. Keep `SPLITWISE_FAKE=1` in Vercel Preview so the code stays tested. Turning it on later would need the PM's cost approval first.
 - Google Calendar: follow `docs/google-calendar-setup.md` (publish the app, add the production redirect URI, put the client ID and secret in Production only, keep `CALENDAR_FAKE=1` on Preview).
 - A second free Geoapify key for production (myprojects.geoapify.com > new project).
 - New `CRON_SECRET` and `CALENDAR_TOKEN_KEY` for production.
