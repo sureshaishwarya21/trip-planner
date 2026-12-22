@@ -60,6 +60,18 @@ describe("appUrl", () => {
     );
     expect(appUrl({})).toBe("http://127.0.0.1:3000");
   });
+
+  it("prefers APP_URL in production, whichever domain Vercel reports", () => {
+    const prod = { VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "trip-planner-bay-delta.vercel.app" };
+    expect(appUrl({ ...prod, APP_URL: "https://quorumtrips.vercel.app" })).toBe("https://quorumtrips.vercel.app");
+    expect(appUrl({ ...prod, APP_URL: " https://quorumtrips.vercel.app/ " })).toBe("https://quorumtrips.vercel.app");
+    // A malformed value is ignored (and flagged by the startup check).
+    for (const bad of ["quorumtrips.vercel.app", "http://quorumtrips.vercel.app", "https://quorumtrips.vercel.app/join"]) {
+      expect(appUrl({ ...prod, APP_URL: bad })).toBe("https://trip-planner-bay-delta.vercel.app");
+    }
+    // Previews never use it.
+    expect(appUrl({ VERCEL_ENV: "preview", VERCEL_BRANCH_URL: "q-git-x.vercel.app", APP_URL: "https://quorumtrips.vercel.app" })).toBe("https://q-git-x.vercel.app");
+  });
 });
 
 describe("formatDayList", () => {

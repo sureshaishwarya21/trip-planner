@@ -26,7 +26,7 @@ The agent POC on top of M0, now on iMessage (`docs/specs/agent-poc.md` section 1
 - iMessage users get a placeholder address `im-<digits>@users.invalid` so Supabase sessions work. It is never shown in the UI and never used to send mail.
 - Anthropic SDK behind an adapter. Models live in `lib/config.ts`: Haiku screens messages, Sonnet replies and calls tools, Opus extracts imports.
 - iMessage through a managed provider behind the channel adapter in `lib/providers/channels/`. Group messages that don't name Quorum are dropped before any model call and never stored. Quorum never cold-texts anyone 1:1, and every send checks the STOP opt-out list. `MESSAGING_GROUP_MODE` (`group` or `direct`, default `direct`) decides whether Quorum may post in a group; switching is config, never code. Paid line: one Sendblue AI Agent Production line, approved Jan 8 to 31.
-- $0 hosting: Vercel Hobby, Supabase free tier, the vercel.app URL. No custom domain, no Resend. Anthropic spend limit is $10.
+- $0 hosting: Vercel Hobby, Supabase free tier, the vercel.app URL. Production is `https://quorumtrips.vercel.app` (`APP_URL`; the older bay-delta domain redirects to it), and every link the app builds goes through `appUrl()` in `lib/url.ts`. No custom domain, no Resend. Anthropic spend limit is $10.
 - Cost rule: never sign up for, recommend activating, or build on anything paid (or a trial that auto-converts) without sending the PM an approval request (what, exact cost, why, start date, cancel date) and getting an explicit "approved". Free tiers and sandboxes are fine.
 - Tailwind for styling. Mobile first: every screen must work at phone width before desktop.
 - Vitest for unit tests, Playwright for end-to-end tests.
