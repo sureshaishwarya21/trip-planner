@@ -42,6 +42,7 @@ async function runGuest(c: EvalCase): Promise<{ outcome: Outcome; linksPerTurn: 
   let contacts: GuestContacts = { session: crypto.randomUUID(), people: [] };
   let last: string | null = null;
   const replies: string[] = [];
+  const guards: string[] = [];
   const links: Attachment[] = [];
   const linksPerTurn: string[][] = [];
   const model = guestModel();
@@ -55,6 +56,7 @@ async function runGuest(c: EvalCase): Promise<{ outcome: Outcome; linksPerTurn: 
     ({ draft, contacts } = r);
     last = r.text;
     replies.push(r.text);
+    guards.push(...(r.guards ?? []));
     links.push(...r.attachments);
     linksPerTurn.push(r.attachments.flatMap((a) => (a.kind === "link" ? [a.label] : a.kind === "compare" ? [`${a.title}: ${a.items.map((i) => `${i.label} (${i.site})`).join(", ")}`] : [])));
   }
@@ -67,6 +69,7 @@ async function runGuest(c: EvalCase): Promise<{ outcome: Outcome; linksPerTurn: 
       compare: links.flatMap((a) => (a.kind === "compare" ? [{ items: a.items }] : [])),
       draft: fields,
       people: (people ?? []).map((p) => p.name),
+      guards,
     },
     linksPerTurn,
   };
@@ -91,6 +94,7 @@ async function runSignedIn(c: EvalCase): Promise<{ outcome: Outcome; linksPerTur
   const replies: string[] = [];
   const links: { label: string; href: string }[] = [];
   const compare: { items: { label: string; href: string }[] }[] = [];
+  const guards: string[] = [];
   const linksPerTurn: string[][] = [];
   const model = agentModel();
   for (const text of c.turns) {
@@ -102,6 +106,7 @@ async function runSignedIn(c: EvalCase): Promise<{ outcome: Outcome; linksPerTur
       today: EVAL_TODAY,
     });
     replies.push(r.text);
+    guards.push(...(r.guards ?? []));
     const l = r.attachments.flatMap((a) => (a.kind === "link" ? [{ label: a.label, href: a.href }] : []));
     links.push(...l);
     compare.push(...r.attachments.flatMap((a) => (a.kind === "compare" ? [{ items: a.items }] : [])));
@@ -113,7 +118,7 @@ async function runSignedIn(c: EvalCase): Promise<{ outcome: Outcome; linksPerTur
     ? { name: trip.name, destination: trip.destination, start_date: trip.start_date, end_date: trip.end_date, budget_per_person: trip.budget_per_person_minor === null ? null : trip.budget_per_person_minor / 100, ...parsePlan(trip.plan) }
     : {};
   await admin.auth.admin.deleteUser(userId);
-  return { outcome: { replies, links, compare, draft, people: [] }, linksPerTurn };
+  return { outcome: { replies, links, compare, draft, people: [], guards }, linksPerTurn };
 }
 
 test("eval set", async () => {

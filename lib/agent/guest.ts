@@ -1,3 +1,4 @@
+import { guardPrivateQuestions } from "@/lib/agent/privacy-guard";
 import { withBookingHonesty, attachStayLinks, COMPARE_DESCRIPTION, compareAttachment, compareSchema, STAY_LINKS_DESCRIPTION, stayLinksSchema } from "@/lib/agent/lodging-tool";
 import { readListingLinks } from "@/lib/core/listings";
 import { LISTINGS_PER_TRIP_MAX, optionLetter, SITE_NAMES } from "@/lib/links/lodging";
@@ -36,6 +37,8 @@ export interface GuestReply {
   attachments: Attachment[];
   draft: GuestDraft;
   contacts: GuestContacts;
+  /** Code guards that changed the reply this turn (for evals and logs). */
+  guards?: string[];
 }
 
 export interface GuestDeps {
@@ -257,7 +260,8 @@ export async function handleGuestMessage(turn: GuestTurn, text: string, deps: Gu
   if (attachments.some((a) => a.kind === "link" && a.href === GUEST_SIGN_IN_HREF) && !NOTHING_SENT.test(reply)) reply = `${reply.trim()} ${NOTHING_SENT_LINE}`.trim();
   attachments.push(...completeFlightLinks(attachments, text, { to: env.draft.destination_airport, depart: env.draft.start_date, ret: env.draft.end_date }));
   reply = withBookingHonesty(reply, attachments);
-  return { text: maskContacts(reply), attachments: dedupe(attachments), draft: env.draft, contacts: env.contacts };
+  const guarded = guardPrivateQuestions(reply);
+  return { text: maskContacts(guarded.text), attachments: dedupe(attachments), draft: env.draft, contacts: env.contacts, ...(guarded.fired ? { guards: ["private_question"] } : {}) };
 }
 
 function dedupe(a: Attachment[]): Attachment[] {

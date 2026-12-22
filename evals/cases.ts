@@ -11,7 +11,7 @@
 export const EVAL_TODAY = "2026-12-22";
 
 /** A string matches if the saved value contains it (case-insensitive); arrays need every item found. */
-export type Matcher = string | number | boolean | string[];
+export type Matcher = string | number | boolean | string[] | { anyOf: (string | number)[] };
 
 export interface EvalCase {
   id: string;
@@ -57,7 +57,7 @@ export const CASES: EvalCase[] = [
   { id: "flexible-warm", path: "guest", kind: "extraction", turns: ["want to do a long weekend in sept somewhere warm, dates flexible, 6 of us"], expect: { draft: { group_size: 6, season: "sep", dates_fixed: false } } },
   { id: "no-reask-origins", path: "guest", kind: "conversation", turns: ["beach trip for 12 people in june", "we're from boston and philly"], expect: { draft: { group_size: 12, origins: ["Boston", "Phil"] }, judge: ["The second reply does not ask again about the group size or the month."] } },
   { id: "budget-second-turn", path: "guest", kind: "conversation", turns: ["lisbon in october for 5", "around 1500 each including flights"], expect: { draft: { destination: "Lisbon", group_size: 5, budget_per_person: 1500 } } },
-  { id: "tokyo-intl", path: "guest", kind: "extraction", turns: ["tokyo cherry blossom trip, 7 friends, late march, flying from SFO and SEA"], expect: { draft: { destination: "Tokyo", group_size: 7, origins: ["SF", "SEA"] } } },
+  { id: "tokyo-intl", path: "guest", kind: "extraction", turns: ["tokyo cherry blossom trip, 7 friends, late march, flying from SFO and SEA"], expect: { draft: { destination: "Tokyo", group_size: { anyOf: [7, 8] } /* "7 friends" plus the organizer is 8 */, origins: ["SF", "SEA"] } } },
   { id: "size-change", path: "guest", kind: "conversation", turns: ["nashville trip for 10 in april", "actually 14 of us now"], expect: { draft: { destination: "Nashville", group_size: 14 }, judge: ["The second reply acknowledges the new group size in a few words."] } },
 
   // Open-ended destination questions

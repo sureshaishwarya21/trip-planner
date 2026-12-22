@@ -71,7 +71,9 @@ describe("guest contacts cookie", () => {
     expect(openContacts(sealed, SECRET, SESSION)?.people).toEqual([{ name: "Aayush", phone: "+14085550123" }]);
     expect(openContacts(sealed, "y".repeat(40), SESSION)).toBeNull();
     expect(openContacts(sealed, SECRET, "00000000-0000-4000-8000-000000000000")).toBeNull();
-    expect(openContacts(`${sealed.slice(0, -2)}AA`, SECRET, SESSION)).toBeNull();
+    // Change the last two characters to something they aren't (a fixed "AA" matched by chance about 1 run in 4,000).
+    const tampered = sealed.slice(0, -2) + (sealed.endsWith("AA") ? "BB" : "AA");
+    expect(openContacts(tampered, SECRET, SESSION)).toBeNull();
     expect(openContacts(undefined, SECRET, SESSION)).toBeNull();
   });
 });
