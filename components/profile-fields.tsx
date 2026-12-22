@@ -131,7 +131,7 @@ export function TagsField(props: { label: string; options: readonly string[]; in
 export function QuestionField(props: {
   name: string;
   prompt: string;
-  kind: "multi" | "single";
+  kind: "multi" | "single" | "text";
   options: readonly string[];
   allowOther: boolean;
   initial: { choices: string[]; other?: string } | undefined;
@@ -145,6 +145,26 @@ export function QuestionField(props: {
     setChoices(next);
     emit(next, other);
   };
+  if (props.kind === "text") {
+    return (
+      <div className="flex flex-col gap-2" data-question={props.name}>
+        <label htmlFor={`q-${props.name}`} className="text-sm font-medium">
+          {props.prompt}
+        </label>
+        <textarea
+          id={`q-${props.name}`}
+          rows={2}
+          maxLength={300}
+          value={other}
+          onChange={(e) => {
+            setOther(e.target.value);
+            emit([], e.target.value);
+          }}
+          className="rounded-xl border border-line bg-surface px-3 py-2 text-sm"
+        />
+      </div>
+    );
+  }
   return (
     <fieldset className="flex flex-col gap-2" data-question={props.name}>
       <legend className="mb-1 text-sm font-medium">

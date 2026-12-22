@@ -185,7 +185,7 @@ const TailoredSchema = z.object({
       z.object({
         key: z.string(),
         prompt: z.string(),
-        kind: z.enum(["multi", "single"]),
+        kind: z.enum(["multi", "single", "text"]),
         options: z.array(z.string()),
         allow_other: z.boolean(),
       }),

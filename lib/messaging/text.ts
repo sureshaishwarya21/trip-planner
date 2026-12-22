@@ -23,6 +23,12 @@ export const isStart = (text: string) => START_WORDS.has(bare(text));
 /** LINK, or a short request for one ("link please", "/link", "new link"). */
 export const isLinkRequest = (text: string) => /^(new |send (me )?(a )?)?link( please| pls)?$/.test(bare(text));
 
+/** LEAVE alone (or "leave trip"): leave the trip, after a YES. */
+export const isLeave = (text: string) => /^(please )?leave( the)?( trip| group)?( please)?$/.test(bare(text));
+/** DASHBOARD alone: organizers get their dashboard link again. */
+export const isDashboardRequest = (text: string) => /^(open |send (me )?(the |my )?)?dash(board)?( link)?( please| pls)?$/.test(bare(text));
+export const isYes = (text: string) => /^(yes|y|yep|yeah|confirm|leave)$/.test(bare(text));
+
 /** Group messages are dropped unread unless they name the app as a word. */
 export function mentionsApp(text: string, name = APP_NAME): boolean {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -66,6 +72,7 @@ export function describeContacts(contacts: { name: string; phones: string[] }[])
 export function toTexts(reply: string, attachments: Attachment[]): string[] {
   const links = attachments.filter((a) => a.kind === "link").map((a) => a.href);
   const copies = attachments.filter((a) => a.kind === "copy").map((a) => a.text);
-  const first = [reply, ...links].filter(Boolean).join("\n\n");
+  const saved = attachments.filter((a) => a.kind === "saved").map((a) => a.text);
+  const first = [[reply, ...saved].filter(Boolean).join("\n"), ...links].filter(Boolean).join("\n\n");
   return [first, ...copies].filter(Boolean);
 }

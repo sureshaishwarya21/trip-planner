@@ -8,10 +8,10 @@ const parts = JSON.parse(readFileSync(new URL("logo-paths.json", here), "utf8"))
 const out = (name) => new URL(`../../public/brand/${name}`, here);
 
 // Trailhead palette (app/design/design-gallery.tsx and app/globals.css).
-const PINE = "#1E5B43";
-const ORANGE = "#D9853A";
+const PINE = "#2E5A43";
+const ORANGE = "#C8571F";
 const LIGHT_PINE = "#7FB89A";
-const CREAM = "#FCF9EF";
+const CREAM = "#F6F1E7";
 const SAND_TEXT = "#E7EEE9"; // dark-mode ink
 const ORANGE_DARK = "#EBA862"; // accent on dark
 const LIGHT_PINE_DARK = "#86CFA6";

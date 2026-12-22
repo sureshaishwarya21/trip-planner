@@ -19,7 +19,7 @@ export function QuestionsEditor({ groupId, status, initial }: { groupId: string;
   const save = (approve: boolean) =>
     start(async () => {
       setError(null);
-      const questions = items.map(({ optionsText, ...q }) => ({ ...q, options: optionsText.split("\n").map((o) => o.trim()).filter(Boolean) }));
+      const questions = items.map(({ optionsText, ...q }) => ({ ...q, options: q.kind === "text" ? [] : optionsText.split("\n").map((o) => o.trim()).filter(Boolean) }));
       const r = await saveQuestionsAction(groupId, questions, approve);
       if (!r.ok) setError(r.error);
       else setEditing(false);
@@ -44,7 +44,7 @@ export function QuestionsEditor({ groupId, status, initial }: { groupId: string;
         <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
           {initial.map((q) => (
             <li key={q.key}>
-              <span className="font-medium">{q.prompt}</span> <span className="text-muted">{q.options.join(" · ")}</span>
+              <span className="font-medium">{q.prompt}</span> <span className="text-muted">{q.kind === "text" ? "Free-text answer" : q.options.join(" · ")}</span>
             </li>
           ))}
         </ol>
@@ -62,12 +62,13 @@ export function QuestionsEditor({ groupId, status, initial }: { groupId: string;
         <fieldset key={q.key} className="flex flex-col gap-2 rounded-xl border border-line p-3" aria-label={`Question ${i + 1}`}>
           <input aria-label={`Question ${i + 1} text`} value={q.prompt} maxLength={200} className={inputClass} onChange={(e) => update(i, { prompt: e.target.value })} />
           <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-            <textarea aria-label={`Question ${i + 1} options, one per line`} rows={Math.min(7, q.options.length + 1)} value={q.optionsText} className={inputClass}
+            <textarea aria-label={`Question ${i + 1} options, one per line`} disabled={q.kind === "text"} placeholder={q.kind === "text" ? "Free-text answer" : undefined} rows={Math.min(7, q.options.length + 1)} value={q.optionsText} className={inputClass}
               onChange={(e) => update(i, { optionsText: e.target.value })} />
             <div className="flex flex-col gap-2">
               <select aria-label={`Question ${i + 1} answer type`} value={q.kind} className={selectClass} onChange={(e) => update(i, { kind: e.target.value as Editable["kind"] })}>
                 <option value="multi">Pick any</option>
                 <option value="single">Pick one</option>
+                <option value="text">Free text</option>
               </select>
               <button type="button" className={smallSecondaryButtonClass} onClick={() => setItems((list) => list.filter((_, j) => j !== i))}>
                 Remove

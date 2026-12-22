@@ -4,7 +4,7 @@ import type { Actor } from "@/lib/core/actor";
 import { joinGroup } from "@/lib/core/groups";
 import { addInvitees, confirmInvitees, listInvitees, removeInvitee } from "@/lib/core/invitees";
 import { getMyProfile } from "@/lib/core/profiles";
-import { confirmSetup, getSetupDraft, saveSetupAnswers } from "@/lib/core/setup";
+import { confirmSetup, getSetupState, saveSetupAnswers } from "@/lib/core/setup";
 import { getActiveTrip, startTrip, updateTrip } from "@/lib/core/trips";
 
 let org: TestUser;
@@ -49,19 +49,30 @@ describe("invitees", () => {
 });
 
 describe("a friend's setup", () => {
-  it("keeps answers in a draft and refuses budget, visa and citizenship from the chat", async () => {
+  it("saves each chat answer straight to the profile and trip, and refuses budget, visa and citizenship (text-first)", async () => {
     await saveSetupAnswers(actor(friend), groupId, { display_name: "Max", home_airports: ["sfo"] });
+    // Saved as it's given, before anything else is answered.
+    expect((await getMyProfile(actor(friend))).homeAirports).toEqual(["SFO"]);
     const d = await saveSetupAnswers(actor(friend), groupId, { dietary: ["vegetarian"], paying_for: "self_plus", paying_for_names: ["Ana"] });
-    expect(d).toMatchObject({ display_name: "Max", home_airports: ["SFO"], paying_for: "self_plus" });
+    expect(d.state).toMatchObject({ display_name: "Max", home_airports: ["SFO"], dietary: ["Vegetarian"], paying_for: "self_plus", paying_for_names: ["Ana"] });
+    expect(d.missing).toEqual(["pace"]);
+    expect(d.justFinished).toBe(false);
+    const m = ok(await org.client.from("trip_members").select("paying_for, paying_for_names, setup_done_at").eq("trip_id", tripId).eq("user_id", friend.id).single());
+    expect(m).toEqual({ paying_for: "self_plus", paying_for_names: ["Ana"], setup_done_at: null });
     await expect(saveSetupAnswers(actor(friend), groupId, { budget_comfort: "low" })).rejects.toMatchObject({ code: "invalid" });
     await expect(saveSetupAnswers(actor(friend), groupId, { visa_note: "x" })).rejects.toMatchObject({ code: "invalid" });
     await expect(saveSetupAnswers(actor(outsider), groupId, { display_name: "X" })).rejects.toMatchObject({ code: "forbidden" });
-    // Nothing reaches the profile yet.
-    expect((await getMyProfile(actor(friend))).homeAirports).toEqual([]);
+    // The last answer finishes setup, once.
+    const last = await saveSetupAnswers(actor(friend), groupId, { pace: "chill" });
+    expect(last).toMatchObject({ missing: [], justFinished: true, displayName: "Max" });
+    expect((await saveSetupAnswers(actor(friend), groupId, { pace: "packed" })).justFinished).toBe(false);
+    // Changing who they pay for clears names that no longer apply.
+    await saveSetupAnswers(actor(friend), groupId, { paying_for: "self" });
+    expect((await getSetupState(actor(friend), groupId)).paying_for_names).toEqual([]);
   });
 
-  it("writes the profile and paying-for only on confirm, then deletes the draft", async () => {
-    const draft = await getSetupDraft(actor(friend), groupId);
+  it("the optional web page saves the profile, private details and paying-for", async () => {
+    const draft = await getSetupState(actor(friend), groupId);
     const r = await confirmSetup(actor(friend), groupId, {
       display_name: draft.display_name!,
       home_airports: draft.home_airports!,
@@ -76,12 +87,12 @@ describe("a friend's setup", () => {
       paying_for_names: ["Ana"],
       covered_by: "Sam",
     });
-    expect(r).toEqual({ displayName: "Max", savedPayingFor: true });
+    expect(r).toEqual({ displayName: "Max", savedPayingFor: true, justFinished: false });
     const p = await getMyProfile(actor(friend));
     expect(p).toMatchObject({ homeAirports: ["SFO"], citizenshipCountry: "US", budgetComfort: "medium", complete: true });
     const m = ok(await org.client.from("trip_members").select("paying_for, paying_for_names, covered_by").eq("trip_id", tripId).eq("user_id", friend.id).single());
     expect(m).toEqual({ paying_for: "self_plus", paying_for_names: ["Ana"], covered_by: null });
-    expect(await getSetupDraft(actor(friend), groupId)).toEqual({});
+    expect(await getSetupState(actor(friend), groupId)).toMatchObject({ display_name: "Max", paying_for: "self_plus", paying_for_names: ["Ana"] });
   });
 
   it("rejects a confirm with ID numbers or missing pieces", async () => {
@@ -89,5 +100,13 @@ describe("a friend's setup", () => {
     await expect(confirmSetup(actor(friend), groupId, { ...base, visa_note: "passport X12345678" })).rejects.toMatchObject({ code: "invalid" });
     await expect(confirmSetup(actor(friend), groupId, { ...base, home_airports: [] })).rejects.toMatchObject({ code: "invalid" });
     await expect(confirmSetup(actor(friend), groupId, { ...base, paying_for: "self_plus" })).rejects.toMatchObject({ code: "invalid" });
+  });
+
+  it("counts setup progress for the group post: done of members plus listed invitees not yet joined", async () => {
+    const { setupProgress } = await import("@/lib/agent/announce");
+    const p = await setupProgress(groupId);
+    expect(p).not.toBeNull();
+    expect(p!.done).toBeGreaterThanOrEqual(1);
+    expect(p!.total).toBeGreaterThanOrEqual(p!.done);
   });
 });

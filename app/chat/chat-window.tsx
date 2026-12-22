@@ -61,7 +61,18 @@ export function ChatWindow({ appName, groupId }: { appName: string; groupId: str
             </p>
             {line.attachments.map((a, i) => (
               <div key={i} className="mt-2">
-                {a.kind === "link" ? <ButtonLink href={a.href}>{a.label}</ButtonLink> : <CopyField value={a.text} label={a.label} />}
+                {a.kind === "link" ? (
+                  <ButtonLink href={a.href}>{a.label}</ButtonLink>
+                ) : a.kind === "saved" ? (
+                  <p className="flex items-center gap-1.5 px-1 text-xs text-muted">
+                    <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5 text-primary" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M3 8.5l3 3 7-7" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    {a.text}
+                  </p>
+                ) : (
+                  <CopyField value={a.text} label={a.label} />
+                )}
               </div>
             ))}
           </li>

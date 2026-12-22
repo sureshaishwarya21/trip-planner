@@ -106,3 +106,15 @@ describe("message text rules", () => {
     ]);
   });
 });
+
+describe("LEAVE and DASHBOARD keywords", () => {
+  it("match only the bare command", async () => {
+    const { isLeave, isDashboardRequest, isYes } = await import("@/lib/messaging/text");
+    for (const t of ["LEAVE", "leave trip", "Leave the trip", "please leave"]) expect(isLeave(t)).toBe(true);
+    for (const t of ["I might leave early", "leave at 5", "leaving friday"]) expect(isLeave(t)).toBe(false);
+    for (const t of ["DASHBOARD", "dashboard link", "send me the dashboard", "Dash"]) expect(isDashboardRequest(t)).toBe(true);
+    expect(isDashboardRequest("is the dashboard updated?")).toBe(false);
+    expect(isYes("Yes!")).toBe(true);
+    expect(isYes("yes but later")).toBe(false);
+  });
+});

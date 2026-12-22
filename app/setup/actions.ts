@@ -13,9 +13,9 @@ export async function confirmSetupAction(groupId: string, form: ConfirmSetupInpu
   const actor = await getActor();
   if (!actor) return { ok: false, error: `You've been signed out. Text LINK to ${APP_NAME} for a new link.` };
   try {
-    const { displayName } = await confirmSetup(actor, groupId, form);
+    const { displayName, justFinished } = await confirmSetup(actor, groupId, form);
     try {
-      await announceSetupComplete(groupId, displayName);
+      if (justFinished) await announceSetupComplete(groupId, displayName);
     } catch (e) {
       // The setup is saved; a failed group post shouldn't undo that.
       console.error("Setup announcement failed", { name: (e as Error)?.name });

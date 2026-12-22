@@ -3,10 +3,10 @@ import { buildContext } from "@/lib/agent/context";
 import { handlePrivateMessage, type RunDeps } from "@/lib/agent/run";
 import { issueLinkToken } from "@/lib/auth/link-tokens";
 import { APP_NAME, groupMode } from "@/lib/config";
-import type { Actor } from "@/lib/core/actor";
-import { listMyGroups } from "@/lib/core/groups";
+import { type Actor, fromDbError } from "@/lib/core/actor";
+import { leaveGroup, listMyGroups } from "@/lib/core/groups";
 import { actorFor, userIdForPhone } from "@/lib/messaging/identity";
-import { contactsFromVcard, describeContacts, isLinkRequest, isStart, isStop, mentionsApp, toTexts } from "@/lib/messaging/text";
+import { contactsFromVcard, describeContacts, isDashboardRequest, isLeave, isLinkRequest, isStart, isStop, isYes, mentionsApp, toTexts } from "@/lib/messaging/text";
 import type { Channel, IncomingMessage } from "@/lib/providers/channels/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { appUrl } from "@/lib/url";
@@ -20,7 +20,7 @@ export interface InboundDeps {
   now?: Date;
 }
 
-export type InboundOutcome = "duplicate" | "stale" | "ignored" | "dropped" | "opted_out" | "opted_in" | "link" | "replied" | "group_later" | "not_listed" | "invite_pending";
+export type InboundOutcome = "duplicate" | "stale" | "ignored" | "dropped" | "opted_out" | "opted_in" | "link" | "replied" | "group_later" | "not_listed" | "invite_pending" | "dashboard" | "leave_asked" | "left";
 
 /**
  * Handles one verified iMessage. Nothing the person wrote is stored or
@@ -80,6 +80,20 @@ export async function handleIncoming(msg: IncomingMessage, deps: InboundDeps): P
     return "link";
   }
 
+  if (isDashboardRequest(msg.text)) {
+    const ctx = await buildContext(actor, { channel: "imessage", focusGroupId: null, lastAgentMessage: null });
+    if (ctx.group?.role !== "organizer") {
+      await deps.channel.sendPrivate(phone, "The dashboard is just for organizers. Text LINK for your own trip page.");
+      return "dashboard";
+    }
+    const token = await issueLinkToken(userId, `/dashboard/${ctx.group.id}`);
+    await deps.channel.sendPrivate(phone, `Your trip dashboard, just for you. The link works once, for 30 minutes:\n\n${appUrl()}/l/${token}`);
+    return "dashboard";
+  }
+
+  const left = await handleLeave(actor, msg.text, (t) => deps.channel.sendPrivate(phone, t));
+  if (left) return left;
+
   let text = withoutInviteCodes(msg.text);
   if (msg.mediaUrl) {
     const card = await deps.channel.fetchText(msg.mediaUrl).catch(() => null);
@@ -91,6 +105,48 @@ export async function handleIncoming(msg: IncomingMessage, deps: InboundDeps): P
   const reply = await handlePrivateMessage(actor, { channel: "imessage", text }, deps.run);
   for (const part of toTexts(reply.text, reply.attachments)) await deps.channel.sendPrivate(phone, part);
   return "replied";
+}
+
+const LEAVE_PROMPT = "Leave ";
+/**
+ * LEAVE asks first, then YES leaves the trip (D4: leaving is separate from
+ * STOP). The question is kept as the thread's last message, so a YES right
+ * after it is unambiguous; any other reply goes to the chat as usual.
+ */
+async function handleLeave(actor: Actor, text: string, send: (t: string) => Promise<void>): Promise<"leave_asked" | "left" | null> {
+  const thread = await actor.db.from("agent_threads").select("group_id, last_agent_message").eq("channel", "imessage").eq("user_id", actor.userId).maybeSingle();
+  const pending = thread.data?.last_agent_message?.startsWith(LEAVE_PROMPT) ? thread.data.group_id : null;
+  const remember = async (groupId: string | null, message: string) => {
+    const { error } = await actor.db
+      .from("agent_threads")
+      .upsert({ channel: "imessage", user_id: actor.userId, group_id: groupId, last_agent_message: message }, { onConflict: "channel,user_id" });
+    if (error) throw fromDbError(error);
+  };
+
+  if (pending && isYes(text)) {
+    try {
+      await leaveGroup(actor, pending);
+    } catch {
+      const msg = `You're the only organizer, so you can't leave yet. Add another organizer on the web first, or text LINK.`;
+      await remember(pending, msg);
+      await send(msg);
+      return "left";
+    }
+    const msg = `Done, you've left the trip. ${APP_NAME} won't text you about it again. If that was a mistake, ask your organizer to add you back.`;
+    await remember(null, msg);
+    await send(msg);
+    return "left";
+  }
+  if (!isLeave(text)) return null;
+  const ctx = await buildContext(actor, { channel: "imessage", focusGroupId: thread.data?.group_id ?? null, lastAgentMessage: null });
+  if (!ctx.group) {
+    await send("You're not on a trip right now, so there's nothing to leave.");
+    return "leave_asked";
+  }
+  const msg = `${LEAVE_PROMPT}${ctx.trip?.name ?? ctx.group.name}? You'll come off the trip and your organizer will see that you left. Reply YES to leave, or anything else to stay. (To just pause texts, reply STOP instead.)`;
+  await remember(ctx.group.id, msg);
+  await send(msg);
+  return "leave_asked";
 }
 
 /**

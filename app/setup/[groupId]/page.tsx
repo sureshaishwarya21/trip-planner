@@ -7,7 +7,7 @@ import { requireActor } from "@/lib/auth/session";
 import { getGroup } from "@/lib/core/groups";
 import { getMyProfile } from "@/lib/core/profiles";
 import { getApprovedQuestions, getMyTripAnswers } from "@/lib/core/questions";
-import { getSetupDraft } from "@/lib/core/setup";
+import { getSetupState } from "@/lib/core/setup";
 import { getActiveTrip } from "@/lib/core/trips";
 import { SetupForm } from "@/app/setup/[groupId]/setup-form";
 
@@ -29,7 +29,7 @@ async function Setup({ params }: PageProps<"/setup/[groupId]">) {
   const actor = await requireActor(`/setup/${groupId}`);
   const group = await getGroup(actor, groupId);
   if (!group) notFound();
-  const [draft, profile, trip] = await Promise.all([getSetupDraft(actor, groupId), getMyProfile(actor), getActiveTrip(actor, groupId)]);
+  const [draft, profile, trip] = await Promise.all([getSetupState(actor, groupId), getMyProfile(actor), getActiveTrip(actor, groupId)]);
   let payingFor = { payingFor: null as "self" | "self_plus" | "covered" | null, names: [] as string[], coveredBy: null as string | null };
   if (trip) {
     const { data } = await actor.db
@@ -42,7 +42,7 @@ async function Setup({ params }: PageProps<"/setup/[groupId]">) {
   }
   const [questions, savedAnswers] = trip ? await Promise.all([getApprovedQuestions(actor, trip), getMyTripAnswers(actor, trip.id)]) : [[], {}];
 
-  // What the chat understood wins over what's already saved; everything stays editable.
+  // Prefilled from what they told us by text; everything stays editable.
   return (
     <SetupForm
       groupId={group.id}

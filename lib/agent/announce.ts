@@ -4,21 +4,34 @@ import { getChannel } from "@/lib/providers/channels";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * Posts "<first name> is all set" in the group's chat, and nothing else.
- * Only in group mode, and only when the group is bound to a chat; in direct
- * mode Quorum never posts in the group.
+ * Posts "<first name> is all set. 15 of 23 done." in the group's chat, and
+ * nothing else: no answers ever go to the group. Only in group mode, and only
+ * when the group is bound to a chat; in direct mode Quorum never posts in the
+ * group. Returns the line it posted, or null.
  */
-export async function announceSetupComplete(groupId: string, displayName: string): Promise<void> {
-  if (groupMode() !== "group") return;
+export async function announceSetupComplete(groupId: string, displayName: string): Promise<string | null> {
+  if (groupMode() !== "group") return null;
   const channel = getChannel("imessage");
-  if (!channel) return;
-  const { data } = await createAdminClient()
-    .from("group_channels")
-    .select("external_chat_id")
-    .eq("group_id", groupId)
-    .eq("channel", "imessage")
-    .maybeSingle();
-  if (!data) return;
+  if (!channel) return null;
+  const admin = createAdminClient();
+  const { data } = await admin.from("group_channels").select("external_chat_id").eq("group_id", groupId).eq("channel", "imessage").maybeSingle();
+  if (!data) return null;
   const firstName = displayName.trim().split(/\s+/)[0] || "Someone";
-  await channel.sendToChat(data.external_chat_id, `${firstName} is all set.`);
+  const p = await setupProgress(groupId);
+  const line = p ? `${firstName} is all set. ${p.done} of ${p.total} done.` : `${firstName} is all set.`;
+  await channel.sendToChat(data.external_chat_id, line);
+  return line;
+}
+
+/** Done and total for the group's active trip: members plus listed invitees who haven't joined yet. */
+export async function setupProgress(groupId: string): Promise<{ done: number; total: number } | null> {
+  const admin = createAdminClient();
+  const { data: trip } = await admin.from("trips").select("id").eq("group_id", groupId).neq("status", "done").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!trip) return null;
+  const [members, waiting, done] = await Promise.all([
+    admin.from("group_members").select("user_id", { count: "exact", head: true }).eq("group_id", groupId),
+    admin.from("invitees").select("id", { count: "exact", head: true }).eq("group_id", groupId).is("joined_user_id", null),
+    admin.from("trip_members").select("user_id", { count: "exact", head: true }).eq("trip_id", trip.id).not("setup_done_at", "is", null),
+  ]);
+  return { done: done.count ?? 0, total: (members.count ?? 0) + (waiting.count ?? 0) };
 }

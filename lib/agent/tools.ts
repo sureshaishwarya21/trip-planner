@@ -6,6 +6,8 @@ import { getInviteToken } from "@/lib/core/groups";
 import { addInvitees, confirmInvitees, listInvitees, removeInvitee } from "@/lib/core/invitees";
 import { type Tailor, approveTripQuestions, draftTripQuestions, saveTripQuestions } from "@/lib/core/questions";
 import { saveSetupAnswers } from "@/lib/core/setup";
+import { announceSetupComplete } from "@/lib/agent/announce";
+import { savedSummary } from "@/lib/setup/summary";
 import { QuestionSchema } from "@/lib/trip/questions";
 import { rsvpSummary, setRsvp, startTrip, updateTrip } from "@/lib/core/trips";
 import type { AgentContext } from "@/lib/agent/context";
@@ -33,7 +35,11 @@ export interface ToolEnv {
   tailor?: Tailor;
 }
 
-export type Attachment = { kind: "link"; label: string; href: string } | { kind: "copy"; label: string; text: string };
+export type Attachment =
+  | { kind: "link"; label: string; href: string }
+  | { kind: "copy"; label: string; text: string }
+  /** The "Saved: ..." line under a reply: what code just saved to the profile. */
+  | { kind: "saved"; text: string };
 
 interface Tool<S extends z.ZodType> {
   name: string;
@@ -60,6 +66,15 @@ const budget = {
   budget_per_person: z.union([z.number().nonnegative().max(1e7), z.string().max(20)]).optional().describe("Rough budget per person as a plain number, like 400"),
   currency: z.string().regex(/^[A-Z]{3}$/).optional().describe("ISO code, default USD"),
 };
+
+/**
+ * A page for the sender: in web chat they're already signed in, so it's the
+ * path itself; in iMessage it's a single-use sign-in link issued to the
+ * sender only.
+ */
+async function pageLink(env: ToolEnv, path: string): Promise<string> {
+  return env.ctx.channel === "webchat" ? path : `${appUrl()}/l/${await issueLinkToken(env.actor.userId, path)}`;
+}
 
 function need(cond: unknown, message: string): asserts cond {
   if (!cond) throw new CoreError("forbidden", message);
@@ -147,7 +162,11 @@ const TOOLS = [
     async run(env) {
       organizer(env);
       need(YES.test(env.userText), "The organizer's message isn't a clear yes. Read the list back and ask them to reply YES.");
-      return { confirmed: await confirmInvitees(env.actor, groupId(env)) };
+      const gid = groupId(env);
+      const confirmed = await confirmInvitees(env.actor, gid);
+      // The organizer's dashboard link goes out once the list is approved (PM design boards).
+      env.attach({ kind: "link", label: "Open dashboard", href: await pageLink(env, `/dashboard/${gid}`) });
+      return { confirmed, dashboard_link: "attached below your reply; say it's just for them and that texting DASHBOARD gets it again" };
     },
   }),
   tool({
@@ -205,24 +224,32 @@ const TOOLS = [
   tool({
     name: "save_setup_answers",
     description:
-      "Save the sender's own setup answers as they give them: name, home airports (3-letter codes), dietary needs, pace (chill, balanced, packed), who they're paying for, and trip question answers as trip_answers {key: {choices: [exact option wording], other?: their own words}}. Never budget, visa, citizenship, health, or accessibility: those go on the setup page.",
+      "Save the sender's own setup answers the moment they give them; each one goes straight onto their profile and a 'Saved:' line is shown under your reply automatically. Fields: name, home airports (3-letter codes), dietary needs ([] for none), pace (chill, balanced, packed), who they're paying for, and trip question answers as trip_answers {key: {choices: [exact option wording], other?: their own words}}. Also use it when they change an earlier answer. Never budget, visa, citizenship, health, or accessibility: those are only on their private web page.",
     schema: SetupDraftSchema,
     async run(env, i) {
-      const draft = await saveSetupAnswers(env.actor, groupId(env), i);
-      const stillNeeded = missingSetupFields(draft, { questions: env.ctx.questions });
-      return { saved: Object.keys(i), still_needed: stillNeeded.length ? stillNeeded : "nothing; call send_setup_link" };
+      const gid = groupId(env);
+      const r = await saveSetupAnswers(env.actor, gid, i);
+      const line = savedSummary(i, env.ctx.questions);
+      if (line) env.attach({ kind: "saved", text: line });
+      if (r.justFinished) {
+        // The answers are saved either way; a failed group post shouldn't fail the reply.
+        const progress = await announceSetupComplete(gid, r.displayName).catch(() => null);
+        return {
+          saved: Object.keys(i),
+          still_needed: "nothing",
+          all_set: true,
+          next: `Tell them they're all set, with a short list of what you have, and that they can text you anytime to change something. Then, once, that a private page for a budget range or calendar is optional: they can text LINK for it.${progress ? ` The group was told: "${progress}".` : ""}`,
+        };
+      }
+      return { saved: Object.keys(i), still_needed: r.missing.length ? r.missing : "nothing" };
     },
   }),
   tool({
     name: "send_setup_link",
-    description: "Send the sender their private setup page, where they check your answers, add the private details, and confirm. It's attached below your reply automatically.",
+    description: "Only when they ask for it (or text LINK): send their optional private page, prefilled from their texts, for a budget range, accessibility needs, or calendar. Setup never needs it. It's attached below your reply automatically.",
     schema: z.object({}),
     async run(env) {
-      const gid = groupId(env);
-      // In web chat the person is already signed in, so the page itself is the link.
-      // In iMessage it's a single-use sign-in link, issued to the sender only.
-      const href = env.ctx.channel === "webchat" ? `/setup/${gid}` : `${appUrl()}/l/${await issueLinkToken(env.actor.userId, `/setup/${gid}`)}`;
-      env.attach({ kind: "link", label: "Check and confirm your setup", href });
+      env.attach({ kind: "link", label: "Your trip profile", href: await pageLink(env, `/setup/${groupId(env)}`) });
       return { attached: true };
     },
   }),

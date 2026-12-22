@@ -4,8 +4,8 @@ import { saveProfileField } from "@/lib/core/profiles";
 import { getActiveTrip } from "@/lib/core/trips";
 import { getApprovedQuestions } from "@/lib/core/questions";
 import { ACTIVITIES, DIETARY } from "@/lib/profile/options";
-import { type ConfirmSetupInput, type SetupDraft, SetupDraftSchema, confirmSetupSchema } from "@/lib/setup/fields";
-import { matchOptions, normalizeAnswers } from "@/lib/trip/questions";
+import { type ConfirmSetupInput, type MissingField, type SetupDraft, SetupDraftSchema, confirmSetupSchema, missingSetupFields } from "@/lib/setup/fields";
+import { AnswersSchema, matchOptions, normalizeAnswers } from "@/lib/trip/questions";
 
 /** Known dietary needs in their list spelling, so "vegetarian" from a chat ticks the "Vegetarian" box. Others stay as typed. */
 function canonical(options: readonly string[], list: string[]): string[] {
@@ -18,62 +18,144 @@ async function requireMember(actor: Actor, groupId: string) {
   return role;
 }
 
-/** The actor's own setup draft for a group, or an empty one. */
-export async function getSetupDraft(actor: Actor, groupId: string): Promise<SetupDraft> {
+/**
+ * What the person has already told us for this group's setup, read from
+ * where it's saved: the profile, their trip membership, and their trip
+ * answers. Unanswered fields are left out, so missingSetupFields can tell
+ * what to ask next. (Text-first setup, PM design boards, Dec 22.)
+ */
+export async function getSetupState(actor: Actor, groupId: string): Promise<SetupDraft> {
   await requireMember(actor, groupId);
+  const [{ data: p, error }, trip] = await Promise.all([
+    actor.db
+      .from("profiles")
+      .select("display_name, home_airports, dietary, dietary_note, dietary_set, pace, activities, ski")
+      .eq("user_id", actor.userId)
+      .single(),
+    getActiveTrip(actor, groupId),
+  ]);
+  if (error) throw fromDbError(error);
+  const state: SetupDraft = {};
+  if (p.display_name.trim()) state.display_name = p.display_name;
+  if (p.home_airports.length) state.home_airports = p.home_airports;
+  if (p.dietary_set) state.dietary = p.dietary;
+  if (p.dietary_note) state.dietary_note = p.dietary_note;
+  if (p.pace) state.pace = p.pace;
+  if (p.activities.length) state.activities = p.activities;
+  if (p.ski) state.ski = p.ski;
+  if (trip) {
+    const m = await myTripRow(actor, trip.id);
+    if (m?.paying_for) {
+      state.paying_for = m.paying_for;
+      state.paying_for_names = m.paying_for_names;
+      state.covered_by = m.covered_by;
+    }
+    const a = await actor.db.from("trip_answers").select("answers").eq("trip_id", trip.id).eq("user_id", actor.userId).maybeSingle();
+    if (a.error) throw fromDbError(a.error);
+    const parsed = AnswersSchema.safeParse(a.data?.answers ?? {});
+    if (parsed.success && Object.keys(parsed.data).length) state.trip_answers = parsed.data;
+  }
+  return state;
+}
+
+async function myTripRow(actor: Actor, tripId: string) {
   const { data, error } = await actor.db
-    .from("profile_drafts")
-    .select("fields, expires_at")
+    .from("trip_members")
+    .select("paying_for, paying_for_names, covered_by, setup_done_at")
+    .eq("trip_id", tripId)
     .eq("user_id", actor.userId)
-    .eq("group_id", groupId)
     .maybeSingle();
   if (error) throw fromDbError(error);
-  if (!data || new Date(data.expires_at) < new Date()) return {};
-  const parsed = SetupDraftSchema.safeParse(data.fields);
-  return parsed.success ? parsed.data : {};
+  return data;
+}
+
+export interface SaveResult {
+  state: SetupDraft;
+  missing: MissingField[];
+  /** True only on the save that finished their setup for this trip. */
+  justFinished: boolean;
+  displayName: string;
 }
 
 /**
- * Merges answers from the chat into the draft. Only chat-safe fields are
- * accepted; anything else (budget, visa, citizenship) is refused, so the
- * model can't route those into a text thread's storage.
+ * Saves answers from the chat as they're given. Only chat-safe fields are
+ * accepted; anything else (budget, visa, citizenship, accessibility) is
+ * refused, so the model can't route those into a text thread's storage.
  */
-export async function saveSetupAnswers(actor: Actor, groupId: string, answers: unknown): Promise<SetupDraft> {
+export async function saveSetupAnswers(actor: Actor, groupId: string, answers: unknown): Promise<SaveResult> {
   const parsed = SetupDraftSchema.safeParse(answers);
   if (!parsed.success) throw new CoreError("invalid", parsed.error.issues[0]?.message ?? "Check that answer.");
-  const current = await getSetupDraft(actor, groupId);
+  await requireMember(actor, groupId);
   const incoming = { ...parsed.data };
   if (incoming.dietary) incoming.dietary = canonical(DIETARY, incoming.dietary);
   if (incoming.activities) incoming.activities = canonical(ACTIVITIES, incoming.activities);
-  if (incoming.trip_answers) {
-    const trip = await getActiveTrip(actor, groupId);
-    const questions = trip ? await getApprovedQuestions(actor, trip) : [];
-    // Answers merge per question, so a later message adds to the earlier ones.
-    incoming.trip_answers = { ...current.trip_answers, ...normalizeAnswers(questions, incoming.trip_answers) };
+
+  for (const field of ["display_name", "home_airports", "dietary", "dietary_note", "pace", "activities", "ski"] as const) {
+    if (incoming[field] !== undefined) await saveProfileField(actor, field, incoming[field]);
   }
-  const merged: SetupDraft = { ...current, ...incoming };
-  const { error } = await actor.db.from("profile_drafts").upsert(
-    {
-      user_id: actor.userId,
-      group_id: groupId,
-      fields: merged,
-      expires_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
-    },
-    { onConflict: "user_id,group_id" },
-  );
+  if (incoming.dietary !== undefined) {
+    const { error } = await actor.db.from("profiles").update({ dietary_set: true }).eq("user_id", actor.userId);
+    if (error) throw fromDbError(error);
+  }
+
+  const trip = await getActiveTrip(actor, groupId);
+  const questions = trip ? await getApprovedQuestions(actor, trip) : [];
+  if (trip) {
+    const current = await myTripRow(actor, trip.id);
+    if (incoming.paying_for !== undefined || incoming.paying_for_names !== undefined || incoming.covered_by !== undefined) {
+      const payingFor = incoming.paying_for ?? current?.paying_for ?? "self";
+      const { error } = await actor.db.from("trip_members").upsert(
+        {
+          trip_id: trip.id,
+          user_id: actor.userId,
+          paying_for: payingFor,
+          paying_for_names: payingFor === "self_plus" ? (incoming.paying_for_names ?? current?.paying_for_names ?? []) : [],
+          covered_by: payingFor === "covered" ? (incoming.covered_by ?? current?.covered_by ?? null) : null,
+        },
+        { onConflict: "trip_id,user_id" },
+      );
+      if (error) throw fromDbError(error);
+    }
+    if (incoming.trip_answers) {
+      const a = await actor.db.from("trip_answers").select("answers").eq("trip_id", trip.id).eq("user_id", actor.userId).maybeSingle();
+      if (a.error) throw fromDbError(a.error);
+      const prior = AnswersSchema.safeParse(a.data?.answers ?? {});
+      // Answers merge per question, so a later message adds to the earlier ones.
+      const merged = { ...(prior.success ? prior.data : {}), ...normalizeAnswers(questions, incoming.trip_answers) };
+      const saved = await actor.db.from("trip_answers").upsert({ trip_id: trip.id, user_id: actor.userId, answers: merged }, { onConflict: "trip_id,user_id" });
+      if (saved.error) throw fromDbError(saved.error);
+    }
+  }
+
+  const state = await getSetupState(actor, groupId);
+  const missing = missingSetupFields(state, { questions, hasTrip: !!trip });
+  const justFinished = trip && missing.length === 0 ? await markSetupDone(actor, trip.id) : false;
+  return { state, missing, justFinished, displayName: state.display_name ?? "" };
+}
+
+/** Stamps the trip membership the first time setup is done. True if this call stamped it. */
+async function markSetupDone(actor: Actor, tripId: string): Promise<boolean> {
+  const { data, error } = await actor.db
+    .from("trip_members")
+    .update({ setup_done_at: new Date().toISOString() })
+    .eq("trip_id", tripId)
+    .eq("user_id", actor.userId)
+    .is("setup_done_at", null)
+    .select("user_id");
   if (error) throw fromDbError(error);
-  return merged;
+  return data.length > 0;
 }
 
 /**
- * The confirm page's submit: writes the profile and the person's trip
- * membership, then deletes the draft. Nothing reaches the profile before this.
+ * The optional web profile's submit: writes the profile, the private
+ * details, and the person's trip membership in one go. Answers given by text
+ * are already saved; this lets people change them and add private details.
  */
 export async function confirmSetup(
   actor: Actor,
   groupId: string,
   input: ConfirmSetupInput,
-): Promise<{ displayName: string; savedPayingFor: boolean }> {
+): Promise<{ displayName: string; savedPayingFor: boolean; justFinished: boolean }> {
   await requireMember(actor, groupId);
   const trip = await getActiveTrip(actor, groupId);
   const parsed = confirmSetupSchema({ international: !!trip?.international }).safeParse(input);
@@ -99,6 +181,9 @@ export async function confirmSetup(
     await saveProfileField(actor, field, input[field]);
   }
 
+  const dset = await actor.db.from("profiles").update({ dietary_set: true }).eq("user_id", actor.userId);
+  if (dset.error) throw fromDbError(dset.error);
+
   // Confirming here is what lets this group's organizers see the private fields (QA finding C1).
   const share = await actor.db
     .from("private_shares")
@@ -122,8 +207,10 @@ export async function confirmSetup(
     );
     if (error) throw fromDbError(error);
   }
+  const justFinished = trip ? await markSetupDone(actor, trip.id) : false;
 
+  // Drafts from before text-first setup.
   const { error } = await actor.db.from("profile_drafts").delete().eq("user_id", actor.userId).eq("group_id", groupId);
   if (error) throw fromDbError(error);
-  return { displayName: f.display_name, savedPayingFor: !!trip };
+  return { displayName: f.display_name, savedPayingFor: !!trip, justFinished };
 }

@@ -6,7 +6,7 @@ import type { Cap, SpendLog } from "@/lib/agent/spend";
 import type { Actor } from "@/lib/core/actor";
 import { joinGroup } from "@/lib/core/groups";
 import { listInvitees } from "@/lib/core/invitees";
-import { getSetupDraft } from "@/lib/core/setup";
+import { getSetupState } from "@/lib/core/setup";
 import { getActiveTrip } from "@/lib/core/trips";
 
 const actor = (u: TestUser): Actor => ({ userId: u.id, db: u.client });
@@ -79,11 +79,13 @@ describe("organizer trip setup in web chat", () => {
     const r2 = await handlePrivateMessage(actor(org), { channel: "webchat", text: "YES" }, deps(yes.model));
     expect(results(yes.seen[1]).every((b) => b.type === "tool_result" && !b.is_error)).toBe(true);
     expect((await listInvitees(actor(org), groupId))[0].confirmed).toBe(true);
-    expect(r2.attachments).toHaveLength(1);
-    expect(r2.attachments[0]).toMatchObject({ kind: "copy" });
-    const intro = r2.attachments[0].kind === "copy" ? r2.attachments[0].text : "";
+    // Approving the list sends the organizer their dashboard link (design boards), then the intro.
+    expect(r2.attachments).toHaveLength(2);
+    expect(r2.attachments[0]).toEqual({ kind: "link", label: "Open dashboard", href: `/dashboard/${groupId}` });
+    expect(r2.attachments[1]).toMatchObject({ kind: "copy" });
+    const intro = r2.attachments[1].kind === "copy" ? r2.attachments[1].text : "";
     expect(intro).toContain("/join/");
-    expect(intro).toContain("secure setup page");
+    expect(intro).toContain("never go in texts");
     // The previous agent message is carried into the next turn's context.
     expect(JSON.stringify(yes.seen[0].messages[0])).toContain("Reply YES to confirm");
   });
@@ -101,7 +103,7 @@ describe("friend setup in web chat", () => {
     await approveJoin((await joinGroup(actor(friend), token)).groupId, friend.id);
   });
 
-  it("opens with the fixed greeting, refuses private fields, saves answers, and sends the page", async () => {
+  it("opens with the fixed greeting, refuses private fields, saves each answer with a Saved line, and finishes by text", async () => {
     const { model, seen } = scripted([
       [
         { name: "save_setup_answers", input: { display_name: "Sam", budget_comfort: "low" } },
@@ -113,18 +115,25 @@ describe("friend setup in web chat", () => {
     expect(JSON.stringify(seen[0].messages[0])).toContain("mode: friend_setup");
     expect(results(seen[1]).map((b) => b.type === "tool_result" && b.is_error)).toEqual([true, false]);
     expect(r.text.startsWith("Hi Sam! I'm Quorum, helping with Cabin weekend.")).toBe(true);
-    expect(r.text).toContain("secure setup page");
-    expect(await getSetupDraft(actor(friend), groupId)).toMatchObject({ display_name: "Sam", home_airports: ["SFO"] });
+    expect(r.text).toContain("save each answer as you go");
+    expect(r.attachments).toEqual([{ kind: "saved", text: "Saved: name Sam · flying from SFO" }]);
+    expect(await getSetupState(actor(friend), groupId)).toMatchObject({ display_name: "Sam", home_airports: ["SFO"] });
 
     const done = scripted([
       [{ name: "save_setup_answers", input: { dietary: [], activities: ["hiking"], ski: "none", pace: "balanced", paying_for: "self" } }],
-      [{ name: "send_setup_link", input: {} }],
-      "All set here. Open your page to check everything and confirm.",
+      "You're all set, Sam!",
     ]);
     const r2 = await handlePrivateMessage(actor(friend), { channel: "webchat", text: "no diet stuff, hiking, no skiing, just me" }, deps(done.model));
     expect(r2.text.startsWith("Hi")).toBe(false);
-    expect(r2.attachments).toEqual([{ kind: "link", label: "Check and confirm your setup", href: `/setup/${groupId}` }]);
-    expect(JSON.stringify(results(done.seen[1]))).toContain("nothing; call send_setup_link");
+    expect(r2.attachments).toEqual([{ kind: "saved", text: "Saved: no dietary needs · balanced pace · paying for yourself" }]);
+    expect(JSON.stringify(results(done.seen[1]))).toContain('all_set');
+    const m = ok(await org.client.from("trip_members").select("setup_done_at").eq("user_id", friend.id).single());
+    expect(m.setup_done_at).not.toBeNull();
+
+    // LINK-style request: the optional page, only when asked.
+    const link = scripted([[{ name: "send_setup_link", input: {} }], "Here's your page."]);
+    const r3 = await handlePrivateMessage(actor(friend), { channel: "webchat", text: "can I add my budget somewhere" }, deps(link.model));
+    expect(r3.attachments).toEqual([{ kind: "link", label: "Your trip profile", href: `/setup/${groupId}` }]);
   });
 
   it("can't use organizer tools", async () => {

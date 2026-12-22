@@ -30,7 +30,7 @@ test("an organizer starts a trip in web chat, and a friend sets up there and lan
   await friend.getByRole("button", { name: "Send" }).click();
   const reply = friend.getByLabel("Quorum said");
   await expect(reply).toContainText("Hi Sam! I'm Quorum, helping with Lake weekend.");
-  await expect(reply).toContainText("secure setup page, never in texts");
+  await expect(reply).toContainText("never go in texts");
   await friend.getByRole("link", { name: "Check and confirm your setup" }).click();
   await expect(friend).toHaveURL(new RegExp(`/setup/${groupId}`));
   await expect(friend.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Sam");

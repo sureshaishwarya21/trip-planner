@@ -26,18 +26,23 @@ const option = z
   .max(40)
   .refine((t) => !containsIdNumber(t), "No ID numbers.");
 
-export const QuestionSchema = z.object({
-  key: z.string().regex(QUESTION_KEY),
-  prompt: z.string().trim().min(1).max(200),
-  kind: z.enum(["multi", "single"]),
-  options: z
-    .array(option)
-    .min(2)
-    .max(12)
-    .transform((list) => [...new Set(list)])
-    .refine((list) => list.length >= 2, "At least two different options."),
-  allow_other: z.boolean().default(true),
-});
+/** multi: pick any; single: pick one; text: a short answer in their own words, no options (like must-dos). */
+export const QuestionSchema = z
+  .object({
+    key: z.string().regex(QUESTION_KEY),
+    prompt: z.string().trim().min(1).max(200),
+    kind: z.enum(["multi", "single", "text"]),
+    options: z
+      .array(option)
+      .max(12)
+      .transform((list) => [...new Set(list)]),
+    allow_other: z.boolean().default(true),
+  })
+  .refine((q) => (q.kind === "text" ? q.options.length === 0 : q.options.length >= 2), {
+    message: "Give at least two different options, or make it a free-text question.",
+    path: ["options"],
+  })
+  .transform((q) => (q.kind === "text" ? { ...q, allow_other: true } : q));
 export type TripQuestion = z.infer<typeof QuestionSchema>;
 export type TripQuestionInput = z.input<typeof QuestionSchema>;
 
@@ -72,9 +77,23 @@ export const TEMPLATES: Record<string, TripQuestion> = {
   },
   gear: {
     key: "gear",
-    prompt: "What can you bring?",
+    prompt: "Bringing anything?",
     kind: "multi",
     options: ["Speaker", "Board games", "Cooking gear", "Extra bedding", "Sports gear", "Nothing this time"],
+    allow_other: true,
+  },
+  arriving: {
+    key: "arriving",
+    prompt: "When do you think you'll get there?",
+    kind: "single",
+    options: ["Day one, afternoon", "Day one, evening", "Day two, morning", "Not sure yet"],
+    allow_other: true,
+  },
+  must_dos: {
+    key: "must_dos",
+    prompt: "Any must-dos or dealbreakers?",
+    kind: "text",
+    options: [],
     allow_other: true,
   },
   arrival_flex: {
@@ -114,8 +133,10 @@ export function templateKeys(shape: TripShape): string[] {
   if (!shape.needsFlights) keys.push("driving");
   if (shape.needsFlights) keys.push("arrival_flex", "departure_flex", "nonstop");
   keys.push("activities");
+  if (!shape.needsFlights) keys.push("arriving");
   if (shape.hasLodging) keys.push("gear");
   if (shape.international) keys.push("passport");
+  keys.push("must_dos");
   // Always at least the minimum: fill with the general ones.
   for (const k of ["activities", "gear", "driving", "rooming"]) if (keys.length < MIN_QUESTIONS && !keys.includes(k)) keys.push(k);
   return keys.slice(0, MAX_QUESTIONS);
@@ -154,7 +175,7 @@ export const AnswersSchema = z.record(
     other: z
       .string()
       .trim()
-      .max(100)
+      .max(300)
       .refine((t) => !containsIdNumber(t), "No ID numbers.")
       .optional(),
   }),
@@ -173,7 +194,7 @@ export function normalizeAnswers(questions: TripQuestion[], answers: TripAnswers
   for (const q of questions) {
     const a = answers[q.key];
     if (!a) continue;
-    const choices = matchOptions(q.options, a.choices);
+    const choices = q.kind === "text" ? [] : matchOptions(q.options, a.choices);
     const other = q.allow_other ? a.other?.trim() || undefined : undefined;
     if (!choices.length && !other) continue;
     out[q.key] = { choices: q.kind === "single" ? choices.slice(0, 1) : choices, ...(other ? { other } : {}) };

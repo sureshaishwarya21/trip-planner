@@ -53,4 +53,4 @@ export function groupMode(env: Record<string, string | undefined> = process.env)
 
 /** Always included where people might be tempted to text private details. */
 export const PRIVATE_DETAILS_LINE =
-  "Private details like your budget or visa situation go on your secure setup page, never in texts.";
+  "Private details like your budget never go in texts; text LINK anytime for an optional private page.";

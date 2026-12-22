@@ -4,7 +4,7 @@ import { getGroup, listMyGroups } from "@/lib/core/groups";
 import { listInvitees } from "@/lib/core/invitees";
 import { getMyProfile } from "@/lib/core/profiles";
 import { getApprovedQuestions, getTripQuestions } from "@/lib/core/questions";
-import { getSetupDraft } from "@/lib/core/setup";
+import { getSetupState } from "@/lib/core/setup";
 import type { TripQuestion } from "@/lib/trip/questions";
 import { type Trip, getActiveTrip } from "@/lib/core/trips";
 import { type GroupMode, groupMode } from "@/lib/config";
@@ -52,7 +52,7 @@ export async function buildContext(
   let questions: TripQuestion[] = [];
   let questionDraft: TripQuestion[] = [];
   if (group) {
-    [trip, draft] = await Promise.all([getActiveTrip(actor, group.id), getSetupDraft(actor, group.id)]);
+    [trip, draft] = await Promise.all([getActiveTrip(actor, group.id), getSetupState(actor, group.id)]);
     if (trip) {
       const { data } = await actor.db.from("trip_members").select("paying_for").eq("trip_id", trip.id).eq("user_id", actor.userId).maybeSingle();
       payingForSet = !!data?.paying_for;
@@ -66,7 +66,9 @@ export async function buildContext(
     }
   }
 
-  const setupDone = profile.complete && (!trip || payingForSet);
+  // Answers save as they're given, so what's missing is read from the saved profile and trip.
+  const missing = group ? missingSetupFields(draft, { questions, hasTrip: !!trip }) : [];
+  const setupDone = profile.complete && (!trip || payingForSet) && missing.length === 0;
   // An organizer finishes the trip first (trip, then a checked invite list);
   // only then does the chat move on to their own setup (QA finding 2).
   const organizerBusy =
@@ -88,10 +90,7 @@ export async function buildContext(
     unconfirmedInvitees,
     questions,
     questionDraft,
-    missing: missingSetupFields(draft, {
-      questions,
-      saved: { homeAirports: profile.homeAirports, pace: profile.pace, hasDietary: profile.complete },
-    }),
+    missing,
     lastAgentMessage: o.lastAgentMessage,
     groupMode: groupMode(),
   };
@@ -121,11 +120,16 @@ export function renderContext(c: AgentContext, today: string): string {
     const have = Object.entries(c.draft)
       .filter(([, v]) => v !== undefined && v !== null)
       .map(([k, v]) => `${k}=${Array.isArray(v) ? v.join("/") || "none" : v}`);
-    lines.push(`setup answers so far: ${have.length ? have.join("; ") : "none"}`);
-    lines.push(`setup still needed: ${c.missing.length ? c.missing.join(", ") : "nothing; send the setup link"}`);
+    lines.push(`setup answers saved so far: ${have.length ? have.join("; ") : "none"}`);
+    lines.push(`setup still needed: ${c.missing.length ? c.missing.join(", ") : "nothing; they're all set"}`);
     if (c.questions.length) {
       lines.push("trip questions (ask conversationally, one or two at a time; save choices with the option's exact wording in trip_answers):");
-      for (const q of c.questions) lines.push(`- ${q.key} (${q.kind === "multi" ? "pick any" : "pick one"}): ${q.prompt} Options: ${q.options.join(" | ")}${q.allow_other ? " | or their own answer as other" : ""}`);
+      for (const q of c.questions)
+        lines.push(
+          q.kind === "text"
+            ? `- ${q.key} (free text, save their words as other): ${q.prompt}`
+            : `- ${q.key} (${q.kind === "multi" ? "pick any" : "pick one"}): ${q.prompt} Options: ${q.options.join(" | ")}${q.allow_other ? " | or their own answer as other" : ""}`,
+        );
     }
   }
   if (c.group?.role === "organizer") {

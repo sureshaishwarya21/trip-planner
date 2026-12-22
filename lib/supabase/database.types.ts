@@ -377,14 +377,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "activities": (string)[],"birth_day": number | null,"birth_month": number | null,"completed_at": string | null,"created_at": string,"dietary": (string)[],"dietary_note": string | null,"display_name": string,"home_airports": (string)[],"pace": Database["public"]['Enums']["pace_pref"] | null,"ski": Database["public"]['Enums']["ski_pref"] | null,"updated_at": string,"user_id": string
+                    "activities": (string)[],"birth_day": number | null,"birth_month": number | null,"completed_at": string | null,"created_at": string,"dietary": (string)[],"dietary_note": string | null,"dietary_set": boolean,"display_name": string,"home_airports": (string)[],"pace": Database["public"]['Enums']["pace_pref"] | null,"ski": Database["public"]['Enums']["ski_pref"] | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"updated_at"?: string,"user_id": string
+                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"updated_at"?: string,"user_id"?: string
+                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -471,14 +471,14 @@ isOneToOne: false
                   ]
                 },"trip_members": {
                   Row: {
-                    "covered_by": string | null,"paying_for": Database["public"]['Enums']["paying_for"] | null,"paying_for_names": (string)[],"rsvp": Database["public"]['Enums']["rsvp_status"] | null,"trip_id": string,"updated_at": string,"user_id": string
+                    "covered_by": string | null,"paying_for": Database["public"]['Enums']["paying_for"] | null,"paying_for_names": (string)[],"rsvp": Database["public"]['Enums']["rsvp_status"] | null,"setup_done_at": string | null,"trip_id": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "covered_by"?: string | null,"paying_for"?: Database["public"]['Enums']["paying_for"] | null,"paying_for_names"?: (string)[],"rsvp"?: Database["public"]['Enums']["rsvp_status"] | null,"trip_id": string,"updated_at"?: string,"user_id": string
+                    "covered_by"?: string | null,"paying_for"?: Database["public"]['Enums']["paying_for"] | null,"paying_for_names"?: (string)[],"rsvp"?: Database["public"]['Enums']["rsvp_status"] | null,"setup_done_at"?: string | null,"trip_id": string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "covered_by"?: string | null,"paying_for"?: Database["public"]['Enums']["paying_for"] | null,"paying_for_names"?: (string)[],"rsvp"?: Database["public"]['Enums']["rsvp_status"] | null,"trip_id"?: string,"updated_at"?: string,"user_id"?: string
+                    "covered_by"?: string | null,"paying_for"?: Database["public"]['Enums']["paying_for"] | null,"paying_for_names"?: (string)[],"rsvp"?: Database["public"]['Enums']["rsvp_status"] | null,"setup_done_at"?: string | null,"trip_id"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {

@@ -10,7 +10,7 @@ import {
   saveMyTripAnswers,
   saveTripQuestions,
 } from "@/lib/core/questions";
-import { confirmSetup, getSetupDraft, saveSetupAnswers } from "@/lib/core/setup";
+import { confirmSetup, getSetupState, saveSetupAnswers } from "@/lib/core/setup";
 import { getTrip, startTrip } from "@/lib/core/trips";
 import { costMicroUsd } from "@/lib/agent/cost";
 import { dbSpendLog, monthSpendMicroUsd } from "@/lib/agent/spend";
@@ -33,7 +33,7 @@ beforeAll(async () => {
 describe("trip questions", () => {
   it("drafts from templates for the trip's shape, hidden from members until approved", async () => {
     const set = await draftTripQuestions(actor(org), tripId);
-    expect(set.map((q) => q.key)).toEqual(["rooming", "driving", "activities", "gear"]);
+    expect(set.map((q) => q.key)).toEqual(["rooming", "driving", "activities", "arriving", "gear", "must_dos"]);
     expect((await getTrip(actor(org), tripId)).questions_status).toBe("draft");
     expect(await getTripQuestions(actor(friend), tripId)).toEqual([]);
     expect(await getTripQuestions(actor(outsider), tripId)).toEqual([]);
@@ -47,7 +47,7 @@ describe("trip questions", () => {
     ]);
     const activities = set.find((q) => q.key === "activities")!;
     expect(activities).toMatchObject({ prompt: "What sounds fun at Tahoe?", kind: "multi", options: ["Skiing", "Snowshoeing", "Hot tub"] });
-    expect(set.map((q) => q.key)).toEqual(["rooming", "driving", "activities", "gear", "late_night"]);
+    expect(set.map((q) => q.key)).toEqual(["rooming", "driving", "activities", "arriving", "gear", "must_dos", "late_night"]);
   });
 
   it("only organizers can draft, edit, or approve", async () => {
@@ -62,12 +62,12 @@ describe("trip questions", () => {
     const current = await getTripQuestions(actor(org), tripId);
     await saveTripQuestions(actor(org), tripId, current.filter((q) => q.key !== "late_night"));
     await approveTripQuestions(actor(org), tripId);
-    expect((await getTripQuestions(actor(friend), tripId)).map((q) => q.key)).toEqual(["rooming", "driving", "activities", "gear"]);
+    expect((await getTripQuestions(actor(friend), tripId)).map((q) => q.key)).toEqual(["rooming", "driving", "activities", "arriving", "gear", "must_dos"]);
     expect(await getTripQuestions(actor(outsider), tripId)).toEqual([]);
   });
 
-  it("chat answers match options regardless of case and land on the confirm page's checkboxes (QA finding 8)", async () => {
-    const draft = await saveSetupAnswers(actor(friend), groupId, {
+  it("chat answers match options regardless of case and save straight to the profile and trip answers (QA finding 8, text-first)", async () => {
+    const { state: draft } = await saveSetupAnswers(actor(friend), groupId, {
       dietary: ["vegetarian", "no cilantro"],
       trip_answers: { activities: { choices: ["skiing", "HOT TUB", "bowling"] }, rooming: { choices: ["happy to share a room", "Own room if possible"] } },
     });
@@ -75,7 +75,7 @@ describe("trip questions", () => {
     expect(draft.trip_answers).toEqual({ activities: { choices: ["Skiing", "Hot tub"] }, rooming: { choices: ["Happy to share a room"] } });
     // A later message adds answers; earlier ones stay.
     await saveSetupAnswers(actor(friend), groupId, { trip_answers: { driving: { choices: ["Need a ride"] } } });
-    expect(Object.keys((await getSetupDraft(actor(friend), groupId)).trip_answers!).sort()).toEqual(["activities", "driving", "rooming"]);
+    expect(Object.keys((await getSetupState(actor(friend), groupId)).trip_answers!).sort()).toEqual(["activities", "driving", "rooming"]);
   });
 
   it("confirming saves trip answers on the membership, readable by the person and organizers only", async () => {
@@ -94,7 +94,7 @@ describe("trip questions", () => {
       paying_for: "self",
       paying_for_names: [],
       covered_by: null,
-      trip_answers: (await getSetupDraft(actor(friend), groupId)).trip_answers,
+      trip_answers: (await getSetupState(actor(friend), groupId)).trip_answers,
     });
     expect((await getMyTripAnswers(actor(friend), tripId)).driving).toEqual({ choices: ["Need a ride"] });
     expect(ok(await org.client.from("trip_answers").select("user_id").eq("trip_id", tripId))).toEqual([{ user_id: friend.id }]);

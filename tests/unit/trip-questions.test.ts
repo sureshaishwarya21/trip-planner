@@ -4,11 +4,11 @@ import { missingSetupFields } from "@/lib/setup/fields";
 import { confirmSetupSchema } from "@/lib/setup/fields";
 
 describe("templates by trip shape", () => {
-  it("cabin trip: rooming, driving, activities, gear", () => {
-    expect(templateKeys({ hasLodging: true, needsFlights: false, international: false })).toEqual(["rooming", "driving", "activities", "gear"]);
+  it("cabin trip: rooming, driving, activities, arriving, bringing, must-dos (design boards)", () => {
+    expect(templateKeys({ hasLodging: true, needsFlights: false, international: false })).toEqual(["rooming", "driving", "activities", "arriving", "gear", "must_dos"]);
   });
-  it("flight trip: flexibility, nonstop, activities", () => {
-    expect(templateKeys({ hasLodging: false, needsFlights: true, international: false })).toEqual(["arrival_flex", "departure_flex", "nonstop", "activities"]);
+  it("flight trip: flexibility, nonstop, activities, must-dos", () => {
+    expect(templateKeys({ hasLodging: false, needsFlights: true, international: false })).toEqual(["arrival_flex", "departure_flex", "nonstop", "activities", "must_dos"]);
   });
   it("international adds passport, and every set is 4 to 8 valid questions", () => {
     for (const hasLodging of [true, false])
@@ -91,5 +91,16 @@ describe("group preferences panel", () => {
     expect(p.driving).toEqual({ drivers: 1, seatsOffered: 1, riders: 1, own: 0 });
     expect(p.activities[0]).toEqual({ label: "Hiking", count: 2 });
     expect(JSON.stringify(p)).not.toMatch(/Sam|Ana/);
+  });
+});
+
+describe("free-text questions", () => {
+  it("have no options, and keep only the person's own words", async () => {
+    const { QuestionSchema, normalizeAnswers, TEMPLATES } = await import("@/lib/trip/questions");
+    expect(QuestionSchema.safeParse({ key: "x", prompt: "Anything?", kind: "text", options: ["a", "b"] }).success).toBe(false);
+    expect(QuestionSchema.safeParse({ key: "x", prompt: "Pick", kind: "single", options: [] }).success).toBe(false);
+    const q = QuestionSchema.parse(TEMPLATES.must_dos);
+    expect(normalizeAnswers([q], { must_dos: { choices: ["junk"], other: "  sunrise hike  " } })).toEqual({ must_dos: { choices: [], other: "sunrise hike" } });
+    expect(normalizeAnswers([q], { must_dos: { choices: [] } })).toEqual({});
   });
 });

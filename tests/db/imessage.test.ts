@@ -86,6 +86,16 @@ describe("a new number texting Quorum", () => {
     expect(sent).not.toMatch(/example\.com|Main St|1990/);
   });
 
+  it("DASHBOARD sends an organizer their dashboard link", async () => {
+    const from = phone();
+    const { send, texts } = setup([[{ name: "start_trip", input: { name: "Lake trip" } }], "Started."]);
+    await send(from, "plan a lake trip");
+    expect(await send(from, "Dashboard please")).toBe("dashboard");
+    expect(texts(from).at(-1)).toMatch(/just for you[\s\S]*\/l\/[A-Za-z0-9_-]+$/);
+    const row = ok(await admin.from("link_tokens").select("destination").order("created_at", { ascending: false }).limit(1).single());
+    expect(row.destination).toMatch(/^\/dashboard\//);
+  });
+
   it("sends a single-use sign-in link when someone texts LINK, with no model call", async () => {
     const from = phone();
     const { send, texts, seen } = setup();
@@ -124,16 +134,16 @@ describe("friends from the invite list", () => {
     await send(friendPhone, `Hi Quorum, set me up. Code ${code} I'm Sam`);
     const reply = texts(friendPhone)[0];
     expect(reply.startsWith("Hi Sam! I'm Quorum, helping with Cabin weekend.")).toBe(true);
-    expect(reply).toContain("never in texts");
+    expect(reply).toContain("never go in texts");
     const { data: identity } = await admin.from("channel_identities").select("user_id").eq("external_id", friendPhone).single();
     const member = ok(await admin.from("group_members").select("role").eq("group_id", groupId).eq("user_id", identity!.user_id).single());
     expect(member.role).toBe("member");
     expect(ok(await admin.from("invitees").select("joined_user_id").eq("phone", friendPhone).single()).joined_user_id).toBe(identity!.user_id);
   });
 
-  it("sends the setup page as a single-use sign-in link", async () => {
-    const { send, texts } = setup([[{ name: "send_setup_link", input: {} }], "Open this to check and confirm."]);
-    await send(friendPhone, "that's everything");
+  it("sends the optional profile page as a single-use sign-in link when asked", async () => {
+    const { send, texts } = setup([[{ name: "send_setup_link", input: {} }], "Here's your private page."]);
+    await send(friendPhone, "where do I add my budget?");
     const [reply] = texts(friendPhone);
     const token = reply.match(/\/l\/([A-Za-z0-9_-]+)$/)?.[1];
     expect(token).toBeTruthy();
@@ -177,6 +187,30 @@ describe("friends from the invite list", () => {
 
     expect(await send(friendPhone, "START")).toBe("opted_in");
     expect(await isOptedOut(friendPhone)).toBe(false);
+  });
+
+  it("DASHBOARD is for organizers only, with no model call", async () => {
+    const { send, texts, seen } = setup(["should never run"]);
+    expect(await send(friendPhone, "dashboard")).toBe("dashboard");
+    expect(texts(friendPhone)[0]).toContain("just for organizers");
+    expect(seen).toHaveLength(0);
+  });
+
+  it("LEAVE asks first; anything but YES keeps them on; YES takes them off the trip (D4)", async () => {
+    const { send, texts, seen } = setup(["Sure, what's up?"]);
+    const { data: identity } = await admin.from("channel_identities").select("user_id").eq("external_id", friendPhone).single();
+    const onTrip = async () => (ok(await admin.from("group_members").select("user_id").eq("group_id", groupId).eq("user_id", identity!.user_id))).length === 1;
+
+    expect(await send(friendPhone, "LEAVE")).toBe("leave_asked");
+    expect(texts(friendPhone)[0]).toMatch(/^Leave Cabin weekend\?.*Reply YES/);
+    expect(await send(friendPhone, "actually wait")).toBe("replied");
+    expect(await onTrip()).toBe(true);
+    expect(seen).toHaveLength(1);
+
+    expect(await send(friendPhone, "leave")).toBe("leave_asked");
+    expect(await send(friendPhone, "YES")).toBe("left");
+    expect(texts(friendPhone).at(-1)).toContain("you've left the trip");
+    expect(await onTrip()).toBe(false);
   });
 });
 

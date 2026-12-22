@@ -100,7 +100,7 @@ export type MissingField = Exclude<ChatSetupField, "trip_answers"> | `trip:${str
  */
 export function missingSetupFields(
   d: SetupDraft,
-  o: { questions?: Pick<TripQuestion, "key">[]; saved?: { homeAirports?: string[]; pace?: string | null; hasDietary?: boolean } } = {},
+  o: { questions?: Pick<TripQuestion, "key">[]; saved?: { homeAirports?: string[]; pace?: string | null; hasDietary?: boolean }; hasTrip?: boolean } = {},
 ): MissingField[] {
   const saved = o.saved ?? {};
   const missing: MissingField[] = [];
@@ -108,7 +108,10 @@ export function missingSetupFields(
   if (!d.home_airports?.length && !saved.homeAirports?.length) missing.push("home_airports");
   if (d.dietary === undefined && !saved.hasDietary) missing.push("dietary");
   if (d.pace === undefined && !saved.pace) missing.push("pace");
-  if (!d.paying_for) missing.push("paying_for");
+  // Who they're paying for lives on the trip, so it's asked only once there is one.
+  if (o.hasTrip === false) {
+    // nothing to ask
+  } else if (!d.paying_for) missing.push("paying_for");
   else if (d.paying_for === "self_plus" && !d.paying_for_names?.length) missing.push("paying_for_names");
   for (const q of o.questions ?? []) if (!d.trip_answers?.[q.key]) missing.push(`trip:${q.key}`);
   return missing;
