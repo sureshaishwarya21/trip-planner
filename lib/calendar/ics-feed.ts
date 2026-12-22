@@ -35,7 +35,16 @@ function fold(line: string): string {
   return out.join("\r\n");
 }
 
-export function buildIcs(rows: FeedRow[], appName: string): string {
+/** A final itinerary item. */
+export type ItineraryFeedRow = { item_id: string; day: string; start_time: string | null; title: string; place: string | null; details: string | null };
+
+const addHour = (day: string, hhmm: string) => {
+  const d = new Date(`${day}T${hhmm.slice(0, 5)}:00Z`);
+  d.setUTCHours(d.getUTCHours() + 1);
+  return d.toISOString().slice(0, 16).replace(/[-:]/g, "") + "00";
+};
+
+export function buildIcs(rows: FeedRow[], appName: string, itinerary: ItineraryFeedRow[] = []): string {
   const t = rows[0];
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//${appName}//Trip feed//EN`, "CALSCALE:GREGORIAN", `X-WR-CALNAME:${esc(t.name)}`];
   const dtstamp = stamp(t.updated_at);
@@ -54,7 +63,7 @@ export function buildIcs(rows: FeedRow[], appName: string): string {
   }
   for (const b of rows) {
     if (!b.booking_id || !b.booking_start) continue;
-    const label = b.booking_kind === "lodging" ? `Stay: ${b.booking_name ?? "lodging"}` : `${b.booking_kind === "flight" ? "Flight" : b.booking_kind === "car" ? "Car" : "Booking"}: ${b.booking_name ?? ""}`.trim();
+    const label = b.booking_kind === "lodging" ? `Stay: ${b.booking_name ?? "lodging"}` : `${b.booking_kind === "flight" ? "Flight" : b.booking_kind === "car" ? "Car" : b.booking_kind === "dining" ? "Restaurant" : "Booking"}: ${b.booking_name ?? ""}`.trim();
     const end = b.booking_end ?? b.booking_start;
     const times = [b.check_in_time && `Check-in ${b.check_in_time.slice(0, 5)}`, b.check_out_time && `check-out ${b.check_out_time.slice(0, 5)}`].filter(Boolean).join(", ");
     lines.push(
@@ -67,6 +76,22 @@ export function buildIcs(rows: FeedRow[], appName: string): string {
       ...(b.booking_address ? [`LOCATION:${esc(b.booking_address)}`] : []),
       ...(times ? [`DESCRIPTION:${esc(times)}`] : []),
       "TRANSP:TRANSPARENT",
+      "END:VEVENT",
+    );
+  }
+  // Final itinerary items: timed ones as floating local times (an hour long), others as all-day.
+  for (const i of itinerary) {
+    const when = i.start_time
+      ? [`DTSTART:${date(i.day)}T${i.start_time.slice(0, 5).replace(":", "")}00`, `DTEND:${addHour(i.day, i.start_time)}`]
+      : [`DTSTART;VALUE=DATE:${date(i.day)}`, `DTEND;VALUE=DATE:${date(nextDay(i.day))}`];
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:plan-${i.item_id}@${appName.toLowerCase()}`,
+      `DTSTAMP:${dtstamp}`,
+      ...when,
+      `SUMMARY:${esc(i.title)}`,
+      ...(i.place ? [`LOCATION:${esc(i.place)}`] : []),
+      ...(i.details ? [`DESCRIPTION:${esc(i.details)}`] : []),
       "END:VEVENT",
     );
   }

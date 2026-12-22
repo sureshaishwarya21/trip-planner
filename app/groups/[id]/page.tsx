@@ -23,6 +23,10 @@ import { getMyFlight } from "@/lib/core/flights";
 import { formatLocal, stopsLabel } from "@/lib/flights/format";
 import { getMyProfile } from "@/lib/core/profiles";
 import { TripAreaCard } from "@/components/trip-area";
+import { OutingsCard } from "@/components/outings";
+import { ComingUpCard } from "@/components/coming-up";
+import { getMoneyView } from "@/lib/core/money";
+import { listItinerary } from "@/lib/core/itinerary";
 
 export const metadata: Metadata = { title: "Group" };
 
@@ -109,9 +113,30 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
         </Card>
       ) : null}
 
+      {trip ? (
+        <Suspense fallback={null}>
+          <ComingUpCard actor={actor} groupId={group.id} tripId={trip.id} organizer={group.role === "organizer"} international={!!trip.international} />
+        </Suspense>
+      ) : null}
+      {trip ? (
+        <Suspense fallback={null}>
+          <CostsCard actor={actor} groupId={group.id} />
+        </Suspense>
+      ) : null}
+      {trip?.start_date ? (
+        <Suspense fallback={null}>
+          <PlanCard actor={actor} groupId={group.id} />
+        </Suspense>
+      ) : null}
+
       {trip?.destination ? (
         <Suspense fallback={null}>
           <TripAreaCard actor={actor} tripId={trip.id} groupId={group.id} organizer={group.role === "organizer"} />
+        </Suspense>
+      ) : null}
+      {trip ? (
+        <Suspense fallback={null}>
+          <OutingsCard actor={actor} tripId={trip.id} />
         </Suspense>
       ) : null}
 
@@ -281,5 +306,53 @@ function RsvpRow({ label, people }: { label: string; people: RsvpPerson[] }) {
       </dt>
       <dd>{people.map((p) => p.displayName).join(", ")}</dd>
     </div>
+  );
+}
+
+/** Your balance in one line, with the way to the Costs page. */
+async function CostsCard({ actor, groupId }: { actor: Parameters<typeof getMoneyView>[0]; groupId: string }) {
+  const view = await getMoneyView(actor, groupId).catch(() => null);
+  if (!view) return null;
+  const money = (m: number) => formatMinor(m, view.currency);
+  const name = (uid: string) => view.people.find((p) => p.userId === uid)?.name ?? "Someone";
+  const owe = view.transfers.filter((t) => t.from === actor.userId);
+  const owed = view.transfers.filter((t) => t.to === actor.userId);
+  const line = owe.length
+    ? `You owe ${owe.map((t) => `${name(t.to)} ${money(t.amountMinor)}`).join(" and ")}.`
+    : owed.length
+      ? `You're owed ${money(owed.reduce((s, t) => s + t.amountMinor, 0))}.`
+      : view.expenses.length
+        ? "You're all square."
+        : "Track shared costs and settle up with Venmo, Cash App or PayPal.";
+  return (
+    <Card label="Costs" className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="text-lg font-semibold">Costs</h2>
+        <Muted>{line}</Muted>
+      </div>
+      <ButtonLink href={`/groups/${groupId}/costs`} variant="secondary">
+        {owe.length ? "Pay or view costs" : "View costs"}
+      </ButtonLink>
+    </Card>
+  );
+}
+
+/** The day-by-day plan: how much is decided, and the way in. */
+async function PlanCard({ actor, groupId }: { actor: Parameters<typeof listItinerary>[0]; groupId: string }) {
+  const view = await listItinerary(actor, groupId).catch(() => null);
+  if (!view) return null;
+  const final = view.items.filter((i) => i.status === "final").length;
+  const open = view.items.length - final;
+  const line = view.items.length ? `${final} in the plan, ${open} to vote on.` : "Draft a day-by-day plan and let everyone vote.";
+  return (
+    <Card label="Plan" className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="text-lg font-semibold">Plan</h2>
+        <Muted>{line}</Muted>
+      </div>
+      <ButtonLink href={`/groups/${groupId}/plan`} variant="secondary">
+        {open ? "Vote on the plan" : "Open the plan"}
+      </ButtonLink>
+    </Card>
   );
 }

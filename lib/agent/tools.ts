@@ -23,6 +23,12 @@ import { getChannel } from "@/lib/providers/channels";
 import { getDatesView, getDateVote, lockDates, saveMyBusyDaysByText, saveMyFreeDays, sendDatesToVote, setDateWindow, voteOnDates } from "@/lib/core/availability";
 import { announceDateVote } from "@/lib/agent/announce";
 import { getMyFlight } from "@/lib/core/flights";
+import { confirmImport, discardPendingImport, type Extractor, getPendingImport, stageImport, updatePendingImport } from "@/lib/core/imports";
+import { describeBooking } from "@/lib/import/describe";
+import { myDueSoon, setFlightBooked } from "@/lib/core/deadlines";
+import { listItinerary } from "@/lib/core/itinerary";
+import { answerDidYouPay, describeMine, getMoneyView, markPaid } from "@/lib/core/money";
+import { normalizeExtraction } from "@/lib/import/fields";
 import { getTripArea } from "@/lib/maps/trip-area";
 import { formatLocal, stopsLabel } from "@/lib/flights/format";
 
@@ -38,6 +44,8 @@ export interface ToolEnv {
   attach: (a: Attachment) => void;
   /** Tailors trip questions with the model; absent means templates only. */
   tailor?: Tailor;
+  /** Reads a pasted booking into fields; absent means imports by text are off. */
+  extract?: Extractor;
 }
 
 export type Attachment =
@@ -380,6 +388,138 @@ const TOOLS = [
       need(YES.test(env.userText), "The organizer's message isn't a clear yes. Read the dates back and ask them to reply YES.");
       const t = await lockDates(env.actor, groupId(env), { start: i.start, end: i.end });
       return { locked: formatDateRange(t.start_date!, t.end_date!) };
+    },
+  }),
+  tool({
+    name: "import_booking",
+    description: "Organizers only: when their message is a pasted booking confirmation (Airbnb, Vrbo, Booking.com, a hotel, an airline, Resy, OpenTable, a car rental), read it into fields. Nothing is saved yet: read the returned summary back and ask them to reply YES to save it, or tell you what to fix.",
+    schema: z.object({}),
+    async run(env) {
+      organizer(env);
+      need(env.extract, "Importing by text isn't available right now. Use Import a booking on the trip page.");
+      const text = env.userText.trim();
+      need(text.length >= 20 && text.length <= 20_000, "Paste the booking confirmation text in one message (under 20,000 characters).");
+      const out = await env.extract(text);
+      need(out.ok, "I couldn't read that booking. Try pasting just the confirmation details, or use Import a booking on the trip page.");
+      const fields = normalizeExtraction(out.extraction);
+      need(fields.name || fields.startDate, "I couldn't find a booking in that. Paste the confirmation text.");
+      await stageImport(env.actor, groupId(env), fields);
+      const missingDates = !env.ctx.trip && (!fields.startDate || !fields.endDate);
+      return { summary: describeBooking(fields), has_confirmation_code: !!fields.confirmationCode, needs: missingDates ? "the trip's start and end dates" : null, next: "Read the summary back and ask them to reply YES to save it, or say what to fix." };
+    },
+  }),
+  tool({
+    name: "fix_pending_booking",
+    description: "Organizers only: correct the booking waiting for their YES, using only what they told you. Then read the new summary back and ask for YES.",
+    schema: z.object({
+      name: z.string().max(200).optional(),
+      start_date: date.optional(),
+      end_date: date.optional(),
+      start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().describe("24-hour HH:MM: reservation or departure time"),
+      end_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+      party_size: z.number().int().min(1).max(100).optional(),
+      total_amount: z.string().max(20).optional().describe("Plain decimal like 412.50"),
+    }),
+    async run(env, i) {
+      organizer(env);
+      const current = await getPendingImport(env.actor, groupId(env));
+      need(current, "There's no booking waiting. Ask them to paste it again.");
+      const changes: Record<string, unknown> = {};
+      if (i.name !== undefined) changes.name = i.name.trim() || null;
+      if (i.start_date) changes.startDate = i.start_date;
+      if (i.end_date) changes.endDate = i.end_date;
+      if (i.start_time) changes.startTime = i.start_time;
+      if (i.end_time) changes.endTime = i.end_time;
+      if (i.party_size) changes.partySize = i.party_size;
+      if (i.total_amount) {
+        const currency = current.fields.currency ?? env.ctx.trip?.flight_currency ?? "USD";
+        changes.totalCostMinor = toMinor(i.total_amount.replace(/[^\d.]/g, ""), currency);
+        changes.currency = currency;
+      }
+      const f = await updatePendingImport(env.actor, groupId(env), changes);
+      return { summary: describeBooking(f), next: "Read it back and ask for YES." };
+    },
+  }),
+  tool({
+    name: "confirm_booking",
+    description: "Organizers only: save the booking waiting for their YES. Only after you've read the summary back and their latest message is a clear yes.",
+    schema: z.object({}),
+    async run(env) {
+      organizer(env);
+      need(YES.test(env.userText), "Their message isn't a clear yes. Read the booking back and ask them to reply YES.");
+      const p = await getPendingImport(env.actor, groupId(env));
+      need(p, "There's no booking waiting. Ask them to paste it again.");
+      const r = await confirmImport(env.actor, groupId(env), p.fields, p.id);
+      if (r.createdTrip) env.setGroup(groupId(env));
+      return { saved: describeBooking(p.fields), created_trip: r.createdTrip, outside_trip_dates: r.outsideTrip };
+    },
+  }),
+  tool({
+    name: "discard_booking",
+    description: "Organizers only: drop the booking waiting for their YES, when they say not to save it.",
+    schema: z.object({}),
+    async run(env) {
+      organizer(env);
+      await discardPendingImport(env.actor, groupId(env));
+      return { discarded: true };
+    },
+  }),
+  tool({
+    name: "get_my_costs",
+    description: "What the sender owes and is owed on the trip, the trip total, and their upcoming deadlines. Pay links are on the trip's Costs page in the web app.",
+    schema: z.object({}),
+    async run(env) {
+      const view = await getMoneyView(env.actor, groupId(env));
+      const mine = describeMine(view, env.actor.userId);
+      const due = await myDueSoon(env.actor, groupId(env));
+      return { you_owe: mine.owe, owed_to_you: mine.owed, trip_total: formatMinor(view.totalMinor, view.currency), coming_up: due?.items.map((d) => `${d.label} by ${d.due}`) ?? [] };
+    },
+  }),
+  tool({
+    name: "mark_i_paid",
+    description: "When the sender says they've paid (for example they reply PAID): record that they paid what they owe. With more than one person owed, pass who they paid. Read back what you recorded.",
+    schema: z.object({ to_name: z.string().max(80).optional().describe("Who they paid, when they owe more than one person") }),
+    async run(env, i) {
+      const view = await getMoneyView(env.actor, groupId(env));
+      let owed = view.transfers.filter((t) => t.from === env.actor.userId);
+      need(owed.length, "They don't owe anyone right now.");
+      if (i.to_name) owed = owed.filter((t) => view.people.find((p) => p.userId === t.to)?.name.toLowerCase().startsWith(i.to_name!.trim().toLowerCase()));
+      need(owed.length === 1, `They owe more than one person: ${describeMine(view, env.actor.userId).owe.join(", ")}. Ask who they paid.`);
+      const t = owed[0];
+      const opened = view.didYouPay.find((d) => d.to === t.to);
+      if (opened) await answerDidYouPay(env.actor, groupId(env), t.to, true);
+      else await markPaid(env.actor, groupId(env), { from: env.actor.userId, to: t.to, amountMinor: t.amountMinor, method: "other" });
+      return { recorded: `You paid ${view.people.find((p) => p.userId === t.to)?.name ?? "them"} ${formatMinor(t.amountMinor, view.currency)}` };
+    },
+  }),
+  tool({
+    name: "not_paid_yet",
+    description: "When the sender answers a did-you-pay check with NOT YET: clear the question. Nothing is marked paid.",
+    schema: z.object({}),
+    async run(env) {
+      const view = await getMoneyView(env.actor, groupId(env));
+      for (const d of view.didYouPay) await answerDidYouPay(env.actor, groupId(env), d.to, false);
+      return { ok: true, still_owe: describeMine(view, env.actor.userId).owe };
+    },
+  }),
+  tool({
+    name: "get_plan",
+    description: "The trip's day-by-day plan: items the organizer added to the plan, and ideas still being voted on. Voting and suggesting happen on the Plan page in the web app.",
+    schema: z.object({}),
+    async run(env) {
+      const view = await listItinerary(env.actor, groupId(env));
+      if (!view) return { plan: [], note: "The plan opens once the trip has dates." };
+      const line = (i: (typeof view.items)[number]) => `${i.day}${i.startTime ? ` ${i.startTime}` : ""}: ${i.title}${i.place ? ` (${i.place})` : ""}`;
+      return { in_the_plan: view.items.filter((i) => i.status === "final").map(line), being_voted_on: view.items.filter((i) => i.status === "proposed").map(line) };
+    },
+  }),
+  tool({
+    name: "mark_flight_booked",
+    description: "When the sender says they've booked their flight (for example they reply BOOKED), record it so flight reminders stop. Pass booked false if they say they haven't after all.",
+    schema: z.object({ booked: z.boolean().default(true) }),
+    async run(env, i) {
+      await setFlightBooked(env.actor, tripId(env), i.booked);
+      return { flight_booked: i.booked };
     },
   }),
   tool({

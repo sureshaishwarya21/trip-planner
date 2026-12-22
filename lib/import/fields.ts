@@ -2,7 +2,9 @@ import { z } from "zod";
 import { toMinor } from "@/lib/money";
 import { containsIdNumber } from "@/lib/profile/fields";
 
-export const BOOKING_KINDS = ["lodging", "car", "flight", "activity", "other"] as const;
+export const BOOKING_KINDS = ["lodging", "car", "flight", "dining", "activity", "other"] as const;
+export const BOOKING_SOURCES = ["airbnb", "vrbo", "booking", "hotel", "airline", "resy", "opentable", "other"] as const;
+export type BookingSource = (typeof BOOKING_SOURCES)[number];
 export type BookingKind = (typeof BOOKING_KINDS)[number];
 
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
@@ -29,6 +31,10 @@ export const ExtractionSchema = z.object({
   check_out_time: z.string().nullable(),
   confirmation_code: z.string().nullable(),
   notes: z.string().nullable(),
+  source: z.enum(BOOKING_SOURCES).nullable(),
+  party_size: z.number().int().nullable(),
+  start_time: z.string().nullable(),
+  end_time: z.string().nullable(),
 });
 export type Extraction = z.infer<typeof ExtractionSchema>;
 
@@ -49,6 +55,13 @@ export interface ImportFields {
   checkOutTime: string | null;
   confirmationCode: string | null;
   notes: string | null;
+  source: BookingSource | null;
+  /** Guests at a restaurant reservation. */
+  partySize: number | null;
+  /** Reservation time (dining) or departure time (flights), local HH:MM. */
+  startTime: string | null;
+  /** Arrival time (flights), local HH:MM. */
+  endTime: string | null;
 }
 
 export const EMPTY_FIELDS: ImportFields = {
@@ -67,6 +80,10 @@ export const EMPTY_FIELDS: ImportFields = {
   checkOutTime: null,
   confirmationCode: null,
   notes: null,
+  source: null,
+  partySize: null,
+  startTime: null,
+  endTime: null,
 };
 
 const clean = (v: string | null | undefined, max: number): string | null => {
@@ -118,6 +135,10 @@ export function normalizeExtraction(x: Extraction): ImportFields {
     // A code with a long digit run is more likely a card or account number.
     confirmationCode: code && !/\d{12,}/.test(code.replace(/[\s-]/g, "")) ? code : null,
     notes: notes && !containsIdNumber(notes) ? notes : null,
+    source: x.source ?? null,
+    partySize: count(x.party_size, 100) || null,
+    startTime: x.start_time && hhmm.test(x.start_time) ? x.start_time : null,
+    endTime: x.end_time && hhmm.test(x.end_time) ? x.end_time : null,
   };
 }
 
@@ -144,6 +165,10 @@ export const ConfirmSchema = z
       .max(1000)
       .refine((n) => !containsIdNumber(n), "Leave out ID, card, and account numbers.")
       .nullable(),
+    source: z.enum(BOOKING_SOURCES).nullable().default(null),
+    partySize: z.number().int().min(1).max(100).nullable().default(null),
+    startTime: z.string().regex(hhmm).nullable().default(null),
+    endTime: z.string().regex(hhmm).nullable().default(null),
   })
   .refine((f) => !f.startDate || !f.endDate || f.endDate >= f.startDate, {
     message: "The end date is before the start date.",

@@ -16,6 +16,7 @@ const KIND_LABELS: Record<(typeof BOOKING_KINDS)[number], string> = {
   lodging: "Lodging",
   car: "Car",
   flight: "Flight",
+  dining: "Restaurant",
   activity: "Activity",
   other: "Other",
 };
@@ -173,14 +174,32 @@ export function ImportFlow({ groupId, groupName, trip }: { groupId: string; grou
           <NumberField label="Guests" value={form.maxGuests} found={found.has("maxGuests")} onChange={(v) => set("maxGuests", v)} />
         </div>
       ) : null}
-      <div className="grid grid-cols-2 gap-3">
+      {form.kind === "dining" ? (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Reservation time" found={found.has("startTime")}>
+            {(id) => <input id={id} type="time" value={form.startTime ?? ""} className={inputClass} onChange={(e) => set("startTime", e.target.value || null)} />}
+          </Field>
+          <NumberField label="Party size" value={form.partySize} found={found.has("partySize")} onChange={(v) => set("partySize", v)} />
+        </div>
+      ) : null}
+      {form.kind === "flight" ? (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Departs" found={found.has("startTime")}>
+            {(id) => <input id={id} type="time" value={form.startTime ?? ""} className={inputClass} onChange={(e) => set("startTime", e.target.value || null)} />}
+          </Field>
+          <Field label="Arrives" found={found.has("endTime")}>
+            {(id) => <input id={id} type="time" value={form.endTime ?? ""} className={inputClass} onChange={(e) => set("endTime", e.target.value || null)} />}
+          </Field>
+        </div>
+      ) : null}
+      {form.kind === "lodging" ? <div className="grid grid-cols-2 gap-3">
         <Field label="Check-in time" found={found.has("checkInTime")}>
           {(id) => <input id={id} type="time" value={form.checkInTime ?? ""} className={inputClass} onChange={(e) => set("checkInTime", e.target.value || null)} />}
         </Field>
         <Field label="Check-out time" found={found.has("checkOutTime")}>
           {(id) => <input id={id} type="time" value={form.checkOutTime ?? ""} className={inputClass} onChange={(e) => set("checkOutTime", e.target.value || null)} />}
         </Field>
-      </div>
+      </div> : null}
       <Field label="Confirmation code" hint="Only organizers see this." found={found.has("confirmationCode")}>
         {(id) => <input id={id} value={form.confirmationCode ?? ""} maxLength={64} className={inputClass} onChange={(e) => set("confirmationCode", e.target.value || null)} />}
       </Field>

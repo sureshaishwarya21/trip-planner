@@ -2,7 +2,7 @@
 
 import { getActor } from "@/lib/auth/session";
 import { CoreError } from "@/lib/core/actor";
-import { addLoyalty, removeLoyalty, saveProfileField, setCard } from "@/lib/core/profiles";
+import { addLoyalty, removeLoyalty, saveProfileField, setCard, setMyTimeZone } from "@/lib/core/profiles";
 
 export type SaveResult = { ok: true; complete?: boolean; id?: string } | { ok: false; error: string };
 
@@ -36,6 +36,13 @@ export async function removeLoyaltyAction(id: string): Promise<SaveResult> {
 export async function setCardAction(product: string, held: boolean): Promise<SaveResult> {
   return run(async (actor) => {
     await setCard(actor, product, held);
+    return { ok: true };
+  });
+}
+
+export async function setTimeZoneAction(tz: string | null): Promise<SaveResult> {
+  return run(async (actor) => {
+    await setMyTimeZone(actor, tz);
     return { ok: true };
   });
 }

@@ -18,11 +18,23 @@ export function agentTurn(body: Body) {
     if (result.is_error) return reply([say(`That didn't work: ${JSON.stringify(result.content)}`)]);
     if (tool === "start_trip") return reply([say("Your trip is started. Who's coming? Send names and numbers.")]);
     if (tool === "save_setup_answers") return reply([say("You're all set, Sam. Text me anytime to change something.")]);
+    const data = (() => {
+      try {
+        const c = result.content;
+        return JSON.parse(typeof c === "string" ? c : Array.isArray(c) ? (c as { text?: string }[]).map((x) => x.text ?? "").join("") : "{}");
+      } catch {
+        return {};
+      }
+    })();
+    if (tool === "import_booking") return reply([say(`${data.summary}. Reply YES to save it, or tell me what to fix.`)]);
+    if (tool === "confirm_booking") return reply([say(`Saved: ${data.saved}.`)]);
     if (tool === "send_setup_link") return reply([say("Thanks. Open your setup page, add the private details there, and tap Confirm.")]);
     return reply([say("Done.")]);
   }
   const text = blocks.map((b) => b.text ?? "").join("\n");
   const message = text.slice(text.indexOf("<message>"));
+  if (/Your reservation at/.test(message)) return reply([call("import_booking", {})], "tool_use");
+  if (/<message>\s*YES\s*<\/message>/.test(message)) return reply([call("confirm_booking", {})], "tool_use");
   if (/plan a trip/i.test(message)) return reply([call("start_trip", { name: "Lake weekend", start_date: "2027-03-05", end_date: "2027-03-07", budget_per_person: 300 })], "tool_use");
   if (/I'm Sam/i.test(message)) {
     return reply(

@@ -46,7 +46,7 @@ test("an organizer pastes a booking, fixes nothing, and the group sees the trip"
   await member.getByRole("link", { name: "Finish later" }).click();
   await expect(member).toHaveURL(new RegExp(`${groupPath}$`));
   await expect(member.getByRole("heading", { name: "Lake Harmony cabin weekend" })).toBeVisible();
-  await expect(member.getByText("Otter Lodge")).toBeVisible();
+  await expect(member.getByText("Otter Lodge", { exact: true })).toBeVisible();
   await expect(member.getByText("Hertz")).toBeVisible();
   await expect(member.getByText(/Confirmation:/)).toHaveCount(0);
 

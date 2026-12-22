@@ -7,6 +7,7 @@ import {
   isProfileField,
   loyaltySchema,
 } from "@/lib/profile/fields";
+import { isValidTimeZone } from "@/lib/reminders/time-zone";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Tables = Database["public"]["Tables"];
@@ -129,4 +130,17 @@ export async function isMyProfileComplete(actor: Actor): Promise<boolean> {
     homeAirports: p.data.home_airports,
     citizenshipCountry: d.data.citizenship_country,
   });
+}
+
+/** The actor's time zone for text quiet hours; null means "use my area code". */
+export async function getMyTimeZone(actor: Actor): Promise<string | null> {
+  const { data, error } = await actor.db.from("profiles").select("time_zone").eq("user_id", actor.userId).maybeSingle();
+  if (error) throw fromDbError(error);
+  return data?.time_zone ?? null;
+}
+
+export async function setMyTimeZone(actor: Actor, tz: string | null): Promise<void> {
+  if (tz !== null && !isValidTimeZone(tz)) throw new CoreError("invalid", "Pick a time zone from the list.");
+  const { error } = await actor.db.from("profiles").update({ time_zone: tz }).eq("user_id", actor.userId);
+  if (error) throw fromDbError(error);
 }

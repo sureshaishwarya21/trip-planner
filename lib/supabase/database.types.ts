@@ -193,6 +193,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"expense_shares": {
+                  Row: {
+                    "expense_id": string,"share_minor": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "expense_id": string,"share_minor": number,"user_id": string
+                  }
+                  Update: {
+                    "expense_id"?: string,"share_minor"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expense_shares_expense_id_fkey"
+      columns: ["expense_id"]
+isOneToOne: false
+      referencedRelation: "expenses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"expenses": {
+                  Row: {
+                    "amount_minor": number,"booking_id": string | null,"created_at": string,"created_by": string | null,"currency": string,"description": string,"id": string,"paid_by": string,"splitwise_expense_id": number | null,"trip_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_minor": number,"booking_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency": string,"description": string,"id"?: string,"paid_by": string,"splitwise_expense_id"?: number | null,"trip_id": string
+                  }
+                  Update: {
+                    "amount_minor"?: number,"booking_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string,"id"?: string,"paid_by"?: string,"splitwise_expense_id"?: number | null,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expenses_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "trip_bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "expenses_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"flight_options": {
                   Row: {
                     "added_by": string,"airline": string,"arrive_local": string,"booking_url": string | null,"created_at": string,"currency": string,"depart_local": string,"destination": string,"flight_numbers": string | null,"id": string,"origin": string,"price_minor": number,"source": string,"stops": number,"trip_id": string,"user_id": string
@@ -373,6 +419,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"itinerary_items": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"day": string,"details": string | null,"id": string,"place": string | null,"source": string,"start_time": string | null,"status": string,"title": string,"trip_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"day": string,"details"?: string | null,"id"?: string,"place"?: string | null,"source"?: string,"start_time"?: string | null,"status"?: string,"title": string,"trip_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"day"?: string,"details"?: string | null,"id"?: string,"place"?: string | null,"source"?: string,"start_time"?: string | null,"status"?: string,"title"?: string,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "itinerary_items_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"itinerary_votes": {
+                  Row: {
+                    "item_id": string,"user_id": string,"vote": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "item_id": string,"user_id"?: string,"vote": number
+                  }
+                  Update: {
+                    "item_id"?: string,"user_id"?: string,"vote"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "itinerary_votes_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "itinerary_items"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"link_tokens": {
                   Row: {
                     "created_at": string,"destination": string,"expires_at": string,"id": string,"token_hash": string,"used_at": string | null,"user_id": string
@@ -414,6 +500,60 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"pay_handles": {
+                  Row: {
+                    "cashapp": string | null,"paypal": string | null,"updated_at": string,"user_id": string,"venmo": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cashapp"?: string | null,"paypal"?: string | null,"updated_at"?: string,"user_id": string,"venmo"?: string | null
+                  }
+                  Update: {
+                    "cashapp"?: string | null,"paypal"?: string | null,"updated_at"?: string,"user_id"?: string,"venmo"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"pay_link_opens": {
+                  Row: {
+                    "amount_minor": number,"currency": string,"from_user": string,"method": string,"opened_at": string,"to_user": string,"trip_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_minor": number,"currency": string,"from_user": string,"method": string,"opened_at"?: string,"to_user": string,"trip_id": string
+                  }
+                  Update: {
+                    "amount_minor"?: number,"currency"?: string,"from_user"?: string,"method"?: string,"opened_at"?: string,"to_user"?: string,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pay_link_opens_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"payments": {
+                  Row: {
+                    "amount_minor": number,"created_at": string,"currency": string,"from_user": string,"id": string,"marked_by": string | null,"method": string,"splitwise_expense_id": number | null,"to_user": string,"trip_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_minor": number,"created_at"?: string,"currency": string,"from_user": string,"id"?: string,"marked_by"?: string | null,"method"?: string,"splitwise_expense_id"?: number | null,"to_user": string,"trip_id": string
+                  }
+                  Update: {
+                    "amount_minor"?: number,"created_at"?: string,"currency"?: string,"from_user"?: string,"id"?: string,"marked_by"?: string | null,"method"?: string,"splitwise_expense_id"?: number | null,"to_user"?: string,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payments_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"pending_imports": {
                   Row: {
@@ -531,14 +671,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "activities": (string)[],"birth_day": number | null,"birth_month": number | null,"completed_at": string | null,"created_at": string,"dietary": (string)[],"dietary_note": string | null,"dietary_set": boolean,"display_name": string,"home_airports": (string)[],"pace": Database["public"]['Enums']["pace_pref"] | null,"ski": Database["public"]['Enums']["ski_pref"] | null,"updated_at": string,"user_id": string
+                    "activities": (string)[],"birth_day": number | null,"birth_month": number | null,"completed_at": string | null,"created_at": string,"dietary": (string)[],"dietary_note": string | null,"dietary_set": boolean,"display_name": string,"home_airports": (string)[],"pace": Database["public"]['Enums']["pace_pref"] | null,"ski": Database["public"]['Enums']["ski_pref"] | null,"time_zone": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"updated_at"?: string,"user_id": string
+                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"time_zone"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"updated_at"?: string,"user_id"?: string
+                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"time_zone"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -557,6 +697,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"reminders_sent": {
+                  Row: {
+                    "channel": string,"kind": string,"sent_at": string,"stage": string,"trip_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel": string,"kind": string,"sent_at"?: string,"stage": string,"trip_id": string,"user_id": string
+                  }
+                  Update: {
+                    "channel"?: string,"kind"?: string,"sent_at"?: string,"stage"?: string,"trip_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reminders_sent_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"spend_alerts": {
                   Row: {
                     "cap": string,"created_at": string,"day": string,"group_id": string | null,"user_id": string | null
@@ -574,6 +734,40 @@ isOneToOne: false
       columns: ["group_id"]
 isOneToOne: false
       referencedRelation: "groups"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"splitwise_connections": {
+                  Row: {
+                    "connected_at": string,"splitwise_user_id": number,"token_sealed": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "connected_at"?: string,"splitwise_user_id": number,"token_sealed": string,"user_id": string
+                  }
+                  Update: {
+                    "connected_at"?: string,"splitwise_user_id"?: number,"token_sealed"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"splitwise_groups": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"splitwise_group_id": number,"trip_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"splitwise_group_id": number,"trip_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"splitwise_group_id"?: number,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "splitwise_groups_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: true
+      referencedRelation: "trips"
       referencedColumns: ["id"]
     }
                   ]
@@ -619,14 +813,14 @@ isOneToOne: true
                   ]
                 },"trip_bookings": {
                   Row: {
-                    "address": string | null,"bedrooms": number | null,"beds": number | null,"check_in_time": string | null,"check_out_time": string | null,"created_at": string,"created_by": string | null,"currency": string | null,"end_date": string | null,"id": string,"kind": Database["public"]['Enums']["booking_kind"],"max_guests": number | null,"name": string | null,"notes": string | null,"start_date": string | null,"total_cost_minor": number | null,"trip_id": string
+                    "address": string | null,"bedrooms": number | null,"beds": number | null,"check_in_time": string | null,"check_out_time": string | null,"created_at": string,"created_by": string | null,"currency": string | null,"end_date": string | null,"end_time": string | null,"id": string,"kind": Database["public"]['Enums']["booking_kind"],"max_guests": number | null,"name": string | null,"notes": string | null,"party_size": number | null,"source": string | null,"start_date": string | null,"start_time": string | null,"total_cost_minor": number | null,"trip_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"bedrooms"?: number | null,"beds"?: number | null,"check_in_time"?: string | null,"check_out_time"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string | null,"end_date"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["booking_kind"],"max_guests"?: number | null,"name"?: string | null,"notes"?: string | null,"start_date"?: string | null,"total_cost_minor"?: number | null,"trip_id": string
+                    "address"?: string | null,"bedrooms"?: number | null,"beds"?: number | null,"check_in_time"?: string | null,"check_out_time"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string | null,"end_date"?: string | null,"end_time"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["booking_kind"],"max_guests"?: number | null,"name"?: string | null,"notes"?: string | null,"party_size"?: number | null,"source"?: string | null,"start_date"?: string | null,"start_time"?: string | null,"total_cost_minor"?: number | null,"trip_id": string
                   }
                   Update: {
-                    "address"?: string | null,"bedrooms"?: number | null,"beds"?: number | null,"check_in_time"?: string | null,"check_out_time"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string | null,"end_date"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["booking_kind"],"max_guests"?: number | null,"name"?: string | null,"notes"?: string | null,"start_date"?: string | null,"total_cost_minor"?: number | null,"trip_id"?: string
+                    "address"?: string | null,"bedrooms"?: number | null,"beds"?: number | null,"check_in_time"?: string | null,"check_out_time"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string | null,"end_date"?: string | null,"end_time"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["booking_kind"],"max_guests"?: number | null,"name"?: string | null,"notes"?: string | null,"party_size"?: number | null,"source"?: string | null,"start_date"?: string | null,"start_time"?: string | null,"total_cost_minor"?: number | null,"trip_id"?: string
                   }
                   Relationships: [
                     {
@@ -657,16 +851,56 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"trip_members": {
+                },"trip_covers": {
                   Row: {
-                    "availability_set_at": string | null,"covered_by": string | null,"free_days_only": boolean,"paying_for": Database["public"]['Enums']["paying_for"] | null,"paying_for_names": (string)[],"rsvp": Database["public"]['Enums']["rsvp_status"] | null,"setup_done_at": string | null,"trip_id": string,"updated_at": string,"user_id": string
+                    "covered_id": string,"created_at": string,"payer_id": string,"trip_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "availability_set_at"?: string | null,"covered_by"?: string | null,"free_days_only"?: boolean,"paying_for"?: Database["public"]['Enums']["paying_for"] | null,"paying_for_names"?: (string)[],"rsvp"?: Database["public"]['Enums']["rsvp_status"] | null,"setup_done_at"?: string | null,"trip_id": string,"updated_at"?: string,"user_id": string
+                    "covered_id": string,"created_at"?: string,"payer_id": string,"trip_id": string
                   }
                   Update: {
-                    "availability_set_at"?: string | null,"covered_by"?: string | null,"free_days_only"?: boolean,"paying_for"?: Database["public"]['Enums']["paying_for"] | null,"paying_for_names"?: (string)[],"rsvp"?: Database["public"]['Enums']["rsvp_status"] | null,"setup_done_at"?: string | null,"trip_id"?: string,"updated_at"?: string,"user_id"?: string
+                    "covered_id"?: string,"created_at"?: string,"payer_id"?: string,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trip_covers_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"trip_deadlines": {
+                  Row: {
+                    "due_date": string,"kind": string,"trip_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "due_date": string,"kind": string,"trip_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "due_date"?: string,"kind"?: string,"trip_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trip_deadlines_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"trip_members": {
+                  Row: {
+                    "availability_set_at": string | null,"covered_by": string | null,"flight_booked_at": string | null,"free_days_only": boolean,"paying_for": Database["public"]['Enums']["paying_for"] | null,"paying_for_names": (string)[],"rsvp": Database["public"]['Enums']["rsvp_status"] | null,"setup_done_at": string | null,"trip_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "availability_set_at"?: string | null,"covered_by"?: string | null,"flight_booked_at"?: string | null,"free_days_only"?: boolean,"paying_for"?: Database["public"]['Enums']["paying_for"] | null,"paying_for_names"?: (string)[],"rsvp"?: Database["public"]['Enums']["rsvp_status"] | null,"setup_done_at"?: string | null,"trip_id": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "availability_set_at"?: string | null,"covered_by"?: string | null,"flight_booked_at"?: string | null,"free_days_only"?: boolean,"paying_for"?: Database["public"]['Enums']["paying_for"] | null,"paying_for_names"?: (string)[],"rsvp"?: Database["public"]['Enums']["rsvp_status"] | null,"setup_done_at"?: string | null,"trip_id"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -691,6 +925,26 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "trip_questions_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"trip_sponsorships": {
+                  Row: {
+                    "amount_minor": number,"created_at": string,"currency": string,"splitwise_expense_id": number | null,"sponsor_id": string,"trip_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_minor": number,"created_at"?: string,"currency": string,"splitwise_expense_id"?: number | null,"sponsor_id": string,"trip_id": string
+                  }
+                  Update: {
+                    "amount_minor"?: number,"created_at"?: string,"currency"?: string,"splitwise_expense_id"?: number | null,"sponsor_id"?: string,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trip_sponsorships_trip_id_fkey"
       columns: ["trip_id"]
 isOneToOne: false
       referencedRelation: "trips"
@@ -743,7 +997,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "anonymous_alone":
+            "add_expense":
+{ Args: { "p_amount_minor": number,"p_booking_id"?: string,"p_currency": string,"p_description": string,"p_paid_by": string,"p_shares": Json,"p_trip_id": string }; Returns: string
+                           },
+"anonymous_alone":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "availability_grid":
@@ -805,6 +1062,12 @@ isOneToOne: false
 "is_organizer_of":
 { Args: { "p_user_id": string }; Returns: boolean
                            },
+"is_trip_group_member":
+{ Args: { "p_trip_id": string,"p_user_id": string }; Returns: boolean
+                           },
+"itinerary_item_trip":
+{ Args: { "p_item_id": string }; Returns: string
+                           },
 "join_group":
 { Args: { "p_token": string }; Returns: string
                            },
@@ -864,6 +1127,11 @@ isOneToOne: false
               "booking_address": string,"booking_end": string,"booking_id": string,"booking_kind": string,"booking_name": string,"booking_start": string,"check_in_time": string,"check_out_time": string,"destination": string,"end_date": string,"name": string,"start_date": string,"trip_id": string,"updated_at": string
             }[]
                            },
+"trip_feed_itinerary":
+{ Args: { "p_token": string }; Returns: {
+              "day": string,"details": string,"item_id": string,"place": string,"start_time": string,"title": string
+            }[]
+                           },
 "trip_group":
 { Args: { "p_trip_id": string }; Returns: string
                            },
@@ -875,7 +1143,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "booking_kind": "lodging"|"car"|"flight"|"activity"|"other","budget_band": "low"|"medium"|"high","channel_kind": "telegram"|"webchat"|"imessage","member_role": "organizer"|"member","pace_pref": "chill"|"balanced"|"packed","paying_for": "self"|"self_plus"|"covered","rsvp_status": "in"|"out"|"maybe","ski_pref": "none"|"ski"|"snowboard"|"both","trip_entry_mode": "new"|"imported","trip_status": "draft"|"dates_locked"|"booked"|"done"
+            "booking_kind": "lodging"|"car"|"flight"|"activity"|"other"|"dining","budget_band": "low"|"medium"|"high","channel_kind": "telegram"|"webchat"|"imessage","member_role": "organizer"|"member","pace_pref": "chill"|"balanced"|"packed","paying_for": "self"|"self_plus"|"covered","rsvp_status": "in"|"out"|"maybe","ski_pref": "none"|"ski"|"snowboard"|"both","trip_entry_mode": "new"|"imported","trip_status": "draft"|"dates_locked"|"booked"|"done"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -995,7 +1263,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "booking_kind": ["lodging", "car", "flight", "activity", "other"],"budget_band": ["low", "medium", "high"],"channel_kind": ["telegram", "webchat", "imessage"],"member_role": ["organizer", "member"],"pace_pref": ["chill", "balanced", "packed"],"paying_for": ["self", "self_plus", "covered"],"rsvp_status": ["in", "out", "maybe"],"ski_pref": ["none", "ski", "snowboard", "both"],"trip_entry_mode": ["new", "imported"],"trip_status": ["draft", "dates_locked", "booked", "done"]
+            "booking_kind": ["lodging", "car", "flight", "activity", "other", "dining"],"budget_band": ["low", "medium", "high"],"channel_kind": ["telegram", "webchat", "imessage"],"member_role": ["organizer", "member"],"pace_pref": ["chill", "balanced", "packed"],"paying_for": ["self", "self_plus", "covered"],"rsvp_status": ["in", "out", "maybe"],"ski_pref": ["none", "ski", "snowboard", "both"],"trip_entry_mode": ["new", "imported"],"trip_status": ["draft", "dates_locked", "booked", "done"]
           }
         }
 } as const

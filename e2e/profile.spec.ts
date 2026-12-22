@@ -48,6 +48,13 @@ test("a new member joins and finishes a profile that survives a reload", async (
   await expect(page.getByLabel("Birth day")).toHaveValue("14");
   await expect(page.getByLabel("Visa note")).toHaveValue("");
 
+  // Quiet hours follow the profile's time zone when set.
+  const texts = page.getByRole("region", { name: "Texts" });
+  await texts.getByLabel("Your time zone").selectOption({ label: "Eastern" });
+  await expect(texts.getByRole("status")).toHaveText("Saved");
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Texts" }).getByLabel("Your time zone")).toHaveValue("America/New_York");
+
   await page.getByRole("link", { name: "Done" }).click();
   await expect(page.getByRole("heading", { name: "Ski weekend" })).toBeVisible();
   await expect(page.getByText("Your group needs your profile")).toHaveCount(0);

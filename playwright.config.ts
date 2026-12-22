@@ -43,6 +43,7 @@ export default defineConfig({
           CALENDAR_FAKE: "1",
           // Flight search runs against the built-in fake; Duffel stays off.
           FLIGHTS_FAKE: "1",
+          SPLITWISE_FAKE: "1",
           // Maps and weather go to the same mock (test-only base URLs, ignored in production).
           GEOAPIFY_API_KEY: "test-geoapify-not-real",
           GEOAPIFY_BASE_URL: "http://127.0.0.1:54399",

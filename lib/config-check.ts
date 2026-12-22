@@ -67,6 +67,10 @@ export function configProblems(env: Record<string, string | undefined> = process
   if (!["geoapify", "google", "none"].includes(maps)) problems.push("MAPS_PROVIDER should be geoapify, google or none");
   if (maps === "google" && !env.GOOGLE_MAPS_API_KEY) problems.push("MAPS_PROVIDER is google but GOOGLE_MAPS_API_KEY is missing: map lookups are off");
   if (env.VERCEL_ENV === "production" && (env.GEOAPIFY_BASE_URL || env.OPEN_METEO_BASE_URL)) problems.push("GEOAPIFY_BASE_URL or OPEN_METEO_BASE_URL is set in production; these are for tests only");
+  const sw = ["SPLITWISE_CLIENT_ID", "SPLITWISE_CLIENT_SECRET"].filter((n) => env[n]);
+  if (sw.length === 1) problems.push(`Splitwise is half set up: missing ${["SPLITWISE_CLIENT_ID", "SPLITWISE_CLIENT_SECRET"].find((n) => !env[n])}`);
+  if ((sw.length || env.SPLITWISE_FAKE === "1") && !env.CALENDAR_TOKEN_KEY) problems.push("CALENDAR_TOKEN_KEY missing: Splitwise can't be connected without it");
+  if (env.VERCEL_ENV === "production" && env.SPLITWISE_FAKE === "1") problems.push("SPLITWISE_FAKE is on in production; remove it");
 
   return problems;
 }

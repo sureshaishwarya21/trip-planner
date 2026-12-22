@@ -56,6 +56,15 @@ export default async function globalSetup() {
         res.end(JSON.stringify(agentTurn(parsed as Parameters<typeof agentTurn>[0])));
         return;
       }
+      if (body.includes("<trip_for_itinerary>")) {
+        const start = /\\"start\\":\\"(\d{4}-\d{2}-\d{2})\\"/.exec(body)?.[1] ?? "2027-01-29";
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(messageResponse({ items: [
+          { day: start, start_time: "16:00", title: "Check in and groceries", details: null, place: null },
+          { day: start, start_time: "19:00", title: "Pizza night at the cabin", details: "Cook together", place: null },
+        ] })));
+        return;
+      }
       const fixture = fixtureFor(body);
       if (!fixture) {
         res.writeHead(500, { "content-type": "application/json" });

@@ -60,4 +60,10 @@ describe("calendar config", () => {
     expect(p).toMatch(/for tests only/);
     expect(configProblems({ ...ok, MAPS_PROVIDER: "bing" }).join("\n")).toMatch(/geoapify, google or none/);
   });
+  it("flags a half-set Splitwise, a missing token key, and the fake in production", () => {
+    const p = configProblems({ ...ok, VERCEL_ENV: "production", SPLITWISE_CLIENT_ID: "id", SPLITWISE_FAKE: "1", CRON_SECRET: "x" }).join("\n");
+    expect(p).toMatch(/Splitwise is half set up: missing SPLITWISE_CLIENT_SECRET/);
+    expect(p).toMatch(/Splitwise can't be connected/);
+    expect(p).toMatch(/SPLITWISE_FAKE is on in production/);
+  });
 });

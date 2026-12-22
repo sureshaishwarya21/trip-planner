@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import { Header } from "@/components/header";
 import { Muted, Page } from "@/components/ui";
 import { requireActor } from "@/lib/auth/session";
-import { getMyProfile } from "@/lib/core/profiles";
+import { getMyProfile, getMyTimeZone } from "@/lib/core/profiles";
+import { TimeZoneField } from "@/app/profile/time-zone";
+import { APP_NAME } from "@/lib/config";
 import { safeNext } from "@/lib/auth/paths";
 import { ProfileForm } from "@/app/profile/profile-form";
 import { AddEmail } from "@/app/profile/email/add-email";
@@ -33,7 +35,7 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profile">["
   const next = typeof params.next === "string" ? safeNext(params.next) : null;
   const { data: auth } = await actor.db.auth.getUser();
   const needsEmail = !!auth.user?.email && isPlaceholderEmail(auth.user.email);
-  const [prefs, connections, alone] = await Promise.all([getCalendarPrefs(actor), myCalendarConnections(actor), anonymousAlone(actor).catch(() => false)]);
+  const [prefs, connections, alone, timeZone] = await Promise.all([getCalendarPrefs(actor), myCalendarConnections(actor), anonymousAlone(actor).catch(() => false), getMyTimeZone(actor)]);
   const notices: Record<string, string> = {
     connected: "Google Calendar is connected.",
     failed: "Google Calendar didn't connect. Try again.",
@@ -44,6 +46,9 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profile">["
   return (
     <>
       <ProfileForm initial={profile} next={next} welcome={params.welcome === "1"} />
+      <Card label="Texts">
+        <TimeZoneField initial={timeZone} appName={APP_NAME} />
+      </Card>
       <Card label="Calendar">
         <CalendarSection googleAvailable={calendarMode() !== "off"} connections={connections} privacy={prefs.privacy} smartRead={prefs.smartRead} notice={notice} anonymousAlone={alone} />
       </Card>

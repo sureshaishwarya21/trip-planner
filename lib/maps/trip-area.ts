@@ -54,6 +54,8 @@ export type TripArea = {
   credit: MapsProvider["credit"];
   /** True when today's maps limit stopped a lookup. */
   limited: boolean;
+  /** The stay (first lodging booking with an address), with coordinates when maps could find them. */
+  stay: { name: string | null; address: string; lat: number | null; lon: number | null } | null;
 };
 
 const KINDS: PlaceKind[] = ["sights", "outdoors", "food"];
@@ -88,14 +90,16 @@ export async function getTripArea(actor: Actor, tripId: string, opts: { today?: 
   }
 
   const places: AreaPlace[] = [];
+  const stayBooking = (await listBookings(actor, trip.id)).find((b) => b.kind === "lodging" && b.address);
+  let stayAt: Geocoded | null = null;
   if (where && maps) {
     for (const kind of KINDS) {
       const found = await cached<Place[]>(trip.id, "places", `${kind}:${where.lat.toFixed(3)},${where.lon.toFixed(3)}`, TTL.places, () => call((m) => m.places(where, kind, 4)));
       for (const p of (found ?? []).slice(0, 3)) places.push({ ...p, drive: null, ...mapsLinks(p) });
     }
     // Drive times from the stay, when there's a lodging booking with an address.
-    const stay = (await listBookings(actor, trip.id)).find((b) => b.kind === "lodging" && b.address);
-    const from = stay ? await cached<Geocoded>(trip.id, "geocode", stay.address!.toLowerCase(), TTL.geocode, () => call((m) => m.geocode(stay.address!))) : null;
+    const from = stayBooking ? await cached<Geocoded>(trip.id, "geocode", stayBooking.address!.toLowerCase(), TTL.geocode, () => call((m) => m.geocode(stayBooking.address!))) : null;
+    stayAt = from;
     if (from) {
       for (const p of places.slice(0, 6)) {
         const to: LatLon = { lat: p.lat, lon: p.lon };
@@ -104,5 +108,6 @@ export async function getTripArea(actor: Actor, tripId: string, opts: { today?: 
     }
   }
 
-  return { mode, where, weather, packing: weather ? packingNotes(weather) : [], places, credit: maps?.credit ?? [], limited };
+  const stay = stayBooking ? { name: stayBooking.name, address: stayBooking.address!, lat: stayAt?.lat ?? null, lon: stayAt?.lon ?? null } : null;
+  return { mode, where, weather, packing: weather ? packingNotes(weather) : [], places, credit: maps?.credit ?? [], limited, stay };
 }

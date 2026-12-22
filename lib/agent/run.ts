@@ -4,6 +4,8 @@ import type { Block, ModelClient, ModelMessage } from "@/lib/agent/model";
 import { prompts } from "@/lib/agent/prompts";
 import { capMessage, type SpendLog } from "@/lib/agent/spend";
 import { modelTailor } from "@/lib/agent/tailor";
+import type { Extractor } from "@/lib/core/imports";
+import { extractBooking } from "@/lib/providers/anthropic";
 import type { Tailor } from "@/lib/core/questions";
 import { setupOpening } from "@/lib/agent/templates";
 import { type Attachment, TOOL_SPECS, runTool } from "@/lib/agent/tools";
@@ -24,6 +26,8 @@ export interface RunDeps {
   spend: SpendLog;
   /** Tailors trip questions; defaults to the model-backed tailor. Tests pass their own. */
   tailor?: Tailor | null;
+  /** Reads pasted bookings; defaults to the import model. Tests pass their own; null turns imports by text off. */
+  extract?: Extractor | null;
   /** For tests; defaults to the prompt file. */
   systemPrompt?: string;
   today?: string;
@@ -122,6 +126,7 @@ async function runLoop(
           ctx,
           userText: text,
           tailor: deps.tailor === null ? undefined : (deps.tailor ?? modelTailor(actor.userId, deps.spend, ctx.channel)),
+          extract: deps.extract === null ? undefined : (deps.extract ?? ((t: string) => extractBooking(t))),
           attach: (a) => attachments.push(a),
           setGroup: (gid) => {
             setGroup(gid);
