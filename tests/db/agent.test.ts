@@ -160,13 +160,13 @@ describe("friend setup in web chat", () => {
 
 describe("limits", () => {
   it("stops before calling the model once a cap is reached, with a friendly reply, and tells the organizer (D1)", async () => {
-    for (const cap of ["person_daily", "group_daily", "monthly"] as const) {
+    for (const cap of ["person_daily", "monthly"] as const) {
       const { model, seen } = scripted(["should not run"]);
       const spend = memorySpend(cap);
       const r = await handlePrivateMessage(actor(org), { channel: "webchat", text: "hi" }, deps(model, spend));
       expect(seen).toHaveLength(0);
-      expect(r.text).toMatch(/limit|break/);
-      expect(r.text).toContain("organizer knows");
+      expect(r.text).toMatch(/pausing until tomorrow|taking a short break/);
+      expect(r.text).toContain("Your trip, dashboard and links all still work.");
       expect(spend.hits).toEqual([cap]);
     }
   });

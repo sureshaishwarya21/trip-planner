@@ -1,7 +1,8 @@
 import "server-only";
 import { costMicroUsd } from "@/lib/agent/cost";
 import { monthSpendMicroUsd } from "@/lib/agent/spend";
-import { GUEST_MONTHLY_BUDGET_MICROUSD, MONTHLY_SPEND_CEILING_MICROUSD } from "@/lib/config";
+import { limitsFor } from "@/lib/agent/limits";
+import { GUEST_MONTHLY_BUDGET_MICROUSD } from "@/lib/config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Guest model spend: its own budget inside the app pause, logged in agent_runs with guest = true. */
@@ -26,7 +27,7 @@ export async function guestMonthSpendMicroUsd(): Promise<number> {
 export const dbGuestSpendLog: GuestSpendLog = {
   async budgetUsed() {
     const [guests, all] = await Promise.all([guestMonthSpendMicroUsd(), monthSpendMicroUsd()]);
-    return guests >= GUEST_MONTHLY_BUDGET_MICROUSD || all >= MONTHLY_SPEND_CEILING_MICROUSD;
+    return guests >= GUEST_MONTHLY_BUDGET_MICROUSD || all >= limitsFor(null).appPauseMicroUsd;
   },
   async record(r) {
     const { error } = await createAdminClient().from("agent_runs").insert({

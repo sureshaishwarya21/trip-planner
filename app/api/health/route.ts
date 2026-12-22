@@ -42,6 +42,16 @@ export async function GET(): Promise<Response> {
   } catch (e) {
     problems.push(`admin client failed: ${(e as Error).name}`);
   }
+  // Whether the user IDs in ADMIN_USER_IDS exist in this project (counts only, never the IDs),
+  // so a value copied from the other Supabase project shows up here.
+  const adminIds = (env.ADMIN_USER_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  let adminFound = 0;
+  for (const id of adminIds.slice(0, 10)) {
+    const { data } = await createAdminClient().auth.admin.getUserById(id).catch(() => ({ data: { user: null } }));
+    if (data.user) adminFound += 1;
+  }
+  if (adminIds.length && adminFound < adminIds.length) problems.push("ADMIN_USER_IDS lists a user this project doesn't have");
+
   const anthropic = await checkAnthropic();
   if (anthropic.problem) problems.push(anthropic.problem);
 
@@ -50,6 +60,8 @@ export async function GET(): Promise<Response> {
       environment: env.VERCEL_ENV ?? "local",
       base_url: appUrl(env),
       database_host: databaseHost,
+      supabase_project_ref: databaseHost?.endsWith(".supabase.co") ? databaseHost.split(".")[0] : null,
+      admin_user_ids: { listed: adminIds.length, found_in_this_project: adminFound },
       schema_loaded: schemaLoaded,
       tables_readable: tablesReadable,
       secret_key_set: !!secret,

@@ -14,7 +14,8 @@ import { confirmSetup, getSetupState, saveSetupAnswers } from "@/lib/core/setup"
 import { getTrip, startTrip } from "@/lib/core/trips";
 import { costMicroUsd } from "@/lib/agent/cost";
 import { dbSpendLog, monthSpendMicroUsd } from "@/lib/agent/spend";
-import { AGENT_DAILY_RUNS_PER_PERSON, MONTHLY_SPEND_CEILING_MICROUSD } from "@/lib/config";
+import { limitsFor } from "@/lib/agent/limits";
+import { AGENT_DAILY_REPLIES_PER_PERSON } from "@/lib/config";
 
 let org: TestUser;
 let friend: TestUser;
@@ -147,12 +148,18 @@ describe("spend guards (D1)", () => {
     expect(costMicroUsd("some-new-model", { input: 0, cachedInput: 0, output: 1 })).toBe(25);
   });
 
-  it("stops a person at their daily cap and the app at the monthly ceiling, and alerts once a day", async () => {
+  it("stops a person after 200 replies a day and the app at the monthly pause, and alerts once a day", async () => {
     const p = await createUser("qspend");
     expect(await dbSpendLog.capReached(groupId, p.id)).toBeNull();
-    const rows = Array.from({ length: AGENT_DAILY_RUNS_PER_PERSON }, () => ({ user_id: p.id, channel: "webchat" as const, model: "fake" }));
-    done(await admin.from("agent_runs").insert(rows));
+    // Each check counts one reply; the 200th is allowed and the 201st isn't.
+    done(await admin.from("agent_reply_days").update({ replies: AGENT_DAILY_REPLIES_PER_PERSON - 1 }).eq("user_id", p.id));
+    expect(await dbSpendLog.capReached(groupId, p.id)).toBeNull();
     expect(await dbSpendLog.capReached(groupId, p.id)).toBe("person_daily");
+    // Model calls don't count toward it: there is no group cap and no per-call cap.
+    const other = await createUser("qspend-calls");
+    done(await admin.from("agent_runs").insert(Array.from({ length: 700 }, () => ({ user_id: other.id, group_id: groupId, channel: "webchat" as const, model: "fake" }))));
+    expect(await dbSpendLog.capReached(groupId, other.id)).toBeNull();
+    done(await admin.from("agent_runs").delete().eq("user_id", other.id));
     await dbSpendLog.capHit("person_daily", groupId, p.id);
     await dbSpendLog.capHit("person_daily", groupId, p.id);
     expect(ok(await admin.from("spend_alerts").select("cap").eq("user_id", p.id))).toEqual([{ cap: "person_daily" }]);
@@ -162,7 +169,7 @@ describe("spend guards (D1)", () => {
     expect(ok(await friend.client.rpc("group_usage", { p_group_id: groupId }))).toEqual([]);
     expect((await friend.client.from("spend_alerts").select("cap")).error?.message).toMatch(/permission denied/);
 
-    const big = MONTHLY_SPEND_CEILING_MICROUSD - (await monthSpendMicroUsd());
+    const big = limitsFor(null).appPauseMicroUsd - (await monthSpendMicroUsd());
     const { data: row } = await admin.from("agent_runs").insert({ user_id: p.id, channel: "webchat", model: "fake", cost_microusd: Math.max(big, 1) }).select("id").single();
     expect(await dbSpendLog.capReached(null, outsider.id)).toBe("monthly");
     done(await admin.from("agent_runs").delete().eq("id", row!.id));

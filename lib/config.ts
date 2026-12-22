@@ -47,12 +47,33 @@ export function guestModeOn(env: Record<string, string | undefined> = process.en
 
 /** Spend guardrails for the chat agent (PM decision D1). */
 export const AGENT_MAX_TOOL_ROUNDS = 5;
-/** Model calls per group in 24 hours: enough for 24 friends to set up in one day (about 15 calls each). */
-export const AGENT_DAILY_RUNS_PER_GROUP = 600;
-/** Model calls per person in 24 hours, so one chatty person can't use up the group's day. */
-export const AGENT_DAILY_RUNS_PER_PERSON = 60;
-/** All model spend this calendar month (UTC), held under the Anthropic account's $10 limit. */
-export const MONTHLY_SPEND_CEILING_MICROUSD = 8_000_000;
+/**
+ * Chat replies per signed-in person per UTC day (PM, Dec 22: the only daily
+ * cap; there is no group cap). Generous on purpose: it only stops runaway use.
+ */
+export const AGENT_DAILY_REPLIES_PER_PERSON = 200;
+
+/**
+ * The app pause: all model spend this calendar month (UTC), held under the
+ * Anthropic account's $10 limit. $8 through January 2027; from Feb 1, when
+ * evals start running in CI with their own $1 cap, the app pauses at $7.
+ * The pause message is the same either way. Read it through limitsFor() in
+ * lib/agent/limits.ts, not directly.
+ */
+export const EVALS_AUTO_DATE = "2027-02-01";
+export const APP_PAUSE_JANUARY_MICROUSD = 8_000_000;
+export const APP_PAUSE_MICROUSD = 7_000_000;
+/** Eval runs in CI, on their own Anthropic key, from Feb 1 (docs/specs/guest-planner.md, decision 2). */
+export const EVAL_MONTHLY_CAP_MICROUSD = 1_000_000;
+
+export function appPauseMicroUsd(now = new Date()): number {
+  return now.toISOString().slice(0, 10) >= EVALS_AUTO_DATE ? APP_PAUSE_MICROUSD : APP_PAUSE_JANUARY_MICROUSD;
+}
+
+/** Whether evals run on their own in CI (from Feb 1) or only when the PM starts them (January). */
+export function evalsAutomatic(now = new Date()): boolean {
+  return now.toISOString().slice(0, 10) >= EVALS_AUTO_DATE;
+}
 
 /**
  * List prices in US dollars per million tokens, which is also microdollars

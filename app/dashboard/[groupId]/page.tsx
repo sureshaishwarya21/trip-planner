@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Card, Muted, Pill, smallButtonClass, smallSecondaryButtonClass } from "@/components/ui";
 import { formatUsd } from "@/lib/agent/cost";
 import { requireActor } from "@/lib/auth/session";
-import { MONTHLY_SPEND_CEILING_MICROUSD } from "@/lib/config";
+import { limitsFor } from "@/lib/agent/limits";
 import { CoreError } from "@/lib/core/actor";
 import { type Dashboard, type DashboardPerson, getDashboard } from "@/lib/core/dashboard";
 import { formatDateRange } from "@/lib/dates";
@@ -70,8 +70,8 @@ async function DashboardView({ params }: PageProps<"/dashboard/[groupId]">) {
       {usage?.capsHitToday.length ? (
         <p role="status" className="rounded-xl bg-warn-bg px-4 py-3 text-sm text-warn">
           {usage.capsHitToday.includes("monthly")
-            ? "Chat replies are paused for the rest of the month: the spending limit was reached. The web pages still work."
-            : "Someone hit today's chat limit and was asked to try again tomorrow or use the web page."}
+            ? "Chat replies are paused for the rest of the month: the spending limit was reached. The trip, dashboard and links all still work."
+            : "Someone sent 200 messages today and was asked to pick it up tomorrow. The trip, dashboard and links all still work."}
         </p>
       ) : null}
 
@@ -164,7 +164,7 @@ async function DashboardView({ params }: PageProps<"/dashboard/[groupId]">) {
                 {usage.callsToday} replies in the last 24 hours · {formatUsd(usage.groupMonthMicroUsd)} this month for this trip
               </p>
               <p className="text-muted">
-                All trips this month: {formatUsd(usage.allMonthMicroUsd)} of the {formatUsd(MONTHLY_SPEND_CEILING_MICROUSD)} limit
+                All trips this month: {formatUsd(usage.allMonthMicroUsd)} of the {formatUsd(limitsFor(null).appPauseMicroUsd)} limit
               </p>
             </Card>
           ) : null}
