@@ -79,8 +79,9 @@ On the preview (`https://trip-planner-git-claude-loving-darwin-0qgch0-quorum22.v
 9. In web chat, as the organizer, paste a real Airbnb, Resy or airline confirmation email. Check the one-line read-back, reply with a correction ("make it 7 people"), then YES. It shows on the trip page. The confirmation code shows only to organizers.
 10. Paste the same into "Import a booking" on the web to compare.
 
-**C2. Google Calendar (5 minutes, once the Google client is set on Preview)**
-- Profile > Connect Google Calendar. Tap through Google's unverified-app screen and allow access. The profile says it's connected, and the organizer's Dates tab shows your busy days on a trip with a date window.
+**C2. Google Calendar (Preview uses the fake; the real check is on Production after the merge)**
+- On Preview: Profile > Connect Google Calendar connects to the fake straight away, and the Dates tab shows made-up busy days.
+- After the merge, on Production, once: connect your own Google account, tap through the unverified-app screen, and check the Dates tab shows your real busy days (section 6 of `docs/google-calendar-setup.md`).
 
 **D. Around the trip (5 minutes)**
 11. With a stay booked, the "Out and about" card's Uber link opens Uber with the stay as the destination; change the day and party size and open the OpenTable and Resy links.
@@ -100,7 +101,7 @@ Anything that fails: tell me the step number and what you saw.
 
 ## 5. Decisions (PM, Dec 22)
 
-1. **Google Calendar is on in production** (PM, Dec 22, replacing the earlier "off"). The Google app is published In production without verification: everyone sees Google's unverified-app screen, there's no test-user list or 7-day reconnect, and Google caps it at 100 users, Preview testers included. It asks for free/busy only, plus read-only events for people who turn on the smarter read; titles are never stored. Setup and the exact redirect URIs are in `docs/google-calendar-setup.md`. iCal links and texting free days stay as the backup.
+1. **Google Calendar is on in production** (PM, Dec 22, replacing the earlier "off"). The Google app is published In production without verification: everyone sees Google's unverified-app screen, there's no test-user list or 7-day reconnect, and Google caps it at 100 users; Preview stays on the fake so testers don't count. It asks for free/busy only, plus read-only events for people who turn on the smarter read; titles are never stored. Setup and the exact redirect URIs are in `docs/google-calendar-setup.md`. iCal links and texting free days stay as the backup.
 2. **No email reminders.** After Sendblue is live, everyone starts by texting Quorum, so everyone who needs a reminder can get one by text. People who haven't texted still see their deadlines on the trip page.
 3. **Consent texts** use the PM's templates with YES / MAYBE / NO; they don't block this merge (invites and Nudge stay off).
 4. **Stripe** stays a write-up only.
@@ -108,7 +109,7 @@ Anything that fails: tell me the step number and what you saw.
 ## 6. Setup items for the PM
 
 - Splitwise (free): sign in at secure.splitwise.com/apps, "Register your application". Name it after the app, homepage the production URL, callback `https://<production URL>/api/splitwise/callback`. Copy the consumer key and secret into Vercel Production as `SPLITWISE_CLIENT_ID` and `SPLITWISE_CLIENT_SECRET`. For Preview, register a second app with callback `https://trip-planner-git-claude-loving-darwin-0qgch0-quorum22.vercel.app/api/splitwise/callback`, add its pair under Preview, and remove `SPLITWISE_FAKE` there.
-- Google Calendar: follow `docs/google-calendar-setup.md` (publish the app, add both redirect URIs, put the client ID and secret in Preview and Production, delete `CALENDAR_FAKE` from Preview).
+- Google Calendar: follow `docs/google-calendar-setup.md` (publish the app, add the production redirect URI, put the client ID and secret in Production only, keep `CALENDAR_FAKE=1` on Preview).
 - A second free Geoapify key for production (myprojects.geoapify.com > new project).
 - New `CRON_SECRET` and `CALENDAR_TOKEN_KEY` for production.
 - Confirm the `SUPABASE_PROD_REF` and `SUPABASE_PROD_DB_PASSWORD` repository secrets exist.
