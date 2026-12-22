@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Header } from "@/components/header";
 import { ButtonLink, Card, Muted, Page } from "@/components/ui";
 import { Landing } from "@/app/landing/landing";
-import { APP_NAME } from "@/lib/config";
+import { APP_NAME, guestModeOn } from "@/lib/config";
 import { getActor } from "@/lib/auth/session";
 import { listMyGroups } from "@/lib/core/groups";
 import { CreateGroupForm } from "@/app/groups/create-group-form";
@@ -25,7 +25,7 @@ export default function Home() {
 async function HomeContent() {
   const actor = await getActor();
   // Signed out: the landing page. Signed in: unchanged.
-  if (!actor) return <Landing />;
+  if (!actor) return <Landing tryHref={guestModeOn() ? "/try" : "/sign-in"} />;
 
   const groups = await listMyGroups(actor);
   return (

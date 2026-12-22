@@ -19,7 +19,7 @@ export default function ChatPage(props: PageProps<"/chat">) {
 }
 
 async function Chat({ searchParams }: PageProps<"/chat">) {
-  const { group } = await searchParams;
+  const { group, carried } = await searchParams;
   const groupId = typeof group === "string" && /^[0-9a-f-]{36}$/i.test(group) ? group : null;
-  return <ChatWindow appName={APP_NAME} groupId={groupId} />;
+  return <ChatWindow appName={APP_NAME} groupId={groupId} carried={carried === "1"} />;
 }

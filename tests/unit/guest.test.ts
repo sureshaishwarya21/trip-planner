@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { GUEST_LIMIT_TEXT, handleGuestMessage, maskContacts, renderGuestContext, SIGN_IN_ATTACHMENT } from "@/lib/agent/guest";
+import type { ModelClient, ModelRequest, ModelResponse } from "@/lib/agent/model";
+import { extractPrompt } from "@/lib/agent/prompts";
+import { APP_NAME, GUEST_LAUNCH_DATE, guestModeOn } from "@/lib/config";
+import { configProblems } from "@/lib/config-check";
+import { openContacts, sealContacts, withContact } from "@/lib/guest/contacts";
+import { addPeople, describeDraft, draftHasContent, draftTripName, hasContactDetails, looksLikeContact, mergeDraft, removePerson } from "@/lib/guest/draft";
+import type { GuestSpendLog } from "@/lib/guest/spend";
+import { clientIp, hashIp } from "@/lib/net/ip";
+import { readFileSync } from "node:fs";
+
+const SECRET = "x".repeat(40);
+const SESSION = "6f1c4a52-1d1e-4c2a-9b3e-0d4c6f8a9b10";
+
+function scripted(turns: (Partial<ModelResponse> & { content: ModelResponse["content"] })[]) {
+  const seen: ModelRequest[] = [];
+  const model: ModelClient = async (req) => {
+    seen.push(structuredClone(req));
+    const t = turns.shift()!;
+    return { stopReason: t.content.some((b) => b.type === "tool_use") ? "tool_use" : "end_turn", model: "claude-haiku-5-5", usage: { input: 100, cachedInput: 0, output: 20 }, ...t };
+  };
+  return { model, seen };
+}
+function memorySpend(): GuestSpendLog & { rows: unknown[] } {
+  const rows: unknown[] = [];
+  return { rows, budgetUsed: async () => false, record: async (r) => void rows.push(r) };
+}
+
+describe("guest mode switch", () => {
+  it("is on in Preview and locally, and in production only from the launch date", () => {
+    expect(guestModeOn({ VERCEL_ENV: "preview" }, new Date("2027-01-10T12:00:00Z"))).toBe(true);
+    expect(guestModeOn({}, new Date("2027-01-10T12:00:00Z"))).toBe(true);
+    expect(guestModeOn({ VERCEL_ENV: "production" }, new Date("2027-01-31T23:59:00Z"))).toBe(false);
+    expect(guestModeOn({ VERCEL_ENV: "production" }, new Date(`${GUEST_LAUNCH_DATE}T00:00:00Z`))).toBe(true);
+    expect(guestModeOn({ VERCEL_ENV: "preview", GUEST_MODE: "off" })).toBe(false);
+  });
+});
+
+describe("guest draft", () => {
+  it("merges updates, keeps earlier fields, and puts dates in order", () => {
+    const d = mergeDraft(mergeDraft({}, { destination: "Paris" }), { start_date: "2027-01-18", end_date: "2027-01-15", group_size: 4 });
+    expect(d).toEqual({ destination: "Paris", start_date: "2027-01-15", end_date: "2027-01-18", group_size: 4 });
+    expect(draftTripName(d)).toBe("Paris trip");
+    expect(draftHasContent({})).toBe(false);
+    expect(describeDraft(d)).toContain("dates: 2027-01-15 to 2027-01-18");
+  });
+
+  it("adds people by name, keeps the number flag, and removes by name", () => {
+    let d = addPeople({}, [{ name: "Aayush", has_number: true }, { name: "Priya", has_number: false }]);
+    d = addPeople(d, [{ name: "aayush", has_number: false }]);
+    expect(d.people).toEqual([{ name: "Aayush", has_number: true }, { name: "Priya", has_number: false }]);
+    expect(removePerson(d, "priya").draft.people).toEqual([{ name: "Aayush", has_number: true }]);
+  });
+
+  it("spots phone numbers and emails in free text, but not dates or budgets", () => {
+    expect(looksLikeContact("call 408 555 0123")).toBe(true);
+    expect(looksLikeContact("+1 (408) 555-0123")).toBe(true);
+    expect(looksLikeContact("sam@example.com")).toBe(true);
+    expect(looksLikeContact("2027-01-15 to 2027-01-18")).toBe(false);
+    expect(looksLikeContact("$1,500 each")).toBe(false);
+    expect(hasContactDetails({ start_date: "2027-01-15", vibe: "chill" })).toBe(false);
+    expect(hasContactDetails({ must_dos: ["text 408 555 0123"] })).toBe(true);
+  });
+});
+
+describe("guest contacts cookie", () => {
+  it("round-trips, and refuses tampering, another secret, or another session", () => {
+    const sealed = sealContacts(withContact({ session: SESSION, people: [] }, "Aayush", "+14085550123"), SECRET);
+    expect(sealed).not.toContain("4085550123");
+    expect(openContacts(sealed, SECRET, SESSION)?.people).toEqual([{ name: "Aayush", phone: "+14085550123" }]);
+    expect(openContacts(sealed, "y".repeat(40), SESSION)).toBeNull();
+    expect(openContacts(sealed, SECRET, "00000000-0000-4000-8000-000000000000")).toBeNull();
+    expect(openContacts(`${sealed.slice(0, -2)}AA`, SECRET, SESSION)).toBeNull();
+    expect(openContacts(undefined, SECRET, SESSION)).toBeNull();
+  });
+});
+
+describe("guest planner turn", () => {
+  const turn = { sessionId: SESSION, draft: {}, contacts: { session: SESSION, people: [] }, lastAgentMessage: null, repliesLeft: 19 };
+
+  it("pulls every fact out of one messy message, keeps the number out of the draft, and never echoes it", async () => {
+    const { model, seen } = scripted([
+      {
+        content: [
+          { type: "tool_use", id: "t1", name: "update_draft", input: { destination: "Paris", start_date: "2027-01-15", end_date: "2027-01-18" } },
+          { type: "tool_use", id: "t2", name: "add_people", input: { people: [{ name: "Aayush", phone: "408 555 0123" }] } },
+        ],
+      },
+      // Even if the model slipped and wrote the number, the reply masks it.
+      { content: [{ type: "text", text: "Paris, Jan 15 to 18, with Aayush (408 555 0123). Where is everyone flying from?" }] },
+    ]);
+    const spend = memorySpend();
+    const r = await handleGuestMessage(turn, "paris jan 15-18 with aayush 408 555 0123", { model, spend, weather: null, today: "2026-12-22" });
+    expect(r.text).toBe("Paris, Jan 15 to 18, with Aayush ([number hidden]). Where is everyone flying from?");
+    expect(r.draft).toEqual({ destination: "Paris", start_date: "2027-01-15", end_date: "2027-01-18", people: [{ name: "Aayush", has_number: true }] });
+    expect(JSON.stringify(r.draft)).not.toMatch(/555/);
+    expect(r.contacts.people).toEqual([{ name: "Aayush", phone: "+14085550123" }]);
+    // The tool result the model sees never carries the number either.
+    expect(JSON.stringify(seen[1].messages.at(-1))).not.toMatch(/555/);
+    expect(spend.rows).toHaveLength(2);
+    expect(JSON.stringify(seen[0].messages[0])).toContain("mode: guest_planning");
+  });
+
+  it("refuses a number smuggled into a draft field, and offers sign-in for anything that needs an account", async () => {
+    const { model, seen } = scripted([
+      { content: [{ type: "tool_use", id: "t1", name: "update_draft", input: { vibe: "call me at 408 555 0123" } }, { type: "tool_use", id: "t2", name: "sign_in_to_continue", input: {} }] },
+      { content: [{ type: "text", text: "Sign in to invite them." }] },
+    ]);
+    const r = await handleGuestMessage(turn, "invite my friends", { model, spend: memorySpend(), weather: null });
+    const results = seen[1].messages.at(-1)!.content;
+    expect(results[0]).toMatchObject({ is_error: true });
+    expect(r.draft).toEqual({});
+    expect(r.attachments).toEqual([SIGN_IN_ATTACHMENT]);
+    // No tool a guest has can contact anyone or reach a trip.
+    expect(seen[0].tools.map((t) => t.name).sort()).toEqual(["add_people", "get_weather", "remove_person", "sign_in_to_continue", "update_draft"]);
+  });
+
+  it("masks emails and long numbers but leaves dates and prices alone", () => {
+    expect(maskContacts("Email sam@example.com or call +1 408-555-0123.")).toBe("Email [email hidden] or call [number hidden].");
+    expect(maskContacts("Jan 15 to 18, about $1,200 each, 2027-01-15")).toBe("Jan 15 to 18, about $1,200 each, 2027-01-15");
+  });
+
+  it("shows the draft and replies left in the context block", () => {
+    const ctx = renderGuestContext({ ...turn, draft: { destination: "Lisbon" }, repliesLeft: 3 }, "2026-12-22");
+    expect(ctx).toContain("destination: Lisbon");
+    expect(ctx).toContain("replies left in this session: 3");
+  });
+
+  it("has a guest prompt in the prompt file and the PM's limit wording", () => {
+    const prompt = extractPrompt(readFileSync("docs/agent/system-prompt.md", "utf8"), "Guest prompt");
+    expect(prompt).toContain(`You are ${APP_NAME}`);
+    expect(prompt).toMatch(/Never write a phone number or email in a reply/);
+    expect(GUEST_LIMIT_TEXT).toBe("Sign in to keep planning. It's free.");
+  });
+});
+
+describe("IP hashing and the salt", () => {
+  it("hashes the IP with the salt and reads the first forwarded address", () => {
+    expect(hashIp("1.2.3.4", "a")).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashIp("1.2.3.4", "a")).not.toBe(hashIp("1.2.3.4", "b"));
+    expect(clientIp(new Headers({ "x-forwarded-for": "203.0.113.9, 10.0.0.1" }))).toBe("203.0.113.9");
+    expect(clientIp(new Headers({ "x-real-ip": "198.51.100.2" }))).toBe("198.51.100.2");
+    expect(clientIp(new Headers())).toBe("unknown");
+  });
+
+  it("flags a missing or short salt in production", () => {
+    const base = { NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "k", SUPABASE_SECRET_KEY: "s", ANTHROPIC_API_KEY: "a", CRON_SECRET: "c", VERCEL_ENV: "production" };
+    expect(configProblems(base).join("\n")).toMatch(/WAITLIST_HASH_SALT missing/);
+    expect(configProblems({ ...base, WAITLIST_HASH_SALT: "short" }).join("\n")).toMatch(/at least 32/);
+  });
+});

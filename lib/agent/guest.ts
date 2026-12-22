@@ -1,0 +1,245 @@
+import "server-only";
+import { z } from "zod";
+import type { Block, ModelClient, ModelMessage, ToolSpec } from "@/lib/agent/model";
+import { prompts } from "@/lib/agent/prompts";
+import type { Attachment } from "@/lib/agent/tools";
+import { AGENT_MAX_TOOL_ROUNDS, GUEST_MAPS_DAILY_LIMIT, MAPS_DAILY_LIMIT } from "@/lib/config";
+import { type GuestContacts, withContact, withoutContact } from "@/lib/guest/contacts";
+import { addPeople, describeDraft, DraftUpdateSchema, type GuestDraft, hasContactDetails, mergeDraft, removePerson } from "@/lib/guest/draft";
+import type { GuestSpendLog } from "@/lib/guest/spend";
+import { normalizePhone } from "@/lib/phone";
+import { mapsProvider, testBase } from "@/lib/providers/maps";
+import { tripWeather } from "@/lib/providers/weather/openmeteo";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+/** Where a guest goes to save their trip; the claim page carries the draft into the account. */
+export const GUEST_SIGN_IN_HREF = "/sign-in?next=%2Ftry%2Fclaim";
+/** What guests see at any limit. Signing in is free and keeps their draft. */
+export const GUEST_LIMIT_TEXT = "Sign in to keep planning. It's free.";
+export const SIGN_IN_ATTACHMENT: Attachment = { kind: "link", label: "Sign in to save your trip", href: GUEST_SIGN_IN_HREF };
+
+export interface GuestTurn {
+  sessionId: string;
+  draft: GuestDraft;
+  contacts: GuestContacts;
+  lastAgentMessage: string | null;
+  repliesLeft: number;
+}
+
+export interface GuestReply {
+  text: string;
+  attachments: Attachment[];
+  draft: GuestDraft;
+  contacts: GuestContacts;
+}
+
+export interface GuestDeps {
+  model: ModelClient;
+  spend: GuestSpendLog;
+  /** Weather for a place and dates; tests pass their own. Null turns the tool off. */
+  weather?: GuestWeather | null;
+  systemPrompt?: string;
+  today?: string;
+}
+
+export type GuestWeather = (place: string, start: string, end: string, today: string) => Promise<unknown>;
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("YYYY-MM-DD");
+
+interface GuestToolEnv {
+  draft: GuestDraft;
+  contacts: GuestContacts;
+  attach: (a: Attachment) => void;
+  weather: GuestWeather | null;
+  today: string;
+}
+
+interface GuestTool<S extends z.ZodType> {
+  name: string;
+  description: string;
+  schema: S;
+  run: (env: GuestToolEnv, input: z.infer<S>) => Promise<unknown>;
+}
+const tool = <S extends z.ZodType>(t: GuestTool<S>) => t;
+
+const SIGN_IN_FOR = "Saving the trip, inviting friends, texts, booking imports and calendars need an account. Tell them to sign in with the link attached below your reply; it's free and their draft comes with them.";
+
+const GUEST_TOOLS = [
+  tool({
+    name: "update_draft",
+    description:
+      "Save what the guest has told you about the trip, all at once: any of trip name, destination (or candidates when they're deciding), dates (start and end, and whether they're fixed), season when there are no dates, group size, origin cities, rough budget per person (a plain number), vibe, must-dos, lodging needs, and the trip's shape. Only fields you set change. Never put a phone number or email in any field.",
+    schema: DraftUpdateSchema.extend({ start_date: day.optional(), end_date: day.optional() }),
+    async run(env, i) {
+      if (hasContactDetails(i)) throw new GuestToolError("Phone numbers and emails don't go in the trip draft. Add people with add_people instead.");
+      env.draft = mergeDraft(env.draft, i);
+      return { saved: describeDraft(env.draft) };
+    },
+  }),
+  tool({
+    name: "add_people",
+    description:
+      "Add the friends the guest names, with a phone number when they gave one. Numbers are kept only in the guest's own browser until they sign in, and you never see them again: never repeat a number or write one back in your reply. Emails aren't taken.",
+    schema: z.object({ people: z.array(z.object({ name: z.string().trim().min(1).max(80), phone: z.string().max(32).optional() })).min(1).max(40) }),
+    async run(env, i) {
+      const added: { name: string; number: "noted" | "not given" | "didn't look like a phone number" }[] = [];
+      for (const p of i.people) {
+        const phone = p.phone ? normalizePhone(p.phone) : null;
+        if (phone) env.contacts = withContact(env.contacts, p.name, phone);
+        added.push({ name: p.name.trim(), number: phone ? "noted" : p.phone ? "didn't look like a phone number" : "not given" });
+        env.draft = addPeople(env.draft, [{ name: p.name, has_number: !!phone || !!env.contacts.people.find((c) => c.name.toLowerCase() === p.name.trim().toLowerCase()) }]);
+      }
+      return { added, total_people: env.draft.people?.length ?? 0, note: "Nobody is contacted. Numbers are saved only when the guest signs in and confirms the list." };
+    },
+  }),
+  tool({
+    name: "remove_person",
+    description: "Take someone off the guest's list by name.",
+    schema: z.object({ name: z.string().trim().min(1).max(80) }),
+    async run(env, i) {
+      const r = removePerson(env.draft, i.name);
+      if (!r.removed) throw new GuestToolError(`Nobody called ${i.name} on the list.`);
+      env.draft = r.draft;
+      env.contacts = withoutContact(env.contacts, i.name);
+      return { removed: i.name, total_people: env.draft.people?.length ?? 0 };
+    },
+  }),
+  tool({
+    name: "get_weather",
+    description: "Weather for a place and dates: a forecast within about two weeks, otherwise last year's weather on the same dates. Say which it is.",
+    schema: z.object({ place: z.string().trim().min(2).max(120), start_date: day, end_date: day }),
+    async run(env, i) {
+      if (!env.weather) throw new GuestToolError("Weather isn't available right now.");
+      return env.weather(i.place, i.start_date, i.end_date, env.today);
+    },
+  }),
+  tool({
+    name: "sign_in_to_continue",
+    description: "When the guest wants to save the trip, invite or text friends, import a booking, connect a calendar, or anything else that needs an account. Attaches the sign-in link below your reply.",
+    schema: z.object({}),
+    async run(env) {
+      env.attach(SIGN_IN_ATTACHMENT);
+      return { link: "attached below your reply", note: SIGN_IN_FOR };
+    },
+  }),
+];
+
+class GuestToolError extends Error {}
+
+function jsonSchema(schema: z.ZodType): Record<string, unknown> {
+  const { $schema, ...rest } = z.toJSONSchema(schema, { io: "input" }) as Record<string, unknown>;
+  void $schema;
+  return rest;
+}
+
+export const GUEST_TOOL_SPECS: ToolSpec[] = GUEST_TOOLS.map((t) => ({ name: t.name, description: t.description, input_schema: jsonSchema(t.schema) }));
+
+async function runGuestTool(env: GuestToolEnv, name: string, input: unknown): Promise<{ content: string; isError: boolean }> {
+  const t = GUEST_TOOLS.find((x) => x.name === name);
+  if (!t) return { content: JSON.stringify({ error: `Unknown tool ${name}. ${SIGN_IN_FOR}` }), isError: true };
+  const parsed = t.schema.safeParse(input);
+  if (!parsed.success) return { content: JSON.stringify({ error: parsed.error.issues[0]?.message ?? "Invalid input." }), isError: true };
+  try {
+    const result = await (t.run as (env: GuestToolEnv, i: unknown) => Promise<unknown>)(env, parsed.data);
+    return { content: JSON.stringify(result), isError: false };
+  } catch (e) {
+    if (!(e instanceof GuestToolError)) console.error("Guest tool failed", { tool: name, name: (e as Error)?.name });
+    return { content: JSON.stringify({ error: e instanceof GuestToolError ? e.message : "Something went wrong. Suggest trying again." }), isError: true };
+  }
+}
+
+/** The app-written context block for a guest turn. */
+export function renderGuestContext(turn: GuestTurn, today: string): string {
+  const lines = [
+    "<context>",
+    "mode: guest_planning (no account; nothing is sent to anyone)",
+    `today: ${today}`,
+    `replies left in this session: ${turn.repliesLeft}`,
+    ...(describeDraft(turn.draft).length ? ["draft so far:", ...describeDraft(turn.draft).map((l) => `- ${l}`)] : ["draft so far: nothing yet"]),
+    `your previous message: ${turn.lastAgentMessage ? JSON.stringify(turn.lastAgentMessage) : "(none, this is the start)"}`,
+    "</context>",
+  ];
+  return lines.join("\n");
+}
+
+/** Masks anything that looks like a phone number or email, so a reply can never echo one. */
+export function maskContacts(text: string): string {
+  return text
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[email hidden]")
+    .replace(/\+?\d[\d\s().-]{8,}\d/g, (run) => ((run.match(/\d/g)?.length ?? 0) >= 10 ? "[number hidden]" : run));
+}
+
+/**
+ * One guest chat turn. The guest's words go to the model and are not stored;
+ * the caller keeps the returned draft, contacts (in the guest's browser) and
+ * reply. Nothing here can contact anyone.
+ */
+export async function handleGuestMessage(turn: GuestTurn, text: string, deps: GuestDeps): Promise<GuestReply> {
+  const today = deps.today ?? new Date().toISOString().slice(0, 10);
+  const env: GuestToolEnv = {
+    draft: turn.draft,
+    contacts: turn.contacts,
+    attach: (a) => attachments.push(a),
+    weather: deps.weather === null ? null : (deps.weather ?? liveWeather),
+    today,
+  };
+  const attachments: Attachment[] = [];
+  const system = deps.systemPrompt ?? prompts().guest;
+  const messages: ModelMessage[] = [{ role: "user", content: [{ type: "text", text: `${renderGuestContext(turn, today)}\n\n<message>\n${text}\n</message>` }] }];
+
+  let reply = "That took more steps than I can do in one go. Could you try again, one thing at a time?";
+  for (let round = 0; round <= AGENT_MAX_TOOL_ROUNDS; round++) {
+    const response = await deps.model({ system, tools: GUEST_TOOL_SPECS, messages });
+    await deps.spend.record({ sessionId: turn.sessionId, model: response.model, ...response.usage });
+    if (response.stopReason === "refusal") {
+      reply = "Sorry, I can't help with that one.";
+      break;
+    }
+    const calls = response.content.filter((b): b is Extract<Block, { type: "tool_use" }> => b.type === "tool_use");
+    if (response.stopReason !== "tool_use" || calls.length === 0) {
+      reply = textOf(response.content) || "Done.";
+      break;
+    }
+    if (round === AGENT_MAX_TOOL_ROUNDS) break;
+    messages.push({ role: "assistant", content: response.content });
+    const results: Block[] = [];
+    for (const c of calls) {
+      const r = await runGuestTool(env, c.name, c.input);
+      results.push({ type: "tool_result", tool_use_id: c.id, content: r.content, is_error: r.isError });
+    }
+    messages.push({ role: "user", content: results });
+  }
+  return { text: maskContacts(reply), attachments: dedupe(attachments), draft: env.draft, contacts: env.contacts };
+}
+
+function dedupe(a: Attachment[]): Attachment[] {
+  return a.filter((x, i) => a.findIndex((y) => JSON.stringify(y) === JSON.stringify(x)) === i);
+}
+
+function textOf(content: Block[]): string {
+  return content
+    .filter((b): b is Extract<Block, { type: "text" }> => b.type === "text")
+    .map((b) => b.text)
+    .join("\n")
+    .trim();
+}
+
+/** Geocodes with the maps provider (guests get their own share of the daily limit), then Open-Meteo. */
+const liveWeather: GuestWeather = async (place, start, end, today) => {
+  const maps = mapsProvider();
+  if (!maps) return { weather: null, note: "Weather lookups are off." };
+  const admin = createAdminClient();
+  const guestOk = (await admin.rpc("take_provider_quota", { p_provider: `guest:${maps.name}`, p_limit: GUEST_MAPS_DAILY_LIMIT })).data;
+  const sharedOk = guestOk ? (await admin.rpc("take_provider_quota", { p_provider: maps.name, p_limit: MAPS_DAILY_LIMIT })).data : false;
+  if (!sharedOk) return { weather: null, note: "Today's lookup limit is used up; give general seasonal guidance and say so." };
+  const where = await maps.geocode(place).catch(() => null);
+  if (!where) return { weather: null, note: `Couldn't find ${place}.` };
+  const mock = testBase(process.env, process.env.OPEN_METEO_BASE_URL);
+  const w = await tripWeather(where, start, end, { today, base: mock ? { forecast: mock, archive: mock } : undefined }).catch(() => null);
+  if (!w) return { where: where.label, weather: null, note: "No weather for those dates." };
+  return {
+    where: where.label,
+    kind: w.kind === "forecast" ? "forecast" : "last year's weather on the same dates",
+    days: w.days.map((d) => `${d.day}: high ${d.high}°${w.unit}, low ${d.low}°${w.unit}${d.snowCm ? `, ${d.snowCm} cm snow` : ""}${d.precipMm ? `, ${d.precipMm} mm rain` : ""}`),
+  };
+};

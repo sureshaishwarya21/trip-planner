@@ -33,14 +33,24 @@ export default function PrivacyPage() {
         </ul>
       </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="waitlist">
-        <h2 id="waitlist">If you join the waitlist</h2>
+      <section className="flex flex-col gap-3" aria-labelledby="guest">
+        <h2 id="guest">If you try {APP_NAME} without an account</h2>
         <p>
-          The preview on our home page runs in your browser, and nothing you type in it is sent or saved. If you ask for a text when {APP_NAME} is
-          ready, we keep your phone number, when you agreed, and the wording you agreed to. To stop sign-up spam we also keep a scrambled
-          (hashed) version of your IP address for 24 hours, never the address itself. We&apos;ll send one text when {APP_NAME} launches. If you
-          don&apos;t reply within 30 days, your number is deleted, and every waitlist number is deleted 12 months after sign-up either way. Email{" "}
-          <Contact /> to be removed sooner.
+          Try it now opens the real planner with no account. While you plan, we keep the trip draft (things like where, when, the group size and
+          your friends&apos; first names) and {APP_NAME}&apos;s last reply, tied to a cookie in your browser. We don&apos;t keep what you type. Any
+          phone number you give for a friend stays in your own browser, encrypted, and is saved only if you sign in and confirm your guest list.
+          Nothing is sent to anyone from a guest chat. Your messages go to Anthropic so Claude can write the replies. To limit abuse we also keep
+          a scrambled (hashed) version of your IP address, never the address itself. A guest session nobody uses for 24 hours is deleted, along
+          with its draft and hashed IP.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="waitlist">
+        <h2 id="waitlist">If you joined the waitlist</h2>
+        <p>
+          We no longer take new waitlist sign-ups. For people who signed up, we keep your phone number, when you agreed, and the wording you
+          agreed to. We&apos;ll send one text when {APP_NAME} launches. If you don&apos;t reply within 30 days, your number is deleted, and every
+          waitlist number is deleted 12 months after sign-up either way. Email <Contact /> to be removed sooner.
         </p>
       </section>
 
@@ -71,8 +81,9 @@ export default function PrivacyPage() {
           <li>Supabase stores the database and handles sign-in.</li>
           <li>Vercel hosts the website.</li>
           <li>
-            Anthropic&apos;s Claude reads messages you send {APP_NAME}, booking text you paste, and, with the smarter read on, calendar event titles,
-            so it can reply and pull out the details.
+            Anthropic&apos;s Claude reads messages you send {APP_NAME} (including guest chats), booking text you paste, and, with the smarter read
+            on, calendar event titles, so it can reply and pull out the details. Under Anthropic&apos;s commercial terms, it may not train its
+            models on this data.
           </li>
           <li>Sendblue delivers {APP_NAME}&apos;s texts, so it handles phone numbers and messages.</li>
           <li>Google provides calendar free and busy times if you connect it, and Gmail sends sign-in codes.</li>

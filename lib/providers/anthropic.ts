@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Block, ModelClient, ModelRequest, ModelResponse, Screener } from "@/lib/agent/model";
-import { AGENT_EFFORT, AGENT_MODEL, IMPORT_EFFORT, IMPORT_MODEL, SCREEN_MODEL } from "@/lib/config";
+import { AGENT_EFFORT, AGENT_MODEL, GUEST_EFFORT, GUEST_MODEL, IMPORT_EFFORT, IMPORT_MODEL, SCREEN_MODEL } from "@/lib/config";
 import { ExtractionSchema, type Extraction } from "@/lib/import/fields";
 
 /**
@@ -104,20 +104,39 @@ const STOP_REASONS = new Set(["end_turn", "tool_use", "max_tokens", "refusal"]);
  * marked for caching; everything that changes per message is in `messages`.
  */
 export function agentModel(client: Anthropic = defaultClient()): ModelClient {
+  return toolModel(client, {
+    model: AGENT_MODEL,
+    // If a safety classifier declines, the API retries on its default fallback model.
+    extra: { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" },
+    // Thinking off: short replies and simple tool calls don't need it, and it keeps cost down.
+    thinking: { type: "between_tools" },
+    effort: AGENT_EFFORT,
+  });
+}
+
+/**
+ * The guest planner at /try: the cheapest model that does the job. Haiku has
+ * no server-side fallback; a refusal becomes a plain "can't help" reply.
+ */
+export function guestModel(client: Anthropic = defaultClient()): ModelClient {
+  return toolModel(client, { model: GUEST_MODEL, extra: {}, thinking: { type: "disabled" }, effort: GUEST_EFFORT });
+}
+
+function toolModel(
+  client: Anthropic,
+  o: { model: string; extra: Record<string, unknown>; thinking: { type: string }; effort: "low" | "medium" | "high" },
+): ModelClient {
   return async (req: ModelRequest): Promise<ModelResponse> => {
     const tools = req.tools.map((t, i) => ({
       ...t,
       ...(i === req.tools.length - 1 ? { cache_control: { type: "ephemeral" as const } } : {}),
     }));
     const response = await client.beta.messages.create({
-      model: AGENT_MODEL,
+      model: o.model,
       max_tokens: 2000,
-      // If a safety classifier declines, the API retries on its default fallback model.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      // Thinking off: short replies and simple tool calls don't need it, and it keeps cost down.
-      thinking: { type: "between_tools" },
-      output_config: { effort: AGENT_EFFORT },
+      ...o.extra,
+      thinking: o.thinking as never,
+      output_config: { effort: o.effort },
       system: [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }],
       tools: tools as never,
       messages: req.messages.map((m) => ({ role: m.role, content: m.content.map(toParam) })) as never,

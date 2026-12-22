@@ -12,6 +12,7 @@ const say = (text: string) => ({ type: "text", text });
 export function agentTurn(body: Body) {
   const last = body.messages.at(-1)!;
   const blocks = typeof last.content === "string" ? [{ type: "text", text: last.content }] : last.content;
+  if (JSON.stringify(body.messages[0]).includes("mode: guest_planning")) return guestTurn(blocks);
   const result = blocks.find((b) => b.type === "tool_result");
   if (result) {
     const tool = result.tool_use_id!.split("_").slice(1, -1).join("_");
@@ -45,12 +46,37 @@ export function agentTurn(body: Body) {
   return reply([say("Hi! I can start a trip or get you set up for one.")]);
 }
 
-function reply(content: unknown[], stopReason = "end_turn") {
+/** The guest planner at /try (docs/specs/guest-planner.md). */
+function guestTurn(blocks: Block[]) {
+  const result = blocks.find((b) => b.type === "tool_result");
+  if (result) {
+    const tool = result.tool_use_id!.split("_").slice(1, -1).join("_");
+    if (tool === "update_draft") return reply([say("Paris, Jan 15 to 18, with Aayush. Where is everyone flying from?")], "end_turn", "claude-haiku-5-5");
+    if (tool === "sign_in_to_continue") return reply([say("Nothing goes out until you sign in. Signing in is free and your plan comes with you.")], "end_turn", "claude-haiku-5-5");
+    return reply([say("Done.")], "end_turn", "claude-haiku-5-5");
+  }
+  const text = blocks.map((b) => b.text ?? "").join("\n");
+  const message = text.slice(text.indexOf("<message>"));
+  if (/paris/i.test(message)) {
+    return reply(
+      [
+        call("update_draft", { destination: "Paris", start_date: "2027-01-15", end_date: "2027-01-18" }),
+        call("add_people", { people: [{ name: "Aayush", phone: "408 555 0123" }] }),
+      ],
+      "tool_use",
+      "claude-haiku-5-5",
+    );
+  }
+  if (/text everyone|invite/i.test(message)) return reply([call("sign_in_to_continue", {})], "tool_use", "claude-haiku-5-5");
+  return reply([say("Hi! Where are you thinking of going, and who's coming?")], "end_turn", "claude-haiku-5-5");
+}
+
+function reply(content: unknown[], stopReason = "end_turn", model = "claude-sonnet-5-5") {
   return {
     id: "msg_agent_test",
     type: "message",
     role: "assistant",
-    model: "claude-sonnet-5-5",
+    model,
     content,
     stop_reason: stopReason,
     stop_sequence: null,

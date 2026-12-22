@@ -13,11 +13,11 @@ export function extractPrompt(markdown: string, heading: string): string {
   return markdown.slice(open + 8, close).replaceAll("{{APP_NAME}}", APP_NAME).trim();
 }
 
-let cache: { reply: string; screen: string } | null = null;
-export function prompts(): { reply: string; screen: string } {
+let cache: { reply: string; screen: string; guest: string } | null = null;
+export function prompts(): { reply: string; screen: string; guest: string } {
   if (!cache) {
     const md = readFileSync(join(process.cwd(), "docs/agent/system-prompt.md"), "utf8");
-    cache = { reply: extractPrompt(md, "Reply prompt"), screen: extractPrompt(md, "Screening prompt") };
+    cache = { reply: extractPrompt(md, "Reply prompt"), screen: extractPrompt(md, "Screening prompt"), guest: extractPrompt(md, "Guest prompt") };
   }
   return cache;
 }
