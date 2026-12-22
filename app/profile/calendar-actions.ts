@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { dbSpendLog } from "@/lib/agent/spend";
 import { getActor } from "@/lib/auth/session";
 import { CoreError } from "@/lib/core/actor";
-import { disconnectCalendar, saveCalendarPrefs, type Privacy } from "@/lib/core/availability";
+import { anonymousAlone, disconnectCalendar, saveCalendarPrefs, type Privacy } from "@/lib/core/availability";
 import { connectIcal, revokeGoogle, syncUser } from "@/lib/calendar/sync";
 
 export type CalResult = { ok: true } | { ok: false; error: string };
@@ -47,4 +47,11 @@ export async function syncNowAction(): Promise<CalResult> {
   return run(async (userId) => {
     await syncUser(userId, { spend: dbSpendLog });
   });
+}
+
+/** Checked fresh each time someone picks "Neither", since others may have switched. */
+export async function anonymousAloneAction(): Promise<boolean> {
+  const actor = await getActor();
+  if (!actor) return false;
+  return anonymousAlone(actor).catch(() => false);
 }

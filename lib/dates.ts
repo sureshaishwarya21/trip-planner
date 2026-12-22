@@ -20,3 +20,26 @@ export function parseIsoDate(value: string): Date {
   if (d.getUTCMonth() !== Number(m[2]) - 1) throw new Error(`Invalid date: ${value}`);
   return d;
 }
+
+/**
+ * A short, readable list of days for a text: consecutive days become ranges,
+ * no year. ["2027-03-09".."2027-03-12", "2027-03-20"] → "Mar 9 to 12 and Mar 20".
+ */
+export function formatDayList(days: string[]): string {
+  const sorted = [...new Set(days)].sort();
+  if (!sorted.length) return "no days";
+  const month = (d: Date) => d.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
+  const runs: [Date, Date][] = [];
+  for (const iso of sorted) {
+    const d = parseIsoDate(iso);
+    const last = runs[runs.length - 1];
+    if (last && d.getTime() - last[1].getTime() === 86_400_000) last[1] = d;
+    else runs.push([d, d]);
+  }
+  const parts = runs.map(([s, e]) => {
+    if (s.getTime() === e.getTime()) return `${month(s)} ${s.getUTCDate()}`;
+    if (s.getUTCMonth() === e.getUTCMonth()) return `${month(s)} ${s.getUTCDate()} to ${e.getUTCDate()}`;
+    return `${month(s)} ${s.getUTCDate()} to ${month(e)} ${e.getUTCDate()}`;
+  });
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}

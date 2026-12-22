@@ -79,19 +79,34 @@ describe("iCal link safety", () => {
   });
 
   it("won't fetch a host that resolves to a private address, or follow a redirect", async () => {
-    let fetched = 0;
-    const fakeFetch = (async () => {
-      fetched++;
-      return new Response(null, { status: 302, headers: { location: "http://169.254.169.254/" } });
-    }) as unknown as typeof fetch;
-    await expect(fetchIcs("https://calendar.example.com/x.ics", { resolve: async () => ["10.1.2.3"], fetch: fakeFetch })).rejects.toThrow("public share link");
-    expect(fetched).toBe(0);
-    await expect(fetchIcs("https://calendar.example.com/x.ics", { resolve: async () => ["93.184.216.34"], fetch: fakeFetch })).rejects.toThrow("redirects");
+    const seen: string[] = [];
+    const get = async (_u: URL, address: string) => {
+      seen.push(address);
+      return { status: 302, text: "" };
+    };
+    await expect(fetchIcs("https://calendar.example.com/x.ics", { resolve: async () => ["10.1.2.3"], get })).rejects.toThrow("public share link");
+    // One private address among public ones is enough to refuse.
+    await expect(fetchIcs("https://calendar.example.com/x.ics", { resolve: async () => ["93.184.216.34", "127.0.0.1"], get })).rejects.toThrow("public share link");
+    expect(seen).toEqual([]);
+    await expect(fetchIcs("https://calendar.example.com/x.ics", { resolve: async () => ["93.184.216.34"], get })).rejects.toThrow("redirects");
   });
 
-  it("reads a public feed", async () => {
-    const fakeFetch = (async () => new Response(ICS, { status: 200 })) as unknown as typeof fetch;
-    expect(await fetchIcs("https://calendar.example.com/x.ics", { resolve: async () => ["93.184.216.34"], fetch: fakeFetch })).toContain("VEVENT");
+  it("connects to the address it checked, resolving only once", async () => {
+    let lookups = 0;
+    const seen: string[] = [];
+    const text = await fetchIcs("https://calendar.example.com/x.ics", {
+      resolve: async () => {
+        lookups++;
+        return ["93.184.216.34"];
+      },
+      get: async (_u, address) => {
+        seen.push(address);
+        return { status: 200, text: ICS };
+      },
+    });
+    expect(text).toContain("VEVENT");
+    expect(lookups).toBe(1);
+    expect(seen).toEqual(["93.184.216.34"]);
   });
 });
 

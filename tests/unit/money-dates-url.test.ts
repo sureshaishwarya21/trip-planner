@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatMinor, minorDigits, toMinor } from "@/lib/money";
-import { formatDateRange, parseIsoDate } from "@/lib/dates";
+import { formatDateRange, formatDayList, parseIsoDate } from "@/lib/dates";
 import { appUrl } from "@/lib/url";
 
 describe("money", () => {
@@ -59,5 +59,13 @@ describe("appUrl", () => {
       "https://q-git-x.vercel.app",
     );
     expect(appUrl({})).toBe("http://127.0.0.1:3000");
+  });
+});
+
+describe("formatDayList", () => {
+  it("joins runs into ranges for a text", () => {
+    expect(formatDayList(["2027-03-12", "2027-03-09", "2027-03-10", "2027-03-11", "2027-03-20"])).toBe("Mar 9 to 12 and Mar 20");
+    expect(formatDayList(["2027-02-27", "2027-02-28", "2027-03-01", "2027-03-05", "2027-03-07"])).toBe("Feb 27 to Mar 1, Mar 5 and Mar 7");
+    expect(formatDayList(["2027-03-05"])).toBe("Mar 5");
   });
 });

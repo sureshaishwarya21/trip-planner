@@ -62,6 +62,18 @@ test("find dates: friend marks busy days, organizer sees the best windows, sends
   expect(feed).toMatch(/^webcal:\/\/.+\/api\/ics\/[0-9a-f]{64}$/);
   const ics = await member.request.get(feed!.replace(/^webcal:\/\/[^/]+/, ""));
   expect(await ics.text()).toContain("SUMMARY:Spring cabin");
+
+  // Picking "Neither" as the only anonymous person on the trip shows a warning before saving.
+  await member.goto("/profile");
+  const cal = member.getByRole("region", { name: "Calendar" });
+  await cal.getByRole("radio", { name: /Neither/ }).check();
+  const note = cal.getByRole("note");
+  await expect(note).toContainText("You're the only one using this setting, so organizers may be able to guess it's you.");
+  await note.getByRole("button", { name: "Use this setting" }).click();
+  await expect(cal.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+  await member.reload();
+  await expect(cal.getByRole("radio", { name: /Neither/ })).toBeChecked();
+  await expect(cal.getByRole("note")).toContainText("Your busy days still count toward picking dates.");
 });
 
 test("a friend connects Google Calendar (fake) and picks who sees their reason", async ({ page }) => {
@@ -73,6 +85,8 @@ test("a friend connects Google Calendar (fake) and picks who sees their reason",
   await expect(page.getByRole("status").filter({ hasText: "Google Calendar is connected." })).toBeVisible();
   await expect(cal.getByText("Google Calendar", { exact: true })).toBeVisible();
   await cal.getByRole("radio", { name: /Neither/ }).check();
+  await expect(cal.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+  await expect(cal.getByRole("note")).toHaveCount(0);
   await page.reload();
   await expect(cal.getByRole("radio", { name: /Neither/ })).toBeChecked();
   await cal.getByRole("button", { name: "Disconnect" }).click();

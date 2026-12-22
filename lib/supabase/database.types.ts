@@ -663,7 +663,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "availability_grid":
+            "anonymous_alone":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"availability_grid":
 { Args: { "p_trip_id": string }; Returns: {
               "day": string,"label": string,"privacy": string,"status": string,"user_id": string
             }[]

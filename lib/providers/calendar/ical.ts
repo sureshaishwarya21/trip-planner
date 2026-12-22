@@ -1,6 +1,7 @@
 import "server-only";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { request as httpsRequest } from "node:https";
 import type { BusyInterval, CalendarEvent, CalendarSource, DateRange } from "@/lib/providers/calendar/types";
 
 /**
@@ -52,32 +53,68 @@ export function isPrivateAddress(ip: string): boolean {
 type Resolver = (host: string) => Promise<string[]>;
 const dnsResolver: Resolver = async (host) => (await lookup(host, { all: true, verbatim: true })).map((r) => r.address);
 
-export async function fetchIcs(raw: string, deps: { fetch?: typeof fetch; resolve?: Resolver } = {}): Promise<string> {
+/** Fetches a URL from one already-checked IP; the TLS certificate is still checked against the hostname. */
+export type PinnedGet = (u: URL, address: string) => Promise<{ status: number; text: string }>;
+
+const pinnedGet: PinnedGet = (u, address) =>
+  new Promise((resolve, reject) => {
+    const req = httpsRequest(
+      {
+        host: u.hostname,
+        servername: u.hostname,
+        port: 443,
+        path: `${u.pathname}${u.search}`,
+        method: "GET",
+        headers: { accept: "text/calendar, text/plain", "user-agent": "calendar-reader" },
+        // The connection goes to the address that passed the check, never a fresh lookup.
+        lookup: (_host, opts, cb) => {
+          const family = isIP(address);
+          if ((opts as { all?: boolean }).all) (cb as unknown as (e: null, a: { address: string; family: number }[]) => void)(null, [{ address, family }]);
+          else cb(null, address, family);
+        },
+        timeout: 8_000,
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        if (status < 200 || status >= 300) {
+          res.resume();
+          return resolve({ status, text: "" });
+        }
+        if (Number(res.headers["content-length"] ?? 0) > MAX_BYTES) {
+          res.destroy();
+          return reject(new IcalUrlError("That calendar is too large to read."));
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on("data", (c: Buffer) => {
+          size += c.length;
+          if (size > MAX_BYTES) {
+            res.destroy();
+            reject(new IcalUrlError("That calendar is too large to read."));
+          } else chunks.push(c);
+        });
+        res.on("end", () => resolve({ status, text: Buffer.concat(chunks).toString("utf8") }));
+        res.on("error", reject);
+      },
+    );
+    req.on("timeout", () => req.destroy(new IcalUrlError("The calendar server took too long.")));
+    req.on("error", reject);
+    req.end();
+  });
+
+export async function fetchIcs(raw: string, deps: { get?: PinnedGet; resolve?: Resolver } = {}): Promise<string> {
   const u = normalizeIcalUrl(raw);
+  // Resolve once, check every address, then connect to the one that was checked.
   const addresses = await (deps.resolve ?? dnsResolver)(u.hostname).catch(() => []);
   if (!addresses.length) throw new IcalUrlError("Couldn't find that calendar's server.");
-  if (addresses.some(isPrivateAddress)) throw new IcalUrlError("Use the calendar's public share link.");
-  const res = await (deps.fetch ?? fetch)(u, { redirect: "manual", signal: AbortSignal.timeout(8_000), headers: { accept: "text/calendar, text/plain" } });
+  if (addresses.some((a) => !isIP(a) || isPrivateAddress(a))) throw new IcalUrlError("Use the calendar's public share link.");
+  const res = await (deps.get ?? pinnedGet)(u, addresses[0]).catch((e) => {
+    throw e instanceof IcalUrlError ? e : new IcalUrlError("Couldn't reach that calendar.");
+  });
   if (res.status >= 300 && res.status < 400) throw new IcalUrlError("That link redirects; paste the final calendar link.");
-  if (!res.ok) throw new IcalUrlError(`The calendar server said ${res.status}.`);
-  if (Number(res.headers.get("content-length") ?? 0) > MAX_BYTES) throw new IcalUrlError("That calendar is too large to read.");
-  const reader = res.body?.getReader();
-  if (!reader) return "";
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_BYTES) {
-      await reader.cancel();
-      throw new IcalUrlError("That calendar is too large to read.");
-    }
-    chunks.push(value);
-  }
-  const text = Buffer.concat(chunks).toString("utf8");
-  if (!text.includes("BEGIN:VCALENDAR")) throw new IcalUrlError("That link isn't a calendar feed.");
-  return text;
+  if (res.status < 200 || res.status >= 300) throw new IcalUrlError(`The calendar server said ${res.status}.`);
+  if (!res.text.includes("BEGIN:VCALENDAR")) throw new IcalUrlError("That link isn't a calendar feed.");
+  return res.text;
 }
 
 /** Offset of a time zone from UTC at a moment, in minutes. */

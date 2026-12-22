@@ -88,6 +88,13 @@ export async function saveCalendarPrefs(actor: Actor, prefs: Partial<CalendarPre
   return next;
 }
 
+/** True when the actor would be the only anonymous person on one of their active trips. No names or counts. */
+export async function anonymousAlone(actor: Actor): Promise<boolean> {
+  const { data, error } = await actor.db.rpc("anonymous_alone");
+  if (error) throw fromDbError(error);
+  return !!data;
+}
+
 export async function myCalendarConnections(actor: Actor): Promise<{ provider: "google" | "ical"; lastSyncedAt: string | null; lastError: string | null }[]> {
   const { data, error } = await actor.db.rpc("my_calendar_connections");
   if (error) throw fromDbError(error);
@@ -129,13 +136,16 @@ export async function saveMyBusyDays(actor: Actor, tripId: string, days: { busy:
  * By text (Apple users, or anyone who'd rather say it): the days they're free.
  * Every other day in the window then counts as busy for them.
  */
-export async function saveMyFreeDays(actor: Actor, tripId: string, days: string[]): Promise<{ saved: number }> {
+export async function saveMyFreeDays(actor: Actor, tripId: string, days: string[]): Promise<{ saved: number; outDays: string[] }> {
   const trip = await getTrip(actor, tripId);
+  if (!trip.window_start || !trip.window_end) throw new CoreError("invalid", "The organizer hasn't picked a date range yet.");
   const free = checkDays(days, trip);
   if (!free.length) throw new CoreError("invalid", "None of those dates are in the trip's window.");
   await replaceRows(actor, tripId, "text", free.map((day) => ({ day, status: "free" as const })));
   await markResponded(actor, tripId, true);
-  return { saved: free.length };
+  // Every other day in the window counts as out; read back so they can correct it.
+  const outDays = daysBetween(trip.window_start, trip.window_end).filter((d) => !free.includes(d));
+  return { saved: free.length, outDays };
 }
 
 /** By text: days they can't make. Other days stay free. */

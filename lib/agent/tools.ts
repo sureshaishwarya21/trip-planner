@@ -13,7 +13,7 @@ import { rsvpSummary, setRsvp, startTrip, updateTrip } from "@/lib/core/trips";
 import type { AgentContext } from "@/lib/agent/context";
 import type { ToolSpec } from "@/lib/agent/model";
 import { introMessage } from "@/lib/agent/templates";
-import { formatDateRange } from "@/lib/dates";
+import { formatDateRange, formatDayList } from "@/lib/dates";
 import { formatMinor, toMinor } from "@/lib/money";
 import { maskPhone } from "@/lib/phone";
 import { SetupDraftSchema } from "@/lib/setup/fields";
@@ -307,7 +307,11 @@ const TOOLS = [
     schema: z.object({ days: z.array(date).min(1).max(181) }),
     async run(env, i) {
       const r = await saveMyFreeDays(env.actor, tripId(env), i.days);
-      return { saved_free_days: r.saved };
+      return {
+        saved_free_days: r.saved,
+        counting_you_out: r.outDays.length ? formatDayList(r.outDays) : "no days, you're free the whole window",
+        reply_with: "read back the days you're counting them out, like \"Got it, I'll count you out Mar 9 to 12 and Mar 20\", so they can correct it",
+      };
     },
   }),
   tool({

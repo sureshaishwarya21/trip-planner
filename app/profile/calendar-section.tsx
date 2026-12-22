@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { ErrorText, inputClass, labelClass, smallButtonClass, smallSecondaryButtonClass } from "@/components/ui";
-import { connectIcalAction, disconnectAction, savePrivacyAction, syncNowAction, type CalResult } from "@/app/profile/calendar-actions";
+import { anonymousAloneAction, connectIcalAction, disconnectAction, savePrivacyAction, syncNowAction, type CalResult } from "@/app/profile/calendar-actions";
 import type { Privacy } from "@/lib/core/availability";
 
 type Conn = { provider: "google" | "ical"; lastSyncedAt: string | null; lastError: string | null };
@@ -13,12 +13,18 @@ const PRIVACY: { value: Privacy; label: string; hint: string }[] = [
   { value: "anonymous", label: "Neither", hint: "You count in the totals. Nobody sees your name or reason, organizers included." },
 ];
 
-export function CalendarSection(props: { googleAvailable: boolean; connections: Conn[]; privacy: Privacy; smartRead: boolean; notice: string | null }) {
+export const ALONE_WARNING = "You're the only one using this setting, so organizers may be able to guess it's you. Your busy days still count toward picking dates.";
+
+export function CalendarSection(props: { googleAvailable: boolean; connections: Conn[]; privacy: Privacy; smartRead: boolean; notice: string | null; anonymousAlone: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [url, setUrl] = useState("");
   const [privacy, setPrivacy] = useState(props.privacy);
+  const [savedPrivacy, setSavedPrivacy] = useState(props.privacy);
+  const [privacySaved, setPrivacySaved] = useState(false);
   const [smart, setSmart] = useState(false);
+  // "pending": they picked Neither and would be alone; nothing is saved until they confirm.
+  const [alone, setAlone] = useState<"no" | "pending" | "saved">(props.privacy === "anonymous" && props.anonymousAlone ? "saved" : "no");
   const google = props.connections.find((c) => c.provider === "google");
   const ical = props.connections.find((c) => c.provider === "ical");
   const act = (fn: () => Promise<CalResult>, after?: () => void) =>
@@ -111,7 +117,24 @@ export function CalendarSection(props: { googleAvailable: boolean; connections: 
               checked={privacy === p.value}
               onChange={() => {
                 setPrivacy(p.value);
-                act(() => savePrivacyAction(p.value));
+                setPrivacySaved(false);
+                if (p.value !== "anonymous") {
+                  setAlone("no");
+                  act(() => savePrivacyAction(p.value), () => {
+                    setSavedPrivacy(p.value);
+                    setPrivacySaved(true);
+                  });
+                  return;
+                }
+                start(async () => {
+                  setError(null);
+                  if (await anonymousAloneAction().catch(() => false)) setAlone("pending");
+                  else act(() => savePrivacyAction("anonymous"), () => {
+                    setAlone("no");
+                    setSavedPrivacy("anonymous");
+                    setPrivacySaved(true);
+                  });
+                });
               }}
             />
             <span>
@@ -120,6 +143,38 @@ export function CalendarSection(props: { googleAvailable: boolean; connections: 
           </label>
         ))}
       </fieldset>
+      {privacySaved ? (
+        <p className="text-sm text-primary" role="status">
+          Saved
+        </p>
+      ) : null}
+      {alone !== "no" && privacy === "anonymous" ? (
+        <div className="flex flex-col gap-2 rounded-xl bg-warn-bg p-3 text-sm" role="note">
+          <p>{ALONE_WARNING}</p>
+          {alone === "pending" ? (
+            <div className="flex gap-2">
+              <button type="button" disabled={pending} className={smallButtonClass} onClick={() => act(() => savePrivacyAction("anonymous"), () => {
+                  setAlone("saved");
+                  setSavedPrivacy("anonymous");
+                  setPrivacySaved(true);
+                })}>
+                Use this setting
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                className={smallSecondaryButtonClass}
+                onClick={() => {
+                  setAlone("no");
+                  setPrivacy(savedPrivacy);
+                }}
+              >
+                Keep my current setting
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
     </div>
   );

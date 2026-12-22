@@ -4,6 +4,7 @@ import type { Actor } from "@/lib/core/actor";
 import { joinGroup } from "@/lib/core/groups";
 import { getTrip, startTrip } from "@/lib/core/trips";
 import {
+  anonymousAlone,
   disconnectCalendar,
   getDatesView,
   getDateVote,
@@ -216,7 +217,7 @@ describe("date tools in chat", () => {
     });
 
     const free = await runTool(await env(dee, "I'm free the 2nd to the 4th"), "set_my_free_dates", { days: ["2027-04-02", "2027-04-03", "2027-04-04"] });
-    expect(JSON.parse(free.content)).toEqual({ saved_free_days: 3 });
+    expect(JSON.parse(free.content)).toMatchObject({ saved_free_days: 3, counting_you_out: "Apr 1 and Apr 5 to 10" });
     expect((await getMyAvailability(actor(dee), g.tripId)).freeDaysOnly).toBe(true);
 
     // A member can't open a vote or set the window.
@@ -236,5 +237,20 @@ describe("date tools in chat", () => {
     expect((await runTool(await env(org2, "lock april 2"), "lock_dates", { start: "2027-04-02", end: "2027-04-04" })).isError).toBe(true);
     const locked = await runTool(await env(org2, "yes"), "lock_dates", { start: "2027-04-02", end: "2027-04-04" });
     expect(JSON.parse(locked.content)).toEqual({ locked: "Apr 2 to 4, 2027" });
+  });
+});
+
+describe("lone anonymous warning", () => {
+  it("is true only for someone who'd be the only anonymous person, and rechecks as others switch", async () => {
+    // Cy is the only anonymous member of the cabin trip.
+    expect(await anonymousAlone(actor(cy))).toBe(true);
+    // Ana would not be alone: Cy is already anonymous.
+    expect(await anonymousAlone(actor(ana))).toBe(false);
+    await saveCalendarPrefs(actor(ana), { privacy: "anonymous" });
+    expect(await anonymousAlone(actor(cy))).toBe(false);
+    await saveCalendarPrefs(actor(ana), { privacy: "name_only" });
+    expect(await anonymousAlone(actor(cy))).toBe(true);
+    // Outsiders learn nothing about this group: with no trips of their own, they're never "alone".
+    expect(await anonymousAlone(actor(outsider))).toBe(false);
   });
 });
