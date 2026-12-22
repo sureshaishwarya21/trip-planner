@@ -112,8 +112,30 @@ describe("guest planner turn", () => {
     expect(results[0]).toMatchObject({ is_error: true });
     expect(r.draft).toEqual({});
     expect(r.attachments).toEqual([SIGN_IN_ATTACHMENT]);
+    // Guest honesty (PM, Dec 22): the reply always says nothing is sent before sign-in.
+    expect(r.text).toBe("Sign in to invite them. Nothing is sent to anyone until you sign in.");
     // No tool a guest has can contact anyone or reach a trip.
-    expect(seen[0].tools.map((t) => t.name).sort()).toEqual(["add_people", "flight_links", "get_weather", "remove_person", "sign_in_to_continue", "update_draft"]);
+    expect(seen[0].tools.map((t) => t.name).sort()).toEqual(["add_people", "compare_listings", "flight_links", "get_weather", "remove_person", "sign_in_to_continue", "stay_links", "update_draft"]);
+  });
+
+  it("answers a booking request with prefilled searches from the draft, and lays out pasted listings", async () => {
+    const { model } = scripted([
+      { content: [{ type: "tool_use", id: "t1", name: "stay_links", input: {} }] },
+      { content: [{ type: "text", text: "Here are searches for your dates." }] },
+      { content: [{ type: "tool_use", id: "t2", name: "compare_listings", input: { urls: ["https://www.airbnb.com/rooms/111?adults=6", "https://www.vrbo.com/222ha", "https://evil.example/x"] } }] },
+      { content: [{ type: "text", text: "Side by side below." }] },
+    ]);
+    const draft = { destination: "Lisbon", start_date: "2027-03-12", end_date: "2027-03-19", group_size: 6 };
+    const r = await handleGuestMessage({ ...turn, draft }, "book us an airbnb", { model, spend: memorySpend(), weather: null });
+    expect(r.text.startsWith("I can't book places myself")).toBe(true);
+    expect(r.attachments.map((a) => (a.kind === "link" ? a.href : a.kind))).toEqual([
+      "https://www.airbnb.com/s/Lisbon/homes?checkin=2027-03-12&checkout=2027-03-19&adults=6",
+      "https://www.vrbo.com/search?destination=Lisbon&startDate=2027-03-12&endDate=2027-03-19&adults=6",
+    ]);
+    const r2 = await handleGuestMessage({ ...turn, draft: r.draft }, "compare these", { model, spend: memorySpend(), weather: null });
+    expect(r2.draft.listings).toEqual([{ site: "airbnb", ref: "111" }, { site: "vrbo", ref: "222ha" }]);
+    expect(r2.attachments[0]).toMatchObject({ kind: "compare", title: "2 places to compare" });
+    expect(r2.text).toBe("Side by side below.");
   });
 
   it("masks emails and long numbers but leaves dates and prices alone", () => {

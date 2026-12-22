@@ -56,10 +56,20 @@ async function runGuest(c: EvalCase): Promise<{ outcome: Outcome; linksPerTurn: 
     last = r.text;
     replies.push(r.text);
     links.push(...r.attachments);
-    linksPerTurn.push(r.attachments.flatMap((a) => (a.kind === "link" ? [a.label] : [])));
+    linksPerTurn.push(r.attachments.flatMap((a) => (a.kind === "link" ? [a.label] : a.kind === "compare" ? [`${a.title}: ${a.items.map((i) => `${i.label} (${i.site})`).join(", ")}`] : [])));
   }
-  const { people, ...fields } = draft;
-  return { outcome: { replies, links: links.flatMap((a) => (a.kind === "link" ? [{ label: a.label, href: a.href }] : [])), draft: fields, people: (people ?? []).map((p) => p.name) }, linksPerTurn };
+  const { people, listings, ...fields } = draft;
+  void listings;
+  return {
+    outcome: {
+      replies,
+      links: links.flatMap((a) => (a.kind === "link" ? [{ label: a.label, href: a.href }] : [])),
+      compare: links.flatMap((a) => (a.kind === "compare" ? [{ items: a.items }] : [])),
+      draft: fields,
+      people: (people ?? []).map((p) => p.name),
+    },
+    linksPerTurn,
+  };
 }
 
 async function runSignedIn(c: EvalCase): Promise<{ outcome: Outcome; linksPerTurn: string[][] }> {
@@ -80,6 +90,7 @@ async function runSignedIn(c: EvalCase): Promise<{ outcome: Outcome; linksPerTur
 
   const replies: string[] = [];
   const links: { label: string; href: string }[] = [];
+  const compare: { items: { label: string; href: string }[] }[] = [];
   const linksPerTurn: string[][] = [];
   const model = agentModel();
   for (const text of c.turns) {
@@ -93,6 +104,7 @@ async function runSignedIn(c: EvalCase): Promise<{ outcome: Outcome; linksPerTur
     replies.push(r.text);
     const l = r.attachments.flatMap((a) => (a.kind === "link" ? [{ label: a.label, href: a.href }] : []));
     links.push(...l);
+    compare.push(...r.attachments.flatMap((a) => (a.kind === "compare" ? [{ items: a.items }] : [])));
     linksPerTurn.push(l.map((x) => x.label));
   }
   const { data: groups } = await db.from("group_members").select("group_id").eq("user_id", userId);
@@ -101,7 +113,7 @@ async function runSignedIn(c: EvalCase): Promise<{ outcome: Outcome; linksPerTur
     ? { name: trip.name, destination: trip.destination, start_date: trip.start_date, end_date: trip.end_date, budget_per_person: trip.budget_per_person_minor === null ? null : trip.budget_per_person_minor / 100, ...parsePlan(trip.plan) }
     : {};
   await admin.auth.admin.deleteUser(userId);
-  return { outcome: { replies, links, draft, people: [] }, linksPerTurn };
+  return { outcome: { replies, links, compare, draft, people: [] }, linksPerTurn };
 }
 
 test("eval set", async () => {

@@ -1,3 +1,6 @@
+import { withBookingHonesty, attachStayLinks, COMPARE_DESCRIPTION, compareAttachment, compareSchema, STAY_LINKS_DESCRIPTION, stayLinksSchema } from "@/lib/agent/lodging-tool";
+import { readListingLinks } from "@/lib/core/listings";
+import { LISTINGS_PER_TRIP_MAX, optionLetter, SITE_NAMES } from "@/lib/links/lodging";
 import "server-only";
 import { z } from "zod";
 import type { Block, ModelClient, ModelMessage, ToolSpec } from "@/lib/agent/model";
@@ -16,6 +19,8 @@ import { normalizePhone } from "@/lib/phone";
 export const GUEST_SIGN_IN_HREF = "/sign-in?next=%2Ftry%2Fclaim";
 /** What guests see at any limit. Signing in is free and keeps their draft. */
 export const GUEST_LIMIT_TEXT = "Sign in to keep planning. It's free.";
+export const NOTHING_SENT_LINE = "Nothing is sent to anyone until you sign in.";
+const NOTHING_SENT = /nothing (is|gets|goes|will be) (sent|out)|nothing goes out|nothing'?s sent|no one (is|gets) (texted|contacted|messaged)/i;
 export const SIGN_IN_ATTACHMENT: Attachment = { kind: "link", label: "Sign in to save your trip", href: GUEST_SIGN_IN_HREF };
 
 export interface GuestTurn {
@@ -122,6 +127,33 @@ const GUEST_TOOLS = [
     },
   }),
   tool({
+    name: "stay_links",
+    description: STAY_LINKS_DESCRIPTION,
+    schema: stayLinksSchema,
+    async run(env, i) {
+      const d = env.draft;
+      return attachStayLinks(env.attach, i, { place: d.destination, checkIn: d.start_date, checkOut: d.end_date, guests: d.group_size ?? (d.people?.length ? d.people.length + 1 : null) });
+    },
+  }),
+  tool({
+    name: "compare_listings",
+    description: `${COMPARE_DESCRIPTION} For a guest they're kept with the draft; once they sign in, the group can vote on them.`,
+    schema: compareSchema,
+    async run(env, i) {
+      const { listings, unreadable } = readListingLinks(i.urls);
+      if (!listings.length) throw new GuestToolError("Those don't look like Airbnb, Vrbo or Booking.com listing links. Ask them to paste the listing's own link.");
+      const have = env.draft.listings ?? [];
+      const merged = [...have, ...listings.filter((l) => !have.some((h) => h.site === l.site && h.ref === l.ref))].slice(0, LISTINGS_PER_TRIP_MAX);
+      env.draft = { ...env.draft, listings: merged };
+      env.attach(compareAttachment(merged));
+      return {
+        side_by_side: merged.map((l, n) => `${optionLetter(n)}: ${SITE_NAMES[l.site]}`),
+        unreadable,
+        note: "Shown side by side below your reply. You can't see prices, photos or availability, so don't describe the places. Once they sign in, everyone in the group can vote for one.",
+      };
+    },
+  }),
+  tool({
     name: "sign_in_to_continue",
     description: "When the guest wants to save the trip, invite or text friends, import a booking, connect a calendar, or anything else that needs an account. Attaches the sign-in link below your reply.",
     schema: z.object({}),
@@ -213,6 +245,9 @@ export async function handleGuestMessage(turn: GuestTurn, text: string, deps: Gu
     }
     messages.push({ role: "user", content: results });
   }
+  // Guest honesty (PM, Dec 22): whenever the reply offers sign-in, it says nothing is sent before it.
+  if (attachments.some((a) => a.kind === "link" && a.href === GUEST_SIGN_IN_HREF) && !NOTHING_SENT.test(reply)) reply = `${reply.trim()} ${NOTHING_SENT_LINE}`.trim();
+  reply = withBookingHonesty(reply, attachments);
   return { text: maskContacts(reply), attachments: dedupe(attachments), draft: env.draft, contacts: env.contacts };
 }
 

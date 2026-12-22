@@ -1,4 +1,6 @@
-import { pickPlan, planHasContact } from "@/lib/trips/plan";
+import { attachStayLinks, COMPARE_DESCRIPTION, compareAttachment, compareSchema, STAY_LINKS_DESCRIPTION, stayLinksSchema } from "@/lib/agent/lodging-tool";
+import { addListings, readListingLinks } from "@/lib/core/listings";
+import { parsePlan, pickPlan, planHasContact } from "@/lib/trips/plan";
 import { attachFlightLinks, FLIGHT_LINKS_DESCRIPTION, flightLinksSchema } from "@/lib/agent/flight-links-tool";
 import { placeWeather } from "@/lib/agent/weather-lookup";
 import "server-only";
@@ -56,7 +58,9 @@ export type Attachment =
   | { kind: "link"; label: string; href: string }
   | { kind: "copy"; label: string; text: string }
   /** The "Saved: ..." line under a reply: what code just saved to the profile. */
-  | { kind: "saved"; text: string };
+  | { kind: "saved"; text: string }
+  /** Places to stay side by side: each listing's option letter, site and link. No prices, nothing fetched. */
+  | { kind: "compare"; title: string; items: { label: string; site: string; href: string }[]; voteHref?: string };
 
 interface Tool<S extends z.ZodType> {
   name: string;
@@ -569,6 +573,32 @@ const TOOLS = [
     schema: flightLinksSchema,
     async run(env, i) {
       return attachFlightLinks(env.attach, i);
+    },
+  }),
+  tool({
+    name: "stay_links",
+    description: STAY_LINKS_DESCRIPTION,
+    schema: stayLinksSchema,
+    async run(env, i) {
+      const t = env.ctx.trip;
+      const p = t ? parsePlan(t.plan) : {};
+      return attachStayLinks(env.attach, i, { place: t?.destination, checkIn: t?.start_date, checkOut: t?.end_date, guests: p.group_size });
+    },
+  }),
+  tool({
+    name: "compare_listings",
+    description: `${COMPARE_DESCRIPTION} They're saved to the trip, and everyone in the group can vote for one on the group page.`,
+    schema: compareSchema,
+    async run(env, i) {
+      const { listings, unreadable } = readListingLinks(i.urls);
+      need(listings.length, "Those don't look like Airbnb, Vrbo or Booking.com listing links. Ask them to paste the listing's own link.");
+      const saved = await addListings(env.actor, tripId(env), listings);
+      env.attach(compareAttachment(saved, await pageLink(env, `/groups/${groupId(env)}#places-to-stay`)));
+      return {
+        side_by_side: saved.map((l) => `${l.label}: ${l.siteName}, ${l.votes} ${l.votes === 1 ? "vote" : "votes"}`),
+        unreadable,
+        note: "Shown side by side below your reply, with a link where the group votes. You can't see prices, photos or availability, so don't describe the places.",
+      };
     },
   }),
   tool({

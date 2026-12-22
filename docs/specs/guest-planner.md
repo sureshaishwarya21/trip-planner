@@ -56,6 +56,13 @@ The pause message is the same at $8 or $7.
 - Open-ended questions get expert answers, for example "where should I go with 15 people for spring break", "best flights to Lisbon from NYC", "cheap warm weekend in February", "what do we do in Kauai with a group". How the planner answers lives in the versioned playbook, `docs/agent/planner-playbook.md`, appended to the guest and signed-in prompts.
 - Every question starts a draft trip: group size, dates or season, destination or candidates, origin cities, budget, vibe and must-dos go into structured trip fields (`trips.plan` for signed-in users, the session draft for guests), confirmed in one line ("Starting a draft: 15 people, spring break, deciding between Tulum, Miami and Puerto Rico."). Guests keep it in the session; signed-in users see it on their dashboard. Phone numbers and emails are never extracted from questions.
 
+Booking honesty (PM, Dec 22, before merging PR B):
+
+- Quorum can't book. When asked to book or find a place, it says so plainly, attaches prefilled Airbnb and Vrbo searches with the draft's destination, check-in, check-out and guest count (capped at 16, with a note to search twice for bigger groups), and offers to compare listings the group pastes in. Code adds a "can't book" line to any reply carrying those searches that doesn't already say it.
+- Pasted Airbnb, Vrbo and Booking.com listing links are shown side by side (Option A, B, ...) and saved to the trip, where each member picks one on the group page ("Places to stay"). Only the site and listing id are stored, and the link is rebuilt from them, so tracking parameters are dropped. Nothing is fetched: no prices, availability, scraping or unofficial APIs. A guest's pasted places come along at sign-in.
+- Once someone books, Quorum reminds them they can paste or forward the confirmation to save it.
+- Guests: anything that would contact people gets the sign-in link and "Nothing is sent to anyone until you sign in." Code adds that line when a reply with the sign-in link leaves it out.
+
 ## Evals (PR B)
 
 - At least 30 conversations: the PM's Paris message, typos, everything in one message, vague requests, a group of 24, and open-ended questions ("where should I go with 15 people for spring break", "best flights to Lisbon from NYC", "cheap warm weekend in February", "what do we do in Kauai with a group").
@@ -115,6 +122,7 @@ From the per-call costs in `docs/specs/agent-poc.md` and current list prices. Th
 - [ ] Preference memory works across two test trips, and is editable on the profile.
 - [ ] "Where should I go with 15 people for spring break" gives 3 to 4 grounded options and creates a draft trip with those fields.
 - [ ] "Best flights to X" gives advice plus working prefilled flight links, with no paid API calls.
+- [ ] "Book us an Airbnb" says it can't book and attaches Airbnb and Vrbo searches with the right dates and guests; pasted listings show side by side and the group can pick one.
 - [ ] Outcome logging is anonymous, and the opt-out toggle works (tested).
 - [ ] The eval set runs in CI with a score in the PR, and includes open-ended questions.
 - [ ] The privacy page is updated.

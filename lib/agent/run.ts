@@ -1,3 +1,4 @@
+import { withBookingHonesty } from "@/lib/agent/lodging-tool";
 import { maskContacts } from "@/lib/agent/mask";
 import "server-only";
 import { type AgentContext, buildContext, renderContext } from "@/lib/agent/context";
@@ -77,7 +78,7 @@ export async function handlePrivateMessage(
 
   // The opening of a friend's setup is fixed text, so the private-details line is always there.
   const opening = firstSetupMessage && ctx.trip ? `${setupOpening({ firstName: (ctx.senderName || ctx.draft.display_name || "").trim().split(/\s+/)[0] || null, tripName: ctx.trip.name })}\n\n` : "";
-  const finalText = maskContacts(`${opening}${reply}`.trim());
+  const finalText = maskContacts(withBookingHonesty(`${opening}${reply}`.trim(), attachments));
 
   const { error: saveError } = await actor.db.from("agent_threads").upsert(
     {

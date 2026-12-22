@@ -8,6 +8,7 @@ import { createGroup, decideJoinRequest, joinGroup } from "@/lib/core/groups";
 import { isMyProfileComplete } from "@/lib/core/profiles";
 import { setRsvp, type Rsvp } from "@/lib/core/trips";
 import { saveMyBusyDays, voteOnDates } from "@/lib/core/availability";
+import { pickListing } from "@/lib/core/listings";
 import { addFlightOption, type NewFlightOption } from "@/lib/core/flights";
 
 async function requireActor() {
@@ -105,5 +106,21 @@ export async function addMyFlightAction(tripId: string, o: NewFlightOption): Pro
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof CoreError ? e.message : "Couldn't save. Try again." };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Places to stay: each person picks one of the pasted listings
+// ---------------------------------------------------------------------------
+
+export async function pickPlaceAction(tripId: string, listingId: string | null): Promise<DateResult> {
+  const actor = await getActor();
+  if (!actor) return { ok: false, error: "You've been signed out. Sign in again." };
+  try {
+    await pickListing(actor, tripId, listingId);
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof CoreError ? e.message : "Couldn't save your pick. Try again." };
   }
 }

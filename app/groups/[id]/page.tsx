@@ -18,6 +18,8 @@ import { getDateVote, getMyAvailability } from "@/lib/core/availability";
 import { listSuggestions } from "@/lib/core/suggestions";
 import { daysBetween } from "@/lib/availability/solver";
 import { DateVote, MyDays } from "@/app/groups/[id]/dates";
+import { PlacePicker } from "@/app/groups/[id]/places";
+import { listListings } from "@/lib/core/listings";
 import { AddMyFlight } from "@/app/groups/[id]/my-flight";
 import { getMyFlight } from "@/lib/core/flights";
 import { formatLocal, stopsLabel } from "@/lib/flights/format";
@@ -56,13 +58,14 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
     ? await Promise.all([rsvpSummary(actor, trip.id), listBookings(actor, trip.id)])
     : [null, []];
   const planning = !!trip && !!trip.window_start && !!trip.window_end && trip.dates_status !== "locked" && !(trip.start_date && trip.end_date && trip.dates_status === "none");
-  const [myDays, vote, ideas] = trip
+  const [myDays, vote, ideas, places] = trip
     ? await Promise.all([
         planning ? getMyAvailability(actor, trip.id) : Promise.resolve(null),
         trip.dates_status === "voting" ? getDateVote(actor, id) : Promise.resolve(null),
         listSuggestions(actor, trip.id),
+        listListings(actor, trip.id),
       ])
-    : [null, null, []];
+    : [null, null, [], []];
   const acceptedIdeas = ideas.filter((s) => s.status === "accepted");
   const showFlights = !!trip && (trip.needs_flights || !!trip.destination_airport);
   const [myFlight, me] = showFlights && trip ? await Promise.all([getMyFlight(actor, trip.id), getMyProfile(actor)]) : [null, null];
@@ -97,6 +100,16 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
             <Muted>Vote on each option. Your organizer locks the dates.</Muted>
           </div>
           <DateVote options={vote.options.map((o) => ({ ...o, label: formatDateRange(o.start, o.end) }))} />
+        </Card>
+      ) : null}
+
+      {trip && places.length ? (
+        <Card label="Places to stay" className="flex flex-col gap-3">
+          <div id="places-to-stay">
+            <h2 className="text-lg font-semibold">Which place should we book?</h2>
+            <Muted>Pick one. Prices and availability are on each listing. {APP_NAME} doesn&apos;t book anything.</Muted>
+          </div>
+          <PlacePicker tripId={trip.id} places={places} />
         </Card>
       ) : null}
 
