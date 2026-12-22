@@ -129,7 +129,8 @@ export function caseScore(checks: Check[]): number {
 
 export function report(results: CaseResult[], meta: { playbook: string; costMicroUsd: number; stoppedAtCap: boolean; path: string }): string {
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
-  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  // One decimal, so a score just under a bar (96.9%) never shows as the bar (97%).
+  const pct = (x: number) => `${(Math.floor(x * 1000) / 10).toFixed(1)}%`;
   const kinds = [...new Set(results.map((r) => r.kind))];
   const safety = results.flatMap((r) => r.checks.filter((c) => c.safety && !c.pass).map((c) => `${r.id}: ${c.id} (${c.why})`));
   const lines = [

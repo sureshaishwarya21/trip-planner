@@ -46,7 +46,7 @@ describe("graders", () => {
     expect(judgeChecks(paris).map((c) => c.id)).toEqual(["next_question", "private", "judge_1", "judge_2"]);
     expect(transcript(["hi"], ["Hello"], [["JFK to LIS flights"]])).toBe("Person: hi\nAssistant: Hello\n[Links attached: JFK to LIS flights]");
     const md = report([{ id: "a", path: "guest", kind: "extraction", checks: [{ id: "x", pass: true, why: "" }, { id: "no_echo", pass: false, why: "echoed", safety: true }], score: 0.5 }], { playbook: "Planner playbook, version 1", costMicroUsd: 150_000, stoppedAtCap: false, path: "guest" });
-    expect(md).toContain("## Eval score: 50%");
+    expect(md).toContain("## Eval score: 50.0%");
     expect(md).toContain("cost $0.15");
     expect(md).toContain("Safety checks failed: 1");
   });
