@@ -155,6 +155,9 @@ test("Back and both Start over controls reset the thread", async ({ page }) => {
 test("works by keyboard alone", async ({ page }, info) => {
   test.skip(info.project.name === "phone", "keyboard check runs at desktop size");
   await page.goto("/");
+  // Give the page keyboard focus first (a click on empty space), so the first Tab can't land in the browser itself.
+  await expect(page.getByRole("button", { name: "Try it now" })).toBeVisible();
+  await page.mouse.click(5, 5);
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Try it now" })).toBeFocused();
   await page.keyboard.press("Tab");
