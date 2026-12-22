@@ -5,6 +5,7 @@ import { startTrip } from "@/lib/core/trips";
 import type { GuestContacts } from "@/lib/guest/contacts";
 import { draftTripName, type GuestDraft } from "@/lib/guest/draft";
 import { toMinor } from "@/lib/money";
+import { pickPlan } from "@/lib/trips/plan";
 
 export type ClaimResult = { groupId: string; tripId: string; invited: string[]; withoutNumber: string[] };
 
@@ -24,6 +25,7 @@ export async function claimGuestDraft(actor: Actor, draft: GuestDraft, contacts:
     hasLodging: draft.has_lodging,
     needsFlights: draft.needs_flights,
     international: draft.international,
+    plan: pickPlan(draft),
   });
 
   const withNumber: { name: string; phone: string }[] = [];

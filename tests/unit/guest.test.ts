@@ -113,7 +113,7 @@ describe("guest planner turn", () => {
     expect(r.draft).toEqual({});
     expect(r.attachments).toEqual([SIGN_IN_ATTACHMENT]);
     // No tool a guest has can contact anyone or reach a trip.
-    expect(seen[0].tools.map((t) => t.name).sort()).toEqual(["add_people", "get_weather", "remove_person", "sign_in_to_continue", "update_draft"]);
+    expect(seen[0].tools.map((t) => t.name).sort()).toEqual(["add_people", "flight_links", "get_weather", "remove_person", "sign_in_to_continue", "update_draft"]);
   });
 
   it("masks emails and long numbers but leaves dates and prices alone", () => {

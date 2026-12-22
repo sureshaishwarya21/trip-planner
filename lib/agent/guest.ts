@@ -3,14 +3,14 @@ import { z } from "zod";
 import type { Block, ModelClient, ModelMessage, ToolSpec } from "@/lib/agent/model";
 import { prompts } from "@/lib/agent/prompts";
 import type { Attachment } from "@/lib/agent/tools";
-import { AGENT_MAX_TOOL_ROUNDS, GUEST_MAPS_DAILY_LIMIT, MAPS_DAILY_LIMIT } from "@/lib/config";
+import { placeWeather } from "@/lib/agent/weather-lookup";
+import { maskContacts } from "@/lib/agent/mask";
+import { AGENT_MAX_TOOL_ROUNDS } from "@/lib/config";
 import { type GuestContacts, withContact, withoutContact } from "@/lib/guest/contacts";
 import { addPeople, describeDraft, DraftUpdateSchema, type GuestDraft, hasContactDetails, mergeDraft, removePerson } from "@/lib/guest/draft";
 import type { GuestSpendLog } from "@/lib/guest/spend";
+import { attachFlightLinks, FLIGHT_LINKS_DESCRIPTION, flightLinksSchema } from "@/lib/agent/flight-links-tool";
 import { normalizePhone } from "@/lib/phone";
-import { mapsProvider, testBase } from "@/lib/providers/maps";
-import { tripWeather } from "@/lib/providers/weather/openmeteo";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Where a guest goes to save their trip; the claim page carries the draft into the account. */
 export const GUEST_SIGN_IN_HREF = "/sign-in?next=%2Ftry%2Fclaim";
@@ -114,6 +114,14 @@ const GUEST_TOOLS = [
     },
   }),
   tool({
+    name: "flight_links",
+    description: FLIGHT_LINKS_DESCRIPTION,
+    schema: flightLinksSchema,
+    async run(env, i) {
+      return attachFlightLinks(env.attach, i);
+    },
+  }),
+  tool({
     name: "sign_in_to_continue",
     description: "When the guest wants to save the trip, invite or text friends, import a booking, connect a calendar, or anything else that needs an account. Attaches the sign-in link below your reply.",
     schema: z.object({}),
@@ -163,11 +171,7 @@ export function renderGuestContext(turn: GuestTurn, today: string): string {
 }
 
 /** Masks anything that looks like a phone number or email, so a reply can never echo one. */
-export function maskContacts(text: string): string {
-  return text
-    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[email hidden]")
-    .replace(/\+?\d[\d\s().-]{8,}\d/g, (run) => ((run.match(/\d/g)?.length ?? 0) >= 10 ? "[number hidden]" : run));
-}
+export { maskContacts };
 
 /**
  * One guest chat turn. The guest's words go to the model and are not stored;
@@ -224,22 +228,4 @@ function textOf(content: Block[]): string {
     .trim();
 }
 
-/** Geocodes with the maps provider (guests get their own share of the daily limit), then Open-Meteo. */
-const liveWeather: GuestWeather = async (place, start, end, today) => {
-  const maps = mapsProvider();
-  if (!maps) return { weather: null, note: "Weather lookups are off." };
-  const admin = createAdminClient();
-  const guestOk = (await admin.rpc("take_provider_quota", { p_provider: `guest:${maps.name}`, p_limit: GUEST_MAPS_DAILY_LIMIT })).data;
-  const sharedOk = guestOk ? (await admin.rpc("take_provider_quota", { p_provider: maps.name, p_limit: MAPS_DAILY_LIMIT })).data : false;
-  if (!sharedOk) return { weather: null, note: "Today's lookup limit is used up; give general seasonal guidance and say so." };
-  const where = await maps.geocode(place).catch(() => null);
-  if (!where) return { weather: null, note: `Couldn't find ${place}.` };
-  const mock = testBase(process.env, process.env.OPEN_METEO_BASE_URL);
-  const w = await tripWeather(where, start, end, { today, base: mock ? { forecast: mock, archive: mock } : undefined }).catch(() => null);
-  if (!w) return { where: where.label, weather: null, note: "No weather for those dates." };
-  return {
-    where: where.label,
-    kind: w.kind === "forecast" ? "forecast" : "last year's weather on the same dates",
-    days: w.days.map((d) => `${d.day}: high ${d.high}°${w.unit}, low ${d.low}°${w.unit}${d.snowCm ? `, ${d.snowCm} cm snow` : ""}${d.precipMm ? `, ${d.precipMm} mm rain` : ""}`),
-  };
-};
+const liveWeather: GuestWeather = placeWeather({ guest: true });

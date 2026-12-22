@@ -11,6 +11,8 @@ import { formatDateRange } from "@/lib/dates";
 import { formatMinor } from "@/lib/money";
 import { BUDGET_OPTIONS, COUNTRIES, PACE_OPTIONS } from "@/lib/profile/options";
 import { describePayingFor } from "@/lib/trip/paying-for";
+import { parsePlan, planRows } from "@/lib/trips/plan";
+import type { Trip } from "@/lib/core/trips";
 import type { Count } from "@/lib/trip/preferences";
 import type { TripQuestion } from "@/lib/trip/questions";
 import { decideJoinRequestAction } from "@/app/groups/actions";
@@ -86,6 +88,8 @@ async function DashboardView({ params }: PageProps<"/dashboard/[groupId]">) {
           RSVPs: {counts.in} in · {counts.maybe} maybe · {counts.out} can&apos;t go · {counts.noAnswer} no answer
         </p>
       ) : null}
+
+      {trip ? <PlanSoFar trip={trip} /> : null}
 
       <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
         <div className="flex flex-col gap-6 lg:col-span-2">
@@ -306,5 +310,25 @@ function PersonRow({ person: p, hasTrip, questions }: { person: DashboardPerson;
         </dl>
       </details>
     </li>
+  );
+}
+
+/** What the planner has pulled out of the organizer's questions so far (trips.plan). */
+function PlanSoFar({ trip }: { trip: Trip }) {
+  const rows = planRows(parsePlan(trip.plan));
+  if (trip.destination) rows.unshift({ label: "Destination", value: trip.destination });
+  if (!rows.length) return null;
+  return (
+    <Card label="Plan so far" className="flex flex-col gap-2">
+      <h2 className="font-semibold">Plan so far</h2>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        {rows.map((r) => (
+          <div key={r.label} className="contents">
+            <dt className="text-muted">{r.label}</dt>
+            <dd>{r.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
   );
 }

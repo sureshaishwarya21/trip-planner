@@ -60,6 +60,7 @@ npm run dev        # dev server at http://127.0.0.1:3000
 npm test           # Vitest unit tests
 npm run test:db    # Vitest against local Supabase (needs db:start and db:env)
 npm run e2e        # Playwright end-to-end tests (phone and desktop)
+npm run eval       # the eval set against the real API (costs cents; see evals/)
 npm run typecheck  # route types + tsc --noEmit
 npm run lint       # ESLint
 npm run db:start   # local Supabase (migrations applied); mail catcher at :54324
@@ -74,7 +75,8 @@ npm run db:types   # regenerate lib/supabase/database.types.ts
 - `lib/config.ts`: `APP_NAME`, `IMPORT_MODEL`, `SCREEN_MODEL`, `AGENT_MODEL`, `GUEST_MODEL`, efforts, and the dated switches (guest launch, app pause $8 then $7, evals). Limits are read only through `limitsFor()` in `lib/agent/limits.ts`, the one place to add paid plans later. AI cost per trip and organizer: `/admin` (gated by `ADMIN_USER_IDS`), `lib/admin/costs.ts`.
 - Guest mode: `app/try/` (the guest chat and the claim page after sign-in), `lib/agent/guest.ts` (the guest planner loop and its draft-only tools), `lib/guest/` (draft, encrypted contacts cookie, session, guest budget). Spec: `docs/specs/guest-planner.md`.
 - `lib/messaging/`: inbound iMessage handling (STOP, identity by phone, invite-list joins, group filter). The webhook is `app/api/channels/imessage/route.ts`.
-- `lib/agent/`: the chat agent (context block, tools, loop in `run.ts`, prompt loader). Tests use a scripted model; e2e uses the mock API in `e2e/mock-anthropic.ts`.
+- `lib/agent/`: the chat agent (context block, tools, loop in `run.ts`, prompt loader). Tests use a scripted model; e2e uses the mock API in `e2e/mock-anthropic.ts`. The planner playbook (`docs/agent/planner-playbook.md`, versioned) is appended to the reply and guest prompts; every reply passes through `lib/agent/mask.ts`. Flight links: `lib/links/flights.ts` (Google Flights, nothing paid). A trip's planning details (candidates, season, group size, origins, vibe, must-dos) are `trips.plan` (`lib/trips/plan.ts`).
+- `evals/`: the eval set and graders (`npm run eval`, real API, needs `ANTHROPIC_API_KEY`; `EVAL_PATH=full` adds signed-in cases and needs the local stack). CI: `.github/workflows/evals.yml`, by label or by hand in January, automatic from Feb 1, $1 a month.
 - `lib/core/`: the actions both front doors call. Each takes an `Actor` (user ID plus a Supabase client signed in as that user), so RLS applies. Never pass the secret-key client to a core action.
 - `lib/supabase/`: Supabase clients (server with user session, browser, anonymous).
 - `lib/providers/`: one adapter per external vendor. Calendar: `lib/providers/calendar/` (Google with a recording fake via `CALENDAR_FAKE=1`, iCal with an SSRF guard).
