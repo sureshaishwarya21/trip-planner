@@ -385,6 +385,15 @@ function Signup({ openedAt }: { openedAt: { current: number } }) {
       >
         {busy ? "Adding you..." : "Text me when it's ready"}
       </button>
+      <p className="flex justify-center gap-4 text-xs text-muted">
+        {/* New tab, so the thread and anything typed stay put. */}
+        <a href="/privacy" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-ink">
+          Privacy<span className="sr-only"> (opens in a new tab)</span>
+        </a>
+        <a href="/terms" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-ink">
+          Terms<span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      </p>
     </form>
   );
 }

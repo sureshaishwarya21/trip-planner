@@ -31,7 +31,26 @@ const WIDTH = {
 } as const;
 
 export function Page({ children, width = "narrow" }: { children: ReactNode; width?: keyof typeof WIDTH }) {
-  return <main className={`mx-auto flex w-full ${WIDTH[width]} flex-1 flex-col gap-6 px-5 py-8 md:px-8 md:py-10`}>{children}</main>;
+  return (
+    <>
+      <main className={`mx-auto flex w-full ${WIDTH[width]} flex-1 flex-col gap-6 px-5 py-8 md:px-8 md:py-10`}>{children}</main>
+      <SiteFooter />
+    </>
+  );
+}
+
+/** Small links at the foot of every page (Google requires them for the calendar app). */
+export function SiteFooter() {
+  return (
+    <footer className="mx-auto flex w-full max-w-md justify-center gap-5 px-5 pb-6 text-xs text-muted md:max-w-xl">
+      <Link href="/privacy" prefetch={false} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">
+        Privacy
+      </Link>
+      <Link href="/terms" prefetch={false} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">
+        Terms
+      </Link>
+    </footer>
+  );
 }
 
 export function Card({ children, className = "", label }: { children: ReactNode; className?: string; label?: string }) {

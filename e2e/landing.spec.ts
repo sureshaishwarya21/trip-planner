@@ -117,6 +117,8 @@ test("the preview runs every step, loops on anything but yes, and makes no netwo
   await expect(page.getByLabel("Mobile number")).toHaveAttribute("autocomplete", "tel");
   await expect(page.getByRole("checkbox", { name: /Text me when Quorum is ready/ })).not.toBeChecked();
   await expect(page.getByRole("button", { name: "Start over" })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Privacy (opens in a new tab)" })).toHaveAttribute("href", "/privacy");
+  await expect(page.getByRole("link", { name: "Terms (opens in a new tab)" })).toHaveAttribute("target", "_blank");
 
   expect(requests, requests.join("\n")).toEqual([]);
 });

@@ -12,7 +12,7 @@ What that means for people connecting:
 ## 1. Project
 
 1. Go to console.cloud.google.com and sign in with the Gmail account that sends the sign-in codes (or any account you control).
-2. Top bar, project picker, **New project**. Name it `quorum-calendar`. No organization. Create.
+2. Top bar, project picker, **New project**. Name it `Quorum`. No organization. Create.
 3. If Google asks for billing at any point, stop and tell the engineer; it shouldn't.
 
 ## 2. Turn on the Calendar API

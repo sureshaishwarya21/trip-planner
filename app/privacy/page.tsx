@@ -1,0 +1,120 @@
+import type { Metadata } from "next";
+import { Contact, LegalPage } from "@/components/legal";
+import { APP_NAME } from "@/lib/config";
+
+export const metadata: Metadata = { title: "Privacy", description: `What ${APP_NAME} collects, who processes it, and how to delete it.` };
+
+export default function PrivacyPage() {
+  return (
+    <LegalPage title="Privacy" updated="December 22, 2026">
+      <p>
+        {APP_NAME} is a free personal project that helps friend groups plan trips. This page says what it keeps, who helps run it, and how to get
+        your data deleted. Questions go to <Contact />.
+      </p>
+
+      <section className="flex flex-col gap-3" aria-labelledby="collect">
+        <h2 id="collect">What we collect</h2>
+        <ul>
+          <li>Your name and phone number, and your email address if you sign in on the web.</li>
+          <li>
+            Your trip profile answers, such as home airport, activities, food needs and pace, plus your RSVP, the trip dates you pick, and costs
+            your group adds.
+          </li>
+          <li>
+            Budget comfort, accessibility needs, citizenship and visa notes, only if you enter them on the web. {APP_NAME} never asks for these by
+            text.
+          </li>
+          <li>If you connect a calendar: which days you&apos;re free or busy.</li>
+          <li>
+            If you turn on the smarter calendar read: a short label for each busy day (like &quot;travel&quot; or &quot;work&quot;), so your group
+            can see why a day doesn&apos;t work. You can turn it off on your profile.
+          </li>
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="waitlist">
+        <h2 id="waitlist">If you join the waitlist</h2>
+        <p>
+          The preview on our home page runs in your browser, and nothing you type in it is sent or saved. If you ask for a text when {APP_NAME} is
+          ready, we keep your phone number, when you agreed, and the wording you agreed to. To stop sign-up spam we also keep a scrambled
+          (hashed) version of your IP address for 24 hours, never the address itself. We&apos;ll send one text when {APP_NAME} launches. If you
+          don&apos;t reply within 30 days, your number is deleted, and every waitlist number is deleted 12 months after sign-up either way. Email{" "}
+          <Contact /> to be removed sooner.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="never">
+        <h2 id="never">What we never store</h2>
+        <ul>
+          <li>Calendar event titles. With the smarter read on, titles are read to pick a label, then thrown away.</li>
+          <li>Booking text you paste in. We keep only the details you confirm, like dates and the address.</li>
+          <li>
+            What you type to {APP_NAME}. It saves the answer it took from your message and its own last reply. Group chat messages that don&apos;t
+            mention {APP_NAME} are ignored and never stored.
+          </li>
+          <li>Passport, ID, card or loyalty account numbers.</li>
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="sees">
+        <h2 id="sees">Who in your group sees what</h2>
+        <p>
+          People in your group see your name, RSVP and trip answers. Your group&apos;s organizers can also see your phone number, budget comfort and
+          visa note so they can plan. Your birth year is visible only to you.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="processors">
+        <h2 id="processors">Who processes data for us</h2>
+        <ul>
+          <li>Supabase stores the database and handles sign-in.</li>
+          <li>Vercel hosts the website.</li>
+          <li>
+            Anthropic&apos;s Claude reads messages you send {APP_NAME}, booking text you paste, and, with the smarter read on, calendar event titles,
+            so it can reply and pull out the details.
+          </li>
+          <li>Sendblue delivers {APP_NAME}&apos;s texts, so it handles phone numbers and messages.</li>
+          <li>Google provides calendar free and busy times if you connect it, and Gmail sends sign-in codes.</li>
+          <li>Splitwise receives your group&apos;s shared costs and members if your group connects it.</li>
+          <li>Geoapify turns trip addresses into maps and drive times.</li>
+          <li>Open-Meteo receives the trip&apos;s location to show the weather.</li>
+        </ul>
+        <p>We don&apos;t sell your data, share it with advertisers, or use it for ads. There are no analytics or ad trackers on the site.</p>
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="google">
+        <h2 id="google">Google user data</h2>
+        <p>
+          If you connect Google Calendar, {APP_NAME} asks for free and busy times only. If you also turn on the smarter read, it asks to read your
+          events so it can label your busy days. {APP_NAME} uses this only to show your group which dates work. It stores free and busy days and,
+          with the smarter read, the day labels. It never stores event titles or details, never shows them to anyone, and never uses Google data
+          for ads or to train AI models. Google data is shared only with the processors above, only to provide these features. Your Google
+          connection is stored encrypted, and you can disconnect it on your profile or in your Google account settings at any time, which deletes
+          the free and busy days we saved from it.
+        </p>
+        <p>
+          {APP_NAME}&apos;s use and transfer of information received from Google APIs will adhere to the{" "}
+          <a
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            className="font-medium text-primary underline underline-offset-4"
+          >
+            Google API Services User Data Policy
+          </a>
+          , including the Limited Use requirements.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="delete">
+        <h2 id="delete">Deleting your data</h2>
+        <ul>
+          <li>Text STOP to stop all texts from {APP_NAME}.</li>
+          <li>Text LEAVE to leave a trip. Your organizer will see that you left.</li>
+          <li>
+            To delete your account and everything tied to it, email <Contact /> from your email address or tell us your phone number. We&apos;ll
+            delete it within 30 days and confirm when it&apos;s done.
+          </li>
+        </ul>
+      </section>
+    </LegalPage>
+  );
+}
