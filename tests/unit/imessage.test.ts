@@ -118,3 +118,14 @@ describe("LEAVE and DASHBOARD keywords", () => {
     expect(isYes("yes but later")).toBe(false);
   });
 });
+
+describe("phone handoff codes", () => {
+  it("are 8 unambiguous characters, found anywhere in the text", async () => {
+    const { findPhoneCode, newPhoneCode } = await import("@/lib/auth/phone-codes");
+    const c = newPhoneCode();
+    expect(c).toMatch(/^PH-[A-HJ-KM-NP-Z2-9]{8}$/);
+    expect(findPhoneCode(`Hi, continuing from the web. Code ${c.toLowerCase()}`)).toBe(c);
+    expect(findPhoneCode("PH-0OIL1234")).toBeNull();
+    expect(findPhoneCode("no code here")).toBeNull();
+  });
+});

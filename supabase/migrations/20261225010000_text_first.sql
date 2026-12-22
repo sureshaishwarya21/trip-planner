@@ -18,3 +18,20 @@ alter table public.trip_questions add constraint trip_questions_options_check ch
   and public.valid_tags(options)
   and (case when kind = 'text' then cardinality(options) = 0 else cardinality(options) >= 2 end)
 );
+
+-- "Continue on your phone" (PM design boards, approved Dec 22): a web page
+-- shows a QR that opens a text with a single-use code. The code lasts 10
+-- minutes and links only a phone with no account or the phone already on
+-- that account. Only the hash is stored. Server-only: no client access.
+create table public.phone_link_codes (
+  code_hash text primary key check (char_length(code_hash) = 64),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  group_id uuid references public.groups (id) on delete cascade,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index phone_link_codes_user_idx on public.phone_link_codes (user_id, created_at desc);
+alter table public.phone_link_codes enable row level security;
+revoke all on table public.phone_link_codes from anon, authenticated;
+grant all on table public.phone_link_codes to service_role;

@@ -20,6 +20,8 @@ export interface DashboardPerson extends PayingForAnswer {
   displayName: string;
   role: "organizer" | "member" | "invited";
   status: SetupStatus;
+  /** For people on the invite list who haven't joined: when they were added. */
+  invitedAt: string | null;
   rsvp: Rsvp | null;
   textsOff: boolean;
   /** Behind each name, per the privacy tiers: what every member sees, plus the organizer tier if the person shared it with this group. */
@@ -52,6 +54,8 @@ export interface Dashboard {
   questions: TripQuestion[];
   preferences: GroupPreferences;
   usage: Usage | null;
+  /** Booked so far, per person on the trip, when every booking shares one currency. */
+  perPerson: { minor: number; currency: string } | null;
   counts: { in: number; maybe: number; out: number; noAnswer: number; invited: number; started: number; setUp: number; total: number };
 }
 
@@ -84,13 +88,13 @@ export async function getDashboard(actor: Actor, groupId: string): Promise<Dashb
   const profileBy = new Map(profiles.data.map((p) => [p.user_id, p]));
   const detailBy = new Map(details.data.map((d) => [d.user_id, d]));
 
-  let members: { user_id: string; rsvp: Rsvp | null; paying_for: PayingForAnswer["payingFor"]; paying_for_names: string[]; covered_by: string | null }[] = [];
+  let members: { user_id: string; rsvp: Rsvp | null; paying_for: PayingForAnswer["payingFor"]; paying_for_names: string[]; covered_by: string | null; setup_done_at: string | null }[] = [];
   let bookings: Booking[] = [];
   let questions: TripQuestion[] = [];
   const answersBy = new Map<string, TripAnswers>();
   if (trip) {
     const [rows, list, qs, answers] = await Promise.all([
-      actor.db.from("trip_members").select("user_id, rsvp, paying_for, paying_for_names, covered_by").eq("trip_id", trip.id),
+      actor.db.from("trip_members").select("user_id, rsvp, paying_for, paying_for_names, covered_by, setup_done_at").eq("trip_id", trip.id),
       listBookings(actor, trip.id),
       getTripQuestions(actor, trip.id),
       actor.db.from("trip_answers").select("user_id, answers").eq("trip_id", trip.id),
@@ -111,12 +115,14 @@ export async function getDashboard(actor: Actor, groupId: string): Promise<Dashb
     const m = byUser.get(c.userId);
     const p = profileBy.get(c.userId);
     const d = detailBy.get(c.userId);
-    const setUp = c.isComplete && (!trip || !!m?.paying_for);
+    // Set when they finish, by text or on the web (text-first setup).
+    const setUp = trip ? !!m?.setup_done_at : c.isComplete;
     return {
       userId: c.userId,
       displayName: c.displayName.trim() || "Someone",
       role: c.role,
       status: setUp ? "set_up" : "started",
+      invitedAt: null,
       rsvp: m?.rsvp ?? null,
       textsOff: textsOff.has(c.userId),
       payingFor: m?.paying_for ?? null,
@@ -145,6 +151,7 @@ export async function getDashboard(actor: Actor, groupId: string): Promise<Dashb
       displayName: i.name,
       role: "invited",
       status: "invited",
+      invitedAt: i.invitedAt,
       rsvp: null,
       textsOff: false,
       payingFor: null,
@@ -163,6 +170,12 @@ export async function getDashboard(actor: Actor, groupId: string): Promise<Dashb
   );
 
   const u = usageRes.data[0];
+  const priced = bookings.filter((b) => b.total_cost_minor !== null && b.currency);
+  const currencies = new Set(priced.map((b) => b.currency));
+  const perPerson =
+    priced.length && currencies.size === 1 && people.length
+      ? { minor: Math.round(priced.reduce((n, b) => n + b.total_cost_minor!, 0) / people.length), currency: priced[0].currency! }
+      : null;
   const count = (r: Rsvp | null) => joined.filter((p) => p.rsvp === r).length;
   return {
     group: { id: group.id, name: group.name },
@@ -172,6 +185,7 @@ export async function getDashboard(actor: Actor, groupId: string): Promise<Dashb
     joinRequests,
     questions,
     preferences: prefs,
+    perPerson,
     usage: u ? { callsToday: u.calls_today, groupMonthMicroUsd: Number(u.group_month_microusd), allMonthMicroUsd: Number(u.all_month_microusd), capsHitToday: u.caps_hit_today } : null,
     counts: {
       in: count("in"),

@@ -2,6 +2,7 @@ import "server-only";
 import { buildContext } from "@/lib/agent/context";
 import { handlePrivateMessage, type RunDeps } from "@/lib/agent/run";
 import { issueLinkToken } from "@/lib/auth/link-tokens";
+import { findPhoneCode, redeemPhoneCode } from "@/lib/auth/phone-codes";
 import { APP_NAME, groupMode } from "@/lib/config";
 import { type Actor, fromDbError } from "@/lib/core/actor";
 import { leaveGroup, listMyGroups } from "@/lib/core/groups";
@@ -20,7 +21,7 @@ export interface InboundDeps {
   now?: Date;
 }
 
-export type InboundOutcome = "duplicate" | "stale" | "ignored" | "dropped" | "opted_out" | "opted_in" | "link" | "replied" | "group_later" | "not_listed" | "invite_pending" | "dashboard" | "leave_asked" | "left";
+export type InboundOutcome = "duplicate" | "stale" | "ignored" | "dropped" | "opted_out" | "opted_in" | "link" | "replied" | "group_later" | "not_listed" | "invite_pending" | "dashboard" | "leave_asked" | "left" | "phone_linked" | "phone_code_refused";
 
 /**
  * Handles one verified iMessage. Nothing the person wrote is stored or
@@ -61,6 +62,10 @@ export async function handleIncoming(msg: IncomingMessage, deps: InboundDeps): P
     await optOut(phone);
     return "opted_out";
   }
+
+  // A "Continue on your phone" code is handled before any account is made for the number.
+  const phoneCode = findPhoneCode(msg.text);
+  if (phoneCode) return redeemFromText(phoneCode, phone, deps);
 
   const { userId } = await userIdForPhone(phone);
   const actor = await actorFor(userId);
@@ -105,6 +110,33 @@ export async function handleIncoming(msg: IncomingMessage, deps: InboundDeps): P
   const reply = await handlePrivateMessage(actor, { channel: "imessage", text }, deps.run);
   for (const part of toTexts(reply.text, reply.attachments)) await deps.channel.sendPrivate(phone, part);
   return "replied";
+}
+
+async function redeemFromText(code: string, phone: string, deps: InboundDeps): Promise<InboundOutcome> {
+  const r = await redeemPhoneCode(code, phone);
+  if (r.status === "someone_else") {
+    await deps.channel.sendPrivate(phone, "This code belongs to someone else, so I didn't use it. If it's yours, scan the code again from your own phone.");
+    return "phone_code_refused";
+  }
+  if (r.status === "other_phone") {
+    await deps.channel.sendPrivate(phone, `That account already texts ${APP_NAME} from another number, so I didn't link this one. Text from that phone instead.`);
+    return "phone_code_refused";
+  }
+  if (r.status !== "linked" && r.status !== "already") {
+    await deps.channel.sendPrivate(phone, "That code has expired or was already used. Open the page again for a fresh one, or text LINK.");
+    return "phone_code_refused";
+  }
+  const actor = await actorFor(r.userId);
+  const ctx = await buildContext(actor, { channel: "imessage", focusGroupId: r.groupId, lastAgentMessage: null });
+  const name = ctx.senderName.split(/\s+/)[0];
+  const trip = ctx.trip?.name ?? ctx.group?.name;
+  const msg = `You're all connected${name ? `, ${name}` : ""}.${trip ? ` We're on ${trip}.` : ""} Text me here anytime: changes, questions, or LINK for your private page.`;
+  const { error } = await actor.db
+    .from("agent_threads")
+    .upsert({ channel: "imessage", user_id: r.userId, group_id: ctx.group?.id ?? r.groupId, last_agent_message: msg }, { onConflict: "channel,user_id" });
+  if (error) throw fromDbError(error);
+  await deps.channel.sendPrivate(phone, msg);
+  return "phone_linked";
 }
 
 const LEAVE_PROMPT = "Leave ";

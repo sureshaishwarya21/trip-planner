@@ -7,6 +7,7 @@ import type { Actor } from "@/lib/core/actor";
 import { addInvitees, confirmInvitees } from "@/lib/core/invitees";
 import { startTrip } from "@/lib/core/trips";
 import { handleIncoming, type InboundDeps } from "@/lib/messaging/inbound";
+import { issuePhoneCode } from "@/lib/auth/phone-codes";
 import { guardOptOuts, isOptedOut } from "@/lib/providers/channels";
 import { recordingFetch } from "@/lib/providers/channels/fake";
 import { parseSendblue, sendblueChannel } from "@/lib/providers/channels/imessage-sendblue";
@@ -226,5 +227,55 @@ describe("group chats", () => {
     expect(fetch.sent).toHaveLength(0);
     // A group message never creates an account.
     expect(ok(await admin.from("channel_identities").select("user_id").eq("external_id", from))).toEqual([]);
+  });
+});
+
+describe("Continue on your phone (approved safeguard, Dec 22)", () => {
+  it("links a phone with no account, once; the same phone again is fine; any other phone is refused", async () => {
+    const web = await createUser("webonly");
+    const mine = phone();
+    const { send, texts, seen } = setup(["should never run"]);
+
+    const code = await issuePhoneCode(web.id, null);
+    expect(await send(mine, `Hi Quorum, continuing from the web. Code ${code}`)).toBe("phone_linked");
+    expect(texts(mine)[0]).toContain("You're all connected");
+    expect(ok(await admin.from("channel_identities").select("user_id").eq("external_id", mine).single()).user_id).toBe(web.id);
+    // Works once.
+    expect(await send(mine, `Code ${code}`)).toBe("phone_code_refused");
+    expect(texts(mine).at(-1)).toContain("expired or was already used");
+
+    // The phone already on the account: fine.
+    expect(await send(mine, `Code ${await issuePhoneCode(web.id, null)}`)).toBe("phone_linked");
+
+    // A phone that belongs to someone else: refused, and the code stays unused.
+    const other = phone();
+    await send(other, "hello");
+    const fresh = await issuePhoneCode(web.id, null);
+    expect(await send(other, `Code ${fresh}`)).toBe("phone_code_refused");
+    expect(texts(other).at(-1)).toContain("belongs to someone else");
+    expect(ok(await admin.from("channel_identities").select("user_id").eq("external_id", other).single()).user_id).not.toBe(web.id);
+
+    // A new phone for an account that already texts from another number: refused.
+    const third = phone();
+    expect(await send(third, `Code ${fresh}`)).toBe("phone_code_refused");
+    expect(texts(third).at(-1)).toContain("another number");
+    expect(ok(await admin.from("channel_identities").select("user_id").eq("external_id", third))).toEqual([]);
+    expect(seen.length).toBeLessThanOrEqual(1);
+  });
+
+  it("an expired code does nothing", async () => {
+    const web = await createUser("webexp");
+    const code = await issuePhoneCode(web.id, null);
+    await admin.from("phone_link_codes").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("user_id", web.id);
+    const p = phone();
+    const { send } = setup();
+    expect(await send(p, `Code ${code}`)).toBe("phone_code_refused");
+    expect(ok(await admin.from("channel_identities").select("user_id").eq("external_id", p))).toEqual([]);
+  });
+
+  it("clients can't read the codes table", async () => {
+    const u = await createUser("codereader");
+    await issuePhoneCode(u.id, null);
+    expect((await u.client.from("phone_link_codes").select("*")).error).not.toBeNull();
   });
 });

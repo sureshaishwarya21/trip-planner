@@ -16,7 +16,7 @@ import { introMessage } from "@/lib/agent/templates";
 import { formatDateRange } from "@/lib/dates";
 import { formatMinor, toMinor } from "@/lib/money";
 import { maskPhone } from "@/lib/phone";
-import { missingSetupFields, SetupDraftSchema } from "@/lib/setup/fields";
+import { SetupDraftSchema } from "@/lib/setup/fields";
 import { appUrl } from "@/lib/url";
 import { issueLinkToken } from "@/lib/auth/link-tokens";
 import { getChannel } from "@/lib/providers/channels";

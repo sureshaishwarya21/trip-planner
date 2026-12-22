@@ -40,15 +40,15 @@ export function SetupForm(props: { groupId: string; tripName: string; internatio
         setError(result.error);
         return;
       }
-      router.push(`/groups/${groupId}?setup=done`);
+      router.push(`/groups/${groupId}?setup=saved`);
     });
 
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <PageTitle eyebrow={tripName}>Check your setup</PageTitle>
+        <PageTitle eyebrow="Optional · filled in from your texts">Your {tripName} profile</PageTitle>
         <p className="max-w-2xl text-sm leading-6 text-muted">
-          Here&apos;s what I understood. Fix anything that&apos;s wrong, add the private details, and tap Confirm. Nothing is saved until you do.
+          Everything you told us by text is already saved. Change anything here, or add private details only the organizer sees.
         </p>
       </div>
 
@@ -102,8 +102,8 @@ export function SetupForm(props: { groupId: string; tripName: string; internatio
 
           <section aria-labelledby="private" className="flex flex-col gap-5 rounded-[20px] border border-line bg-surface p-5 md:p-6">
             <div>
-              <h2 id="private" className="text-lg font-semibold">Private details</h2>
-              <p className="text-sm text-muted">Only you and the group&apos;s organizers see these. Never send them by text.</p>
+              <h2 id="private" className="text-lg font-semibold">Private, only here</h2>
+              <p className="text-sm text-muted">Only the organizer sees these, never the group. Never asked by text.</p>
             </div>
             {international ? (
               <>
@@ -122,7 +122,7 @@ export function SetupForm(props: { groupId: string; tripName: string; internatio
       <div className="flex flex-col gap-3 lg:max-w-sm">
         {error ? <ErrorText>{error}</ErrorText> : null}
         <button type="button" disabled={pending} onClick={submit} className={buttonClass}>
-          {pending ? "Saving..." : "Confirm"}
+          {pending ? "Saving..." : "Save changes"}
         </button>
       </div>
     </div>

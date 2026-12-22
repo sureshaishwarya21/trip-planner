@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Header } from "@/components/header";
-import { Card, Muted, Page, PageTitle, Pill, smallButtonClass, smallSecondaryButtonClass } from "@/components/ui";
+import { Card, Muted, Pill, smallButtonClass, smallSecondaryButtonClass } from "@/components/ui";
 import { formatUsd } from "@/lib/agent/cost";
 import { requireActor } from "@/lib/auth/session";
 import { MONTHLY_SPEND_CEILING_MICROUSD } from "@/lib/config";
@@ -16,18 +14,15 @@ import { describePayingFor } from "@/lib/trip/paying-for";
 import type { Count } from "@/lib/trip/preferences";
 import type { TripQuestion } from "@/lib/trip/questions";
 import { decideJoinRequestAction } from "@/app/groups/actions";
-import { QuestionsEditor } from "@/app/dashboard/[groupId]/questions-editor";
+import { PhoneHandoff } from "@/components/phone-handoff";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default function DashboardPage(props: PageProps<"/dashboard/[groupId]">) {
   return (
-    <Page width="wide">
-      <Header signedIn />
-      <Suspense fallback={<Muted>Loading...</Muted>}>
-        <DashboardView {...props} />
-      </Suspense>
-    </Page>
+    <Suspense fallback={<Muted>Loading...</Muted>}>
+      <DashboardView {...props} />
+    </Suspense>
   );
 }
 
@@ -42,25 +37,10 @@ async function DashboardView({ params }: PageProps<"/dashboard/[groupId]">) {
     throw e;
   }
   const { group, trip, people, bookings, counts, joinRequests, questions, preferences, usage } = data;
+  const notStarted = people.filter((p) => p.status === "invited");
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <PageTitle eyebrow={<Link href={`/groups/${group.id}`} className="underline underline-offset-4">{group.name}</Link>}>
-          {trip ? trip.name : "Dashboard"}
-        </PageTitle>
-        <Muted>
-          {trip
-            ? [
-                trip.start_date && trip.end_date ? formatDateRange(trip.start_date, trip.end_date) : "Dates not set",
-                trip.budget_per_person_minor !== null && trip.budget_currency ? `about ${formatMinor(trip.budget_per_person_minor, trip.budget_currency)} a person` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : "No trip yet."}
-        </Muted>
-      </div>
-
       {joinRequests.length ? (
         <Card label="Join requests" className="flex flex-col gap-3 border-accent">
           <h2 className="font-semibold">Asked to join</h2>
@@ -92,28 +72,20 @@ async function DashboardView({ params }: PageProps<"/dashboard/[groupId]">) {
         </p>
       ) : null}
 
-      <section aria-label="Progress" className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
-        <Stat label="Set up" value={counts.setUp} />
-        <Stat label="Setting up" value={counts.started} />
-        <Stat label="Invited, not started" value={counts.invited} />
-        <Stat label="In" value={counts.in} />
-        <Stat label="Maybe" value={counts.maybe} />
-        <Stat label="Can't go" value={counts.out} />
-        <Stat label="No answer" value={counts.noAnswer} />
+      <section aria-label="Progress" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="All set" value={counts.setUp} tone="good" />
+        <Stat label="Setting up by text" value={counts.started} />
+        <Stat label="Invited, not started" value={counts.invited} tone={counts.invited ? "warn" : undefined} />
+        {data.perPerson ? <Stat label="Per person so far" value={formatMinor(data.perPerson.minor, data.perPerson.currency)} /> : <Stat label="Going" value={counts.in} />}
       </section>
+      {trip ? (
+        <p className="-mt-3 text-sm text-muted">
+          RSVPs: {counts.in} in · {counts.maybe} maybe · {counts.out} can&apos;t go · {counts.noAnswer} no answer
+        </p>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
         <div className="flex flex-col gap-6 lg:col-span-2">
-          {trip ? (
-            <Card label="Trip questions" className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-semibold">Trip questions</h2>
-                {trip.questions_status === "approved" ? <Pill tone="good">Approved</Pill> : trip.questions_status === "draft" ? <Pill tone="warn">Needs your OK</Pill> : null}
-              </div>
-              <QuestionsEditor key={`${trip.questions_status}-${questions.map((q) => q.key).join()}`} groupId={group.id} status={trip.questions_status as "none" | "draft" | "approved"} initial={questions} />
-            </Card>
-          ) : null}
-
           <Card label="People" className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between">
               <h2 className="font-semibold">People</h2>
@@ -130,6 +102,21 @@ async function DashboardView({ params }: PageProps<"/dashboard/[groupId]">) {
         </div>
 
         <div className="flex flex-col gap-6">
+          {notStarted.length ? (
+            <Card label="Invited, not started" className="flex flex-col gap-3">
+              <h2 className="font-semibold">Invited, not started</h2>
+              <ul className="flex flex-col divide-y divide-line text-sm">
+                {notStarted.map((p) => (
+                  <li key={`ns-${p.displayName}`} className="flex items-center justify-between gap-3 py-2">
+                    <span className="font-medium">{p.displayName}</span>
+                    <span className="text-muted">{p.invitedAt ? invitedAgo(p.invitedAt) : null}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted">They haven&apos;t texted yet. Nudges by text arrive once texting invites is turned on.</p>
+            </Card>
+          ) : null}
+
           <Card label="Group preferences" className="flex flex-col gap-4">
             <div>
               <h2 className="font-semibold">Group preferences</h2>
@@ -164,6 +151,8 @@ async function DashboardView({ params }: PageProps<"/dashboard/[groupId]">) {
               </>
             )}
           </Card>
+
+          <PhoneHandoff userId={actor.userId} groupId={group.id} />
 
           {usage ? (
             <Card label="Usage" className="flex flex-col gap-2 text-sm">
@@ -209,13 +198,19 @@ async function DashboardView({ params }: PageProps<"/dashboard/[groupId]">) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value, tone }: { label: string; value: number | string; tone?: "good" | "warn" }) {
+  const color = tone === "good" ? "text-primary" : tone === "warn" ? "text-accent-text" : "text-heading";
   return (
-    <div className="rounded-xl border border-line bg-surface px-2 py-3 text-center">
-      <p className="text-xl font-bold">{value}</p>
-      <p className="text-xs text-muted">{label}</p>
+    <div className="rounded-[20px] border border-line bg-surface px-4 py-4">
+      <p className={`font-[family-name:var(--font-display)] text-3xl font-bold ${color}`}>{value}</p>
+      <p className="text-sm text-muted">{label}</p>
     </div>
   );
+}
+
+function invitedAgo(iso: string): string {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  return days <= 0 ? "Invited today" : days === 1 ? "Invited yesterday" : `Invited ${days} days ago`;
 }
 
 function Tally({ title, items, empty, extra }: { title: string; items: Count[]; empty: string; extra?: string }) {

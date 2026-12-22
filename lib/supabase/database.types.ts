@@ -307,6 +307,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"phone_link_codes": {
+                  Row: {
+                    "code_hash": string,"created_at": string,"expires_at": string,"group_id": string | null,"used_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code_hash": string,"created_at"?: string,"expires_at": string,"group_id"?: string | null,"used_at"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "code_hash"?: string,"created_at"?: string,"expires_at"?: string,"group_id"?: string | null,"used_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "phone_link_codes_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"private_shares": {
                   Row: {
                     "created_at": string,"group_id": string,"user_id": string
