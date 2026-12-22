@@ -34,7 +34,7 @@ What that means for people connecting:
 1. **Google Auth Platform > Clients** (older consoles: **APIs & Services > Credentials**) **> Create client**.
 2. Application type **Web application**. Name `quorum-web`.
 3. **Authorized redirect URIs**, add each exactly, with no trailing slash:
-   - Production: `https://<production domain>/api/calendar/google/callback`, where the production domain is the `.vercel.app` domain shown in Vercel > Project > Settings > Domains (the one marked Production). The app builds this from Vercel's `VERCEL_PROJECT_PRODUCTION_URL`, so it must be that domain and not a deployment-specific URL.
+   - Production: `https://quorumtrips.vercel.app/api/calendar/google/callback`. The app builds this from `APP_URL` in Vercel Production, so the two must match exactly. If the production domain ever changes, change `APP_URL`, this redirect URI, and the Supabase URLs together.
    - Local, optional: `http://127.0.0.1:3000/api/calendar/google/callback`
 4. If the console asks for **Authorized domains** on the Branding page, add the production host (a `.vercel.app` hostname counts as its own domain).
 5. Create. Copy the **Client ID** and **Client secret** straight into Vercel (next step). Don't paste them anywhere else.

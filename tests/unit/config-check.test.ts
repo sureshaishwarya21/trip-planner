@@ -75,4 +75,10 @@ describe("calendar config", () => {
   it("treats Splitwise as optional: no keys in production is not a problem", () => {
     expect(configProblems({ ...ok, VERCEL_ENV: "production", CRON_SECRET: "x", CONTACT_EMAIL: "a@b.co" }).join("\n")).not.toMatch(/SPLITWISE|Splitwise/);
   });
+  it("wants an https APP_URL in production", () => {
+    const prod = { ...ok, VERCEL_ENV: "production", CRON_SECRET: "x", CONTACT_EMAIL: "a@b.co" };
+    expect(configProblems(prod).join("\n")).toMatch(/APP_URL missing/);
+    expect(configProblems({ ...prod, APP_URL: "quorumtrips.vercel.app" }).join("\n")).toMatch(/APP_URL should be an https address/);
+    expect(configProblems({ ...prod, APP_URL: "https://quorumtrips.vercel.app" }).join("\n")).not.toMatch(/APP_URL/);
+  });
 });
