@@ -172,3 +172,13 @@ describe("IP hashing and the salt", () => {
     expect(configProblems({ ...base, WAITLIST_HASH_SALT: "short" }).join("\n")).toMatch(/at least 32/);
   });
 });
+
+describe("past dates", () => {
+  it("move ahead a year when both are already past, and stay otherwise", async () => {
+    const { rollPastDates } = await import("@/lib/agent/guest");
+    expect(rollPastDates({ start_date: "2026-03-14", end_date: "2026-03-18" }, "2026-12-22")).toEqual({ start_date: "2027-03-14", end_date: "2027-03-18" });
+    expect(rollPastDates({ start_date: "2027-03-14", end_date: "2027-03-18" }, "2026-12-22")).toEqual({ start_date: "2027-03-14", end_date: "2027-03-18" });
+    expect(rollPastDates({ start_date: "2026-12-20", end_date: "2026-12-27" }, "2026-12-22")).toEqual({ start_date: "2026-12-20", end_date: "2026-12-27" });
+    expect(rollPastDates({ destination: "Paris" } as { start_date?: string }, "2026-12-22")).toEqual({ destination: "Paris" });
+  });
+});

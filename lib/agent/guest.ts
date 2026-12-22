@@ -77,7 +77,7 @@ const GUEST_TOOLS = [
     schema: DraftUpdateSchema.extend({ start_date: day.optional(), end_date: day.optional() }),
     async run(env, i) {
       if (hasContactDetails(i)) throw new GuestToolError("Phone numbers and emails don't go in the trip draft. Add people with add_people instead.");
-      env.draft = mergeDraft(env.draft, i);
+      env.draft = mergeDraft(env.draft, rollPastDates(i, env.today));
       return { saved: describeDraft(env.draft) };
     },
   }),
@@ -165,6 +165,14 @@ const GUEST_TOOLS = [
 ];
 
 class GuestToolError extends Error {}
+
+/** "mar 14-18" said in December means next March: dates that are already past move ahead a year. */
+export function rollPastDates<T extends { start_date?: string; end_date?: string }>(i: T, today: string): T {
+  if (!i.start_date || i.start_date >= today) return i;
+  if (i.end_date && i.end_date >= today) return i;
+  const bump = (d?: string) => (d ? `${Number(d.slice(0, 4)) + 1}${d.slice(4)}` : d);
+  return { ...i, start_date: bump(i.start_date), end_date: bump(i.end_date) };
+}
 
 function jsonSchema(schema: z.ZodType): Record<string, unknown> {
   const { $schema, ...rest } = z.toJSONSchema(schema, { io: "input" }) as Record<string, unknown>;
