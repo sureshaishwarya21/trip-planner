@@ -18,6 +18,10 @@ import { getDateVote, getMyAvailability } from "@/lib/core/availability";
 import { listSuggestions } from "@/lib/core/suggestions";
 import { daysBetween } from "@/lib/availability/solver";
 import { DateVote, MyDays } from "@/app/groups/[id]/dates";
+import { AddMyFlight } from "@/app/groups/[id]/my-flight";
+import { getMyFlight } from "@/lib/core/flights";
+import { formatLocal, stopsLabel } from "@/lib/flights/format";
+import { getMyProfile } from "@/lib/core/profiles";
 
 export const metadata: Metadata = { title: "Group" };
 
@@ -55,6 +59,8 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
       ])
     : [null, null, []];
   const acceptedIdeas = ideas.filter((s) => s.status === "accepted");
+  const showFlights = !!trip && (trip.needs_flights || !!trip.destination_airport);
+  const [myFlight, me] = showFlights && trip ? await Promise.all([getMyFlight(actor, trip.id), getMyProfile(actor)]) : [null, null];
   const own = (src: string[]) =>
     Object.fromEntries((myDays?.days ?? []).filter((d) => src.includes(d.source) && d.status !== "free").map((d) => [d.day, d.status as "busy" | "soft"]));
   const feed = trip ? `${appUrl().replace(/^https?:/, "webcal:")}/api/ics/${trip.ics_token}` : null;
@@ -99,6 +105,41 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
             </Muted>
           </div>
           <MyDays tripId={trip.id} days={daysBetween(trip.window_start!, trip.window_end!)} initial={own(["manual", "text"]) } fromCalendar={own(["google", "ical"])} freeDaysOnly={myDays.freeDaysOnly} />
+        </Card>
+      ) : null}
+
+      {showFlights && trip && myFlight ? (
+        <Card label="Your flight" className="flex flex-col gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Your flight</h2>
+            <Muted>{myFlight.pick ? "Your organizer picked this one for you, balancing price and when everyone lands. You book it yourself." : "Add flights you're looking at, and your organizer will recommend one that works with the group."}</Muted>
+          </div>
+          {myFlight.pick ? (
+            <div className="flex flex-col gap-2 rounded-xl bg-good-bg p-3 text-sm">
+              <p className="font-medium">
+                {myFlight.pick.airline} {myFlight.pick.flightNumbers ?? ""} · {formatMinor(myFlight.pick.priceMinor, myFlight.pick.currency)}
+              </p>
+              <p className="text-muted">
+                {myFlight.pick.origin} {formatLocal(myFlight.pick.departLocal)} to {myFlight.pick.destination} {formatLocal(myFlight.pick.arriveLocal)} · {stopsLabel(myFlight.pick.stops)}
+              </p>
+              <a href={myFlight.pick.bookingUrl} target="_blank" rel="noopener noreferrer" className="self-start font-medium text-primary underline underline-offset-4">
+                Book this flight
+              </a>
+            </div>
+          ) : null}
+          {myFlight.options.length ? (
+            <ul className="flex flex-col divide-y divide-line text-sm">
+              {myFlight.options.map((o) => (
+                <li key={o.id} className="flex flex-wrap justify-between gap-2 py-2">
+                  <span>
+                    {o.airline} · {o.origin} to {o.destination} · lands {formatLocal(o.arriveLocal)} · {stopsLabel(o.stops)}
+                  </span>
+                  <span className="font-medium">{formatMinor(o.priceMinor, o.currency)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <AddMyFlight tripId={trip.id} origin={me?.homeAirports[0]} destination={trip.destination_airport ?? undefined} date={trip.start_date ?? undefined} currency={myFlight.currency} />
         </Card>
       ) : null}
 

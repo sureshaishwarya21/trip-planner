@@ -8,6 +8,7 @@ const TABS = [
   { href: "", label: "Overview" },
   { href: "/questions", label: "Trip questions" },
   { href: "/dates", label: "Dates" },
+  { href: "/flights", label: "Flights" },
 ] as const;
 
 /** Tabs across the top on phones, a side menu from lg up (design boards: menu stacks above content under 760px). */

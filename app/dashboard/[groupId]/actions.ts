@@ -13,6 +13,8 @@ import { decideSuggestion, generateSuggestions } from "@/lib/core/suggestions";
 import { modelSuggester } from "@/lib/agent/suggest";
 import { syncTrip } from "@/lib/calendar/sync";
 import { announceDateVote } from "@/lib/agent/announce";
+import { addFlightOption, type FlightSettings, type NewFlightOption, removeFlightOption, setFlightSettings, shareFlightPicks } from "@/lib/core/flights";
+import { searchFlightsForTrip } from "@/lib/flights/search";
 
 export type QuestionsResult = { ok: true } | { ok: false; error: string };
 
@@ -97,5 +99,41 @@ export async function suggestAction(groupId: string): Promise<QuestionsResult> {
 export async function decideSuggestionAction(id: string, accept: boolean): Promise<QuestionsResult> {
   return asOrganizer(async (actor) => {
     await decideSuggestion(actor, id, accept);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Flights tab (Wave 3)
+// ---------------------------------------------------------------------------
+
+export async function flightSettingsAction(groupId: string, s: FlightSettings): Promise<QuestionsResult> {
+  return asOrganizer(async (actor) => {
+    await setFlightSettings(actor, groupId, s);
+  });
+}
+
+export async function addFlightForAction(groupId: string, userId: string, o: NewFlightOption): Promise<QuestionsResult> {
+  return asOrganizer(async (actor) => {
+    const trip = await getActiveTrip(actor, groupId);
+    if (!trip) throw new CoreError("not_found", "There's no trip yet.");
+    await addFlightOption(actor, trip.id, o, userId);
+  });
+}
+
+export async function removeFlightAction(optionId: string): Promise<QuestionsResult> {
+  return asOrganizer(async (actor) => {
+    await removeFlightOption(actor, optionId);
+  });
+}
+
+export async function searchFlightsAction(groupId: string): Promise<QuestionsResult> {
+  return asOrganizer(async (actor) => {
+    await searchFlightsForTrip(actor, groupId);
+  });
+}
+
+export async function shareFlightsAction(groupId: string): Promise<QuestionsResult> {
+  return asOrganizer(async (actor) => {
+    await shareFlightPicks(actor, groupId);
   });
 }

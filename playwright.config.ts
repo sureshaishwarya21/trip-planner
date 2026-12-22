@@ -41,6 +41,8 @@ export default defineConfig({
           MESSAGING_WEBHOOK_SECRET: "e2e-webhook-secret",
           // Calendar connect runs against the built-in fake Google adapter.
           CALENDAR_FAKE: "1",
+          // Flight search runs against the built-in fake; Duffel stays off.
+          FLIGHTS_FAKE: "1",
           CALENDAR_TOKEN_KEY: "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
         },
       },

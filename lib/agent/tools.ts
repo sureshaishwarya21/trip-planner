@@ -22,6 +22,8 @@ import { issueLinkToken } from "@/lib/auth/link-tokens";
 import { getChannel } from "@/lib/providers/channels";
 import { getDatesView, getDateVote, lockDates, saveMyBusyDaysByText, saveMyFreeDays, sendDatesToVote, setDateWindow, voteOnDates } from "@/lib/core/availability";
 import { announceDateVote } from "@/lib/agent/announce";
+import { getMyFlight } from "@/lib/core/flights";
+import { formatLocal, stopsLabel } from "@/lib/flights/format";
 
 /** What a tool run can see and change besides the database. */
 export interface ToolEnv {
@@ -377,6 +379,18 @@ const TOOLS = [
       need(YES.test(env.userText), "The organizer's message isn't a clear yes. Read the dates back and ask them to reply YES.");
       const t = await lockDates(env.actor, groupId(env), { start: i.start, end: i.end });
       return { locked: formatDateRange(t.start_date!, t.end_date!) };
+    },
+  }),
+  tool({
+    name: "get_my_flight",
+    description: "The sender's recommended flight, if the organizer has shared picks, with a booking link attached below your reply; otherwise how many flight options they've added. People book their own flights.",
+    schema: z.object({}),
+    async run(env) {
+      const f = await getMyFlight(env.actor, tripId(env));
+      if (!f.pick) return { recommended: null, options_added: f.options.length, note: "No pick shared yet. They can add flights they find on the trip page." };
+      env.attach({ kind: "link", label: "Book this flight", href: f.pick.bookingUrl });
+      const p = f.pick;
+      return { recommended: `${p.airline}${p.flightNumbers ? ` ${p.flightNumbers}` : ""}, ${p.origin} ${formatLocal(p.departLocal)} to ${p.destination} ${formatLocal(p.arriveLocal)}, ${stopsLabel(p.stops)}, ${formatMinor(p.priceMinor, p.currency)}`, booking_link: "attached below your reply" };
     },
   }),
   tool({
