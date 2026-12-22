@@ -991,6 +991,34 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"waitlist_attempts": {
+                  Row: {
+                    "attempted_at": string,"id": number,"ip_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempted_at"?: string,"id"?: never,"ip_hash": string
+                  }
+                  Update: {
+                    "attempted_at"?: string,"id"?: never,"ip_hash"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"waitlist_signups": {
+                  Row: {
+                    "consent_text": string,"consent_version": string,"consented_at": string,"created_at": string,"id": string,"launch_replied_at": string | null,"launch_texted_at": string | null,"phone_e164": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "consent_text": string,"consent_version": string,"consented_at"?: string,"created_at"?: string,"id"?: string,"launch_replied_at"?: string | null,"launch_texted_at"?: string | null,"phone_e164": string,"source"?: string
+                  }
+                  Update: {
+                    "consent_text"?: string,"consent_version"?: string,"consented_at"?: string,"created_at"?: string,"id"?: string,"launch_replied_at"?: string | null,"launch_texted_at"?: string | null,"phone_e164"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
@@ -1140,6 +1168,18 @@ isOneToOne: false
                            },
 "valid_tags":
 { Args: { "tags": (string)[] }; Returns: boolean
+                           },
+"waitlist_add":
+{ Args: { "p_consent_text": string,"p_consent_version": string,"p_phone": string }; Returns: undefined
+                           },
+"waitlist_check_rate":
+{ Args: { "p_ip_hash": string,"p_max"?: number }; Returns: boolean
+                           },
+"waitlist_delete":
+{ Args: { "p_phone": string }; Returns: number
+                           },
+"waitlist_purge":
+{ Args: Record<PropertyKey, never>; Returns: number
                            }
           }
           Enums: {

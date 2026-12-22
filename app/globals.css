@@ -96,3 +96,9 @@ h3 {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+/* Landing page (PM, Dec 22): a 3px orange ring, 3px out, on every control. */
+.landing :where(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
