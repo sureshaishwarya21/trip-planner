@@ -1,0 +1,60 @@
+/**
+ * Scripted agent turns for e2e runs. Requests that carry a tool list are
+ * agent calls; the reply depends on the person's message, or, after a tool
+ * ran, on which tool it was. Tool call ids carry the tool name.
+ */
+type Block = { type: string; text?: string; tool_use_id?: string; is_error?: boolean; content?: unknown };
+type Body = { model: string; tools?: unknown[]; messages: { role: string; content: Block[] | string }[] };
+
+const call = (name: string, input: unknown) => ({ type: "tool_use", id: `toolu_${name}_${Math.random().toString(36).slice(2, 8)}`, name, input });
+const say = (text: string) => ({ type: "text", text });
+
+export function agentTurn(body: Body) {
+  const last = body.messages.at(-1)!;
+  const blocks = typeof last.content === "string" ? [{ type: "text", text: last.content }] : last.content;
+  const result = blocks.find((b) => b.type === "tool_result");
+  if (result) {
+    const tool = result.tool_use_id!.split("_").slice(1, -1).join("_");
+    if (result.is_error) return reply([say(`That didn't work: ${JSON.stringify(result.content)}`)]);
+    if (tool === "start_trip") return reply([say("Your trip is started. Who's coming? Send names and numbers.")]);
+    if (tool === "save_setup_answers") return reply([say("You're all set, Sam. Text me anytime to change something.")]);
+    const data = (() => {
+      try {
+        const c = result.content;
+        return JSON.parse(typeof c === "string" ? c : Array.isArray(c) ? (c as { text?: string }[]).map((x) => x.text ?? "").join("") : "{}");
+      } catch {
+        return {};
+      }
+    })();
+    if (tool === "import_booking") return reply([say(`${data.summary}. Reply YES to save it, or tell me what to fix.`)]);
+    if (tool === "confirm_booking") return reply([say(`Saved: ${data.saved}.`)]);
+    if (tool === "send_setup_link") return reply([say("Thanks. Open your setup page, add the private details there, and tap Confirm.")]);
+    return reply([say("Done.")]);
+  }
+  const text = blocks.map((b) => b.text ?? "").join("\n");
+  const message = text.slice(text.indexOf("<message>"));
+  if (/Your reservation at/.test(message)) return reply([call("import_booking", {})], "tool_use");
+  if (/<message>\s*YES\s*<\/message>/.test(message)) return reply([call("confirm_booking", {})], "tool_use");
+  if (/plan a trip/i.test(message)) return reply([call("start_trip", { name: "Lake weekend", start_date: "2027-03-05", end_date: "2027-03-07", budget_per_person: 300 })], "tool_use");
+  if (/I'm Sam/i.test(message)) {
+    return reply(
+      [call("save_setup_answers", { display_name: "Sam", home_airports: ["SFO"], dietary: [], pace: "chill", paying_for: "self" })],
+      "tool_use",
+    );
+  }
+  return reply([say("Hi! I can start a trip or get you set up for one.")]);
+}
+
+function reply(content: unknown[], stopReason = "end_turn") {
+  return {
+    id: "msg_agent_test",
+    type: "message",
+    role: "assistant",
+    model: "claude-sonnet-5-5",
+    content,
+    stop_reason: stopReason,
+    stop_sequence: null,
+    stop_details: null,
+    usage: { input_tokens: 10, output_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+  };
+}

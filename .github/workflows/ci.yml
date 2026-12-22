@@ -1,0 +1,61 @@
+name: CI
+
+# Every push to any branch runs everything, Playwright included.
+on:
+  push:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, typecheck, unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  e2e:
+    name: Database and end-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start local Supabase and apply migrations
+        run: npm run db:start
+      - name: Write .env.local from the local Supabase stack
+        run: npm run db:env
+      - name: Database tests (row-level security and core actions)
+        run: npm run test:db
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+        env:
+          # /privacy and /terms are prerendered, so the e2e contact address must be there at build time.
+          CONTACT_EMAIL: contact@example.com
+      - run: npm run e2e
+        env:
+          CI: "true"
+      # A test that failed and then passed on its one retry is flaky, not a pass:
+      # list it in the run summary and as a warning on the commit.
+      - name: List flaky tests
+        if: always()
+        run: node e2e/report-flaky.mjs test-results/results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

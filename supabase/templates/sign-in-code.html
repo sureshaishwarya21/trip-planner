@@ -1,0 +1,5 @@
+<h2>Your sign-in code</h2>
+<p style="font-size:28px;letter-spacing:4px;font-weight:600;margin:16px 0">{{ .Token }}</p>
+<p>Type this code on the sign-in page. It works once and expires in an hour.</p>
+<p>On the same phone or computer, you can <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">tap here to sign in</a> instead.</p>
+<p>If you didn't ask for this, you can ignore this email.</p>

@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+/*
+ * Trailhead, the app's design system (PM, Dec 21; see /design). Colors are
+ * CSS variables so dark mode swaps them in one place. Utilities: bg-bg,
+ * bg-surface, bg-surface-2, text-ink, text-muted, border-line, bg-primary,
+ * text-on-primary, text-accent, bg-good-bg, text-warn, bg-warn-bg.
+ */
+:root {
+  /* Values from the PM's design boards (Dec 22). */
+  --bg: #f6f1e7; /* Sand */
+  --surface: #fffdf8; /* Paper */
+  --surface-2: #e3ece5; /* Leaf */
+  --ink: #1e2a24;
+  --heading: #1f3d2e; /* Pine deep */
+  --muted: #56635b;
+  --line: #e2dacb;
+  --primary: #2e5a43; /* Pine */
+  --on-primary: #ffffff;
+  --accent: #c8571f; /* Orange; #b44d19 for small text */
+  --accent-text: #b44d19;
+  --accent-bg: #fbefe6;
+  --good-bg: #e3ece5;
+  --warn: #7a3410;
+  --warn-bg: #fbefe6;
+  --danger: #a1261b;
+  --me-bubble: #2e5a43;
+  --on-me-bubble: #ffffff;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1612;
+    --surface: #16211b;
+    --surface-2: #1f2c25;
+    --ink: #e7eee9;
+    --heading: #e7eee9;
+    --muted: #a1b3a8;
+    --line: #2b3a32;
+    --primary: #86cfa6;
+    --on-primary: #0e1612;
+    --accent: #eba862;
+    --accent-text: #eba862;
+    --accent-bg: #3a2a16;
+    --good-bg: #1d3a2b;
+    --warn: #f2bf86;
+    --warn-bg: #3a2a16;
+    --danger: #f19a90;
+    --me-bubble: #2f7a5a;
+    --on-me-bubble: #ffffff;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-bg: var(--accent-bg);
+  --color-heading: var(--heading);
+  --color-good-bg: var(--good-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-danger: var(--danger);
+  --color-me-bubble: var(--me-bubble);
+  --color-on-me-bubble: var(--on-me-bubble);
+  /* Kept for older class names. */
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --font-display: var(--font-bricolage), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  color: var(--heading);
+  letter-spacing: -0.01em;
+}
+
+/* A visible focus ring on every interactive element, in both themes (QA finding 10). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
