@@ -71,6 +71,7 @@ export function configProblems(env: Record<string, string | undefined> = process
   if (sw.length === 1) problems.push(`Splitwise is half set up: missing ${["SPLITWISE_CLIENT_ID", "SPLITWISE_CLIENT_SECRET"].find((n) => !env[n])}`);
   if ((sw.length || env.SPLITWISE_FAKE === "1") && !env.CALENDAR_TOKEN_KEY) problems.push("CALENDAR_TOKEN_KEY missing: Splitwise can't be connected without it");
   if (env.VERCEL_ENV === "production" && env.SPLITWISE_FAKE === "1") problems.push("SPLITWISE_FAKE is on in production; remove it");
+  if (env.VERCEL_ENV === "production" && (env.ANTHROPIC_BASE_URL || env.MESSAGING_API_BASE_URL)) problems.push("ANTHROPIC_BASE_URL or MESSAGING_API_BASE_URL is set in production; these are for tests only");
 
   return problems;
 }

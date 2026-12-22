@@ -65,5 +65,6 @@ describe("calendar config", () => {
     expect(p).toMatch(/Splitwise is half set up: missing SPLITWISE_CLIENT_SECRET/);
     expect(p).toMatch(/Splitwise can't be connected/);
     expect(p).toMatch(/SPLITWISE_FAKE is on in production/);
+    expect(configProblems({ ...ok, VERCEL_ENV: "production", CRON_SECRET: "x", ANTHROPIC_BASE_URL: "http://127.0.0.1:1" }).join("\n")).toMatch(/ANTHROPIC_BASE_URL or MESSAGING_API_BASE_URL/);
   });
 });

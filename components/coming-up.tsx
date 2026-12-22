@@ -29,11 +29,13 @@ export async function ComingUpCard({ actor, groupId, tripId, organizer, internat
       ) : null}
       {hasFlightDeadline ? <FlightBooked tripId={tripId} booked={due.flightBooked} /> : null}
       {organizer ? (
-        <details className="flex flex-col gap-3" open={!due.deadlines.length}>
-          <summary className="cursor-pointer text-sm font-medium">Set deadlines</summary>
-          <Muted>Everyone sees these here. People who have texted {APP_NAME} get a text three days before and on the day, from 9am to 8pm their time.</Muted>
-          <DeadlinesForm groupId={groupId} kinds={kinds} current={Object.fromEntries(due.deadlines.map((d) => [d.kind, d.dueDate]))} />
-        </details>
+        <DeadlinesForm
+          groupId={groupId}
+          kinds={kinds}
+          current={Object.fromEntries(due.deadlines.map((d) => [d.kind, d.dueDate]))}
+          startOpen={!due.deadlines.length}
+          note={<Muted>Everyone sees these here. People who have texted {APP_NAME} get a text three days before and on the day, from 9am to 8pm their time.</Muted>}
+        />
       ) : null}
     </Card>
   );

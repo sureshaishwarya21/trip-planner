@@ -69,6 +69,9 @@ export async function joinAndApprove(member: Page, organizer: Page, invite: stri
   await expect(requests).toHaveCount(0);
   await organizer.goto(back);
   await member.goto(invite);
+  // The join page redirects from inside a streamed boundary, so in a production build the
+  // redirect lands after goto resolves. Wait for it, or the caller's next goto races it.
+  await member.waitForURL((url) => !url.pathname.startsWith("/join/"));
 }
 
 async function groupIdForInvite(invite: string): Promise<string> {
