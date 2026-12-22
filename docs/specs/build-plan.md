@@ -128,3 +128,7 @@ Status per item: `todo`, `doing`, `done` (with commit), or `blocked` (with reaso
 | Wave 4 | todo | |
 | Wave 5 | todo | |
 | Wave 6 | todo | |
+
+## Addendum, Dec 22: design boards are the source of truth for UI
+
+The PM sent two design boards (iPhone flow 3c4ead10-1310-4426-ba45-0364e9dbfb6b, web flow ff77a67b-2d8b-4be0-98f6-9e894d60c456) and these additions: friend setup is text-first (YES to the invite is consent, each answer saves to the profile as given, web profile optional for budget, accessibility and calendar); commands LINK, STOP, START, LEAVE, DASHBOARD; group post "Priya is all set. 15 of 23 done."; organizer gets an "Open dashboard" link after the guest list, dashboard tabs Overview, Questions, Dates and "Back to texts"; "Continue on your phone" QR with a single-use trip code; calendar privacy modes (name and reason, name only default, anonymous hidden from the organizer too), Apple users text free dates, .ics feed; pay links for Venmo, Cash App, PayPal.me with "did you pay?" follow-up and mark paid (Venmo format in one file); Splitwise API; Stripe Connect write-up only, ask before any account; bookings from Airbnb, Vrbo, Booking.com, airlines, Resy, OpenTable by paste or forward, no scraping or unofficial APIs; forwarding email needs approval; Uber, Lyft, Resy, OpenTable prefilled links; Google Maps and free weather; Duffel needs approval. Gap list and wave placement: docs/design/gap-list.md. Same rules: branch only, no merge without OK, nothing paid without "approved". Send a preview link and test results after each wave.
