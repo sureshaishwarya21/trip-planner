@@ -55,7 +55,7 @@ async function isOrganizer(actor: Actor, groupId: string): Promise<boolean> {
   return !!data;
 }
 
-const nameOf = (people: MoneyPerson[], id: string) => people.find((p) => p.userId === id)?.name ?? "Someone";
+const nameOf = (people: MoneyPerson[], id: string) => people.find((p) => p.userId === id)?.name ?? "No name yet";
 
 /** The trip's currency is the one set for flights (USD by default). */
 export const tripCurrency = (t: Trip) => t.flight_currency;
@@ -85,7 +85,7 @@ export async function getMoneyView(actor: Actor, groupId: string): Promise<Money
   const { data: profiles, error } = await actor.db.from("profiles").select("user_id, display_name").in("user_id", ids);
   if (error) throw fromDbError(error);
   const people = ids
-    .map((userId) => ({ userId, name: profiles.find((p) => p.user_id === userId)?.display_name?.trim() || "Someone" }))
+    .map((userId) => ({ userId, name: profiles.find((p) => p.user_id === userId)?.display_name?.trim() || "No name yet" }))
     .sort((a, b) => (a.userId === actor.userId ? -1 : b.userId === actor.userId ? 1 : a.name.localeCompare(b.name)));
 
   const inCurrency = expenses.data!.filter((e) => e.currency === currency);

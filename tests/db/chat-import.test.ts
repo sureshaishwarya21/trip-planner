@@ -106,7 +106,7 @@ describe("reply words from reminders", () => {
     await addExpense(actor(org), groupId, { description: "Cabin", amountMinor: 40000 });
     const paid = scripted([[{ name: "mark_i_paid", input: {} }], "Recorded."]);
     await handlePrivateMessage(actor(member), { channel: "webchat", text: "PAID", groupId }, deps(paid.model));
-    expect(JSON.parse(toolResults(paid.seen[1])[0].content).recorded).toBe("You paid them $200.00".replace("them", ok(await admin.from("profiles").select("display_name").eq("user_id", org.id).single()).display_name || "Someone"));
+    expect(JSON.parse(toolResults(paid.seen[1])[0].content).recorded).toBe("You paid them $200.00".replace("them", ok(await admin.from("profiles").select("display_name").eq("user_id", org.id).single()).display_name || "No name yet"));
     const payments = ok(await admin.from("payments").select("from_user, to_user, amount_minor, marked_by").eq("trip_id", tripId));
     expect(payments).toEqual([{ from_user: member.id, to_user: org.id, amount_minor: 20000, marked_by: member.id }]);
   });

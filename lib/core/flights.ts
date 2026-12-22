@@ -205,7 +205,7 @@ export async function getFlightsView(actor: Actor, groupId: string, override?: W
       const p = profiles.find((x) => x.user_id === id);
       return {
         userId: id,
-        name: p?.display_name?.trim() || "Someone",
+        name: p?.display_name?.trim() || "No name yet",
         homeAirports: p?.home_airports ?? [],
         options: options.data!.filter((o) => o.user_id === id && o.currency === trip.flight_currency).map((o) => toOption(o, trip)),
         pickId: pickBy.get(id) ?? null,

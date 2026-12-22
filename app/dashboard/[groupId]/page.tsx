@@ -15,6 +15,7 @@ import type { Count } from "@/lib/trip/preferences";
 import type { TripQuestion } from "@/lib/trip/questions";
 import { decideJoinRequestAction } from "@/app/groups/actions";
 import { PhoneHandoff } from "@/components/phone-handoff";
+import { NameNeeded } from "@/components/name-needed";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -38,9 +39,11 @@ async function DashboardView({ params }: PageProps<"/dashboard/[groupId]">) {
   }
   const { group, trip, people, bookings, counts, joinRequests, questions, preferences, usage } = data;
   const notStarted = people.filter((p) => p.status === "invited");
+  const myNameMissing = people.some((p) => p.userId === actor.userId && !p.displayName);
 
   return (
     <>
+      {myNameMissing ? <NameNeeded /> : null}
       {joinRequests.length ? (
         <Card label="Join requests" className="flex flex-col gap-3 border-accent">
           <h2 className="font-semibold">Asked to join</h2>
@@ -260,7 +263,7 @@ function PersonRow({ person: p, hasTrip, questions }: { person: DashboardPerson;
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="font-medium">
-        {p.displayName}
+        {p.displayName || <span className="text-muted">No name yet</span>}
         {p.role === "organizer" ? <span className="ml-2 text-xs font-normal text-muted">Organizer</span> : null}
       </p>
       <div className="flex flex-wrap items-center gap-2">

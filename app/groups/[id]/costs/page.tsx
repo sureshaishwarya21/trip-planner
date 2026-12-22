@@ -41,7 +41,7 @@ async function Costs({ params, searchParams }: PageProps<"/groups/[id]/costs">) 
   const [handles, sw] = await Promise.all([getMyPayHandles(actor), splitwiseStatus(actor, id)]);
   const me = actor.userId;
   const money = (m: number) => formatMinor(m, view.currency);
-  const name = (uid: string) => (uid === me ? "You" : view.people.find((p) => p.userId === uid)?.name ?? "Someone");
+  const name = (uid: string) => (uid === me ? "You" : view.people.find((p) => p.userId === uid)?.name ?? "No name yet");
   const myBalance = view.balances.find((b) => b.userId === me);
   const iOwe = view.transfers.filter((t) => t.from === me);
   const owedToMe = view.transfers.filter((t) => t.to === me);

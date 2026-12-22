@@ -119,7 +119,8 @@ export async function getDashboard(actor: Actor, groupId: string): Promise<Dashb
     const setUp = trip ? !!m?.setup_done_at : c.isComplete;
     return {
       userId: c.userId,
-      displayName: c.displayName.trim() || "Someone",
+      // Empty when they haven't added a name; the page shows "No name yet", never "Someone".
+      displayName: c.displayName.trim(),
       role: c.role,
       status: setUp ? "set_up" : "started",
       invitedAt: null,

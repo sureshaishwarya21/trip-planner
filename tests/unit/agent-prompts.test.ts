@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { extractPrompt } from "@/lib/agent/prompts";
-import { introMessage, setupOpening } from "@/lib/agent/templates";
+import { introMessage, MissingOrganizerName, setupOpening } from "@/lib/agent/templates";
 import { PRIVATE_DETAILS_LINE, groupMode } from "@/lib/config";
 
 const md = readFileSync("docs/agent/system-prompt.md", "utf8");
@@ -27,5 +27,8 @@ describe("agent prompts", () => {
     expect(groupMode({})).toBe("direct");
     expect(groupMode({ MESSAGING_GROUP_MODE: "group" })).toBe("group");
     expect(groupMode({ MESSAGING_GROUP_MODE: "yes" })).toBe("direct");
+  });
+  it("won't write the group-mode intro without the organizer's name", () => {
+    expect(() => introMessage({ organizerName: " ", tripName: "Cabin", link: "https://x/join/t", mode: "group" })).toThrow(MissingOrganizerName);
   });
 });

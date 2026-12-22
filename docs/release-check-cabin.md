@@ -38,15 +38,16 @@ Vercel sets `VERCEL_ENV` itself; don't add it.
 
 Production setup (PM, Dec 22):
 
-- [x] Vercel Production: every variable above except 12 to 15 (Sendblue, Jan 8), 10 to 11 (Splitwise, off) and 19, plus `WAITLIST_HASH_SALT`. `WAITLIST_HASH_SALT` is also on Preview.
-- [ ] Vercel Production: add `APP_URL` = `https://quorumtrips.vercel.app` (row 19), then redeploy. Check `https://quorumtrips.vercel.app/api/health` shows `"base_url": "https://quorumtrips.vercel.app"` and `"problems": []`.
+- [x] Vercel Production: every variable above except 12 to 15 (Sendblue, Jan 8) and 10 to 11 (Splitwise, off), plus `WAITLIST_HASH_SALT`. `WAITLIST_HASH_SALT` is also on Preview.
+- [x] Vercel Production: `APP_URL` = `https://quorumtrips.vercel.app` (row 19), then redeploy. Check `https://quorumtrips.vercel.app/api/health` shows `"base_url": "https://quorumtrips.vercel.app"` and `"problems": []`.
+- [x] PM production check, Dec 22: a fresh email got a 6-digit code from the Quorum Gmail and landed on quorumtrips; Google Calendar connected after the unverified-app screen.
 - [x] Domains: `quorumtrips.vercel.app` is the production domain; `trip-planner-bay-delta.vercel.app` redirects to it.
 - [x] GitHub secrets: `SUPABASE_PROD_REF`, `SUPABASE_PROD_DB_PASSWORD`, and `SUPABASE_ACCESS_TOKEN` (one token covering staging and `quorum-prod`).
 - [x] Google: published In production, branding links and authorized domain on quorumtrips, redirect URI `https://quorumtrips.vercel.app/api/calendar/google/callback`, scopes `calendar.freebusy` and `calendar.events.readonly`.
 - [x] Supabase `quorum-prod` auth: Site URL `https://quorumtrips.vercel.app`, redirect URL `https://quorumtrips.vercel.app/**`, Gmail custom SMTP, email templates copied from staging, Secure email change off.
-- [ ] Supabase `quorum-prod`, Authentication > Rate Limits: rate limit for sending emails `100` per hour (24 people joining at once exceeds the default).
-- [ ] Supabase `quorum-prod`, Authentication > Sign In / Providers > Email: Email OTP Length `6`, Email OTP Expiration `3600`. With the default length, codes won't fit the 6-digit field.
-- [ ] Supabase `quorum-prod`, Emails > Templates: confirm all three (Confirm signup, Magic Link, Change Email Address) have the subject `Your sign-in code` and the template from `supabase/templates/sign-in-code.html`.
+- [x] Supabase `quorum-prod`, Authentication > Rate Limits: rate limit for sending emails `100` per hour (24 people joining at once exceeds the default).
+- [x] Supabase `quorum-prod`, Authentication > Sign In / Providers > Email: Email OTP Length `6`, Email OTP Expiration `3600`. With the default length, codes won't fit the 6-digit field.
+- [x] Supabase `quorum-prod`, Emails > Templates: all three (Confirm signup, Magic Link, Change Email Address) have the subject `Your sign-in code` and the template from `supabase/templates/sign-in-code.html`.
 
 Sendblue, Jan 8: point the line's webhook at `https://quorumtrips.vercel.app/api/channels/imessage` with the same secret as `MESSAGING_WEBHOOK_SECRET`. The free sandbox stays on Preview.
 
