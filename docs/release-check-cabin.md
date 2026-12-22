@@ -23,8 +23,9 @@ Set these in Vercel > Settings > Environment Variables, scoped to **Production**
 | 13 | `MESSAGING_API_SECRET` | Same page | Secret |
 | 14 | `MESSAGING_FROM_NUMBER` | Sendblue dashboard: the paid line's number, as `+1...` | Not secret |
 | 15 | `MESSAGING_WEBHOOK_SECRET` | You make it: `openssl rand -hex 32`, and paste the same value as the receive webhook's secret in Sendblue | Secret. Set 12 to 15 together on Jan 8; with any missing, texting and reminders stay off |
-| 16 | `GOOGLE_CLIENT_ID` | Google Cloud > `quorum-calendar` > Google Auth Platform > Clients > `quorum-web` (see `docs/google-calendar-setup.md`) | Not secret. Ends in `.apps.googleusercontent.com` |
+| 16 | `GOOGLE_CLIENT_ID` | Google Cloud > `Quorum` > Google Auth Platform > Clients > `quorum-web` (see `docs/google-calendar-setup.md`) | Not secret. Ends in `.apps.googleusercontent.com` |
 | 17 | `GOOGLE_CLIENT_SECRET` | Same client's page | Secret. Set 16 and 17 together |
+| 18 | `CONTACT_EMAIL` | The Gmail account that sends sign-in codes | Not secret. Shown on /privacy and /terms; Google checks those pages for the published calendar app |
 
 Leave these unset in Production:
 
