@@ -48,7 +48,13 @@ export async function splitwiseStatus(actor: Actor, groupId: string): Promise<Sp
   };
 }
 
-export type PushResult = { pushed: number; skipped: { description: string; waitingOn: string[] }[]; groupCreated: boolean };
+export type PushResult = {
+  pushed: number;
+  skipped: { description: string; waitingOn: string[] }[];
+  groupCreated: boolean;
+  /** Connected people Splitwise wouldn't add to the group, by ID or by email. */
+  notAdded: string[];
+};
 
 /** Organizers: create the trip's Splitwise group (once) and add every cost not yet there. */
 export async function pushTripToSplitwise(actor: Actor, groupId: string, sw: Splitwise | null = splitwise()): Promise<PushResult> {
@@ -58,7 +64,6 @@ export async function pushTripToSplitwise(actor: Actor, groupId: string, sw: Spl
   const admin = createAdminClient();
   const ids = view.people.map((p) => p.userId);
   const { data: conns } = await admin.from("splitwise_connections").select("user_id, token_sealed, splitwise_user_id").in("user_id", ids);
-  const swId = new Map((conns ?? []).map((c) => [c.user_id, Number(c.splitwise_user_id)]));
   const mine = (conns ?? []).find((c) => c.user_id === actor.userId);
   if (!mine) throw new CoreError("invalid", "Connect your own Splitwise account first.");
   const token = decryptSecret(mine.token_sealed);
@@ -68,14 +73,37 @@ export async function pushTripToSplitwise(actor: Actor, groupId: string, sw: Spl
   const { data: linked } = await admin.from("splitwise_groups").select("splitwise_group_id").eq("trip_id", view.trip.id).maybeSingle();
   let swGroup = linked ? Number(linked.splitwise_group_id) : 0;
   if (!swGroup) {
-    swGroup = (await sw.createGroup(token, view.trip.name, [...swId.values()])).id;
+    swGroup = (await sw.createGroup(token, view.trip.name)).id;
     await admin.from("splitwise_groups").insert({ trip_id: view.trip.id, splitwise_group_id: swGroup, created_by: actor.userId });
     groupCreated = true;
-  } else {
-    for (const id of swId.values()) await sw.addUserToGroup(token, swGroup, id).catch(() => undefined);
   }
 
-  const result: PushResult = { pushed: 0, skipped: [], groupCreated };
+  // Add everyone who has connected. Splitwise may refuse to add someone by ID
+  // unless they're already friends with the organizer, so fall back to the
+  // email on their own Splitwise account, read live with their token and not
+  // stored. Adding someone already in the group is harmless.
+  const swId = new Map<string, number>([[actor.userId, Number(mine.splitwise_user_id)]]);
+  const notAdded: string[] = [];
+  for (const c of (conns ?? []).filter((x) => x.user_id !== actor.userId)) {
+    const id = Number(c.splitwise_user_id);
+    try {
+      await sw.addUserToGroup(token, swGroup, { userId: id });
+      swId.set(c.user_id, id);
+      continue;
+    } catch {
+      // Try by email below.
+    }
+    try {
+      const who = await sw.currentUser(decryptSecret(c.token_sealed));
+      if (!who.email) throw new Error("no email");
+      await sw.addUserToGroup(token, swGroup, { email: who.email, firstName: who.firstName || name(c.user_id), lastName: who.lastName });
+      swId.set(c.user_id, id);
+    } catch {
+      notAdded.push(name(c.user_id));
+    }
+  }
+
+  const result: PushResult = { pushed: 0, skipped: [], groupCreated, notAdded };
   const shareList = (paid: Map<string, number>, owed: Map<string, number>): SplitwiseUserShare[] | string[] => {
     const people = [...new Set([...paid.keys(), ...owed.keys()])];
     const missing = people.filter((p) => !swId.has(p));

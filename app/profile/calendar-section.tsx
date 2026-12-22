@@ -1,5 +1,7 @@
 "use client";
 
+import { APP_NAME } from "@/lib/config";
+
 import { useState, useTransition } from "react";
 import { ErrorText, inputClass, labelClass, smallButtonClass, smallSecondaryButtonClass } from "@/components/ui";
 import { anonymousAloneAction, connectIcalAction, disconnectAction, savePrivacyAction, syncNowAction, type CalResult } from "@/app/profile/calendar-actions";
@@ -83,6 +85,9 @@ export function CalendarSection(props: { googleAvailable: boolean; connections: 
           <a href={`/api/calendar/google/start?next=${encodeURIComponent("/profile")}${smart ? "&smart=1" : ""}`} className={`${smallButtonClass} self-start`}>
             Connect Google Calendar
           </a>
+          <p className="text-sm text-muted">
+            Google will say it hasn&apos;t verified {APP_NAME}. Tap Advanced, then Go to {APP_NAME}, to continue. Only your free and busy times are shared unless you turn on the smarter read.
+          </p>
         </div>
       ) : null}
       {google && props.smartRead ? <p className="text-sm text-muted">Smarter read is on. Disconnect and reconnect to turn it off.</p> : null}

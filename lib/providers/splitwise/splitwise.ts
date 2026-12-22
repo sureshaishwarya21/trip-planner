@@ -65,16 +65,20 @@ export function splitwiseLive(clientId: string, clientSecret: string, fetcher: t
     },
     async currentUser(token) {
       const j = await call(token, "get_current_user");
-      return { id: Number(j.user?.id) };
+      const u = j.user ?? {};
+      return { id: Number(u.id), email: typeof u.email === "string" && u.email ? u.email : null, firstName: String(u.first_name ?? ""), lastName: String(u.last_name ?? "") };
     },
-    async createGroup(token, name, memberIds) {
-      const form: Record<string, string> = { name: name.slice(0, 60), group_type: "trip" };
-      memberIds.forEach((id, i) => (form[`users__${i}__user_id`] = String(id)));
-      const j = await call(token, "create_group", form);
+    async createGroup(token, name) {
+      const j = await call(token, "create_group", { name: name.slice(0, 60), group_type: "trip" });
       return { id: Number(j.group?.id) };
     },
-    async addUserToGroup(token, groupId, userId) {
-      await call(token, "add_user_to_group", { group_id: String(groupId), user_id: String(userId) });
+    async addUserToGroup(token, groupId, who) {
+      const form: Record<string, string> =
+        "userId" in who
+          ? { group_id: String(groupId), user_id: String(who.userId) }
+          : { group_id: String(groupId), email: who.email, first_name: who.firstName.slice(0, 60) || "Friend", last_name: who.lastName.slice(0, 60) };
+      const j = await call(token, "add_user_to_group", form);
+      if (j.success === false) throw new SplitwiseError("Splitwise didn't add them");
     },
     async createExpense(token, e) {
       const j = await call(token, "create_expense", expenseForm(e));

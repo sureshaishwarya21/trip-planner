@@ -201,7 +201,7 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
                       : "border-line"
                   }`}
                 >
-                  {r === "in" ? "I'm in" : r === "maybe" ? "Maybe" : "Can't go"}
+                  {r === "in" ? "Yes" : r === "maybe" ? "Maybe" : "No"}
                 </button>
               ))}
             </form>

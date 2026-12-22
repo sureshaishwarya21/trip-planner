@@ -44,6 +44,24 @@ describe("Splitwise adapter", () => {
     await expect(sw.createExpense("tok", { groupId: 1, description: "x", costMinor: 100, currency: "USD", users: [] })).rejects.toThrow(/not a member/);
   });
 
+  it("adds a person by ID or by email and name, reads the account's email, and treats success false as refused", async () => {
+    const bodies: string[] = [];
+    let reply: unknown = { success: true, errors: {} };
+    const f = (async (_url: string, init: RequestInit) => {
+      bodies.push(String(init.body ?? ""));
+      return Response.json(reply);
+    }) as unknown as typeof fetch;
+    const sw = splitwiseLive("cid", "secret", f);
+    await sw.addUserToGroup("tok", 9, { userId: 42 });
+    expect(bodies.at(-1)).toBe("group_id=9&user_id=42");
+    await sw.addUserToGroup("tok", 9, { email: "max@example.com", firstName: "Max", lastName: "" });
+    expect(bodies.at(-1)).toBe("group_id=9&email=max%40example.com&first_name=Max&last_name=");
+    reply = { success: false, errors: {} };
+    await expect(sw.addUserToGroup("tok", 9, { userId: 42 })).rejects.toThrow(/didn't add/);
+    reply = { user: { id: 42, email: "max@example.com", first_name: "Max", last_name: "Lee" } };
+    expect(await sw.currentUser("tok")).toEqual({ id: 42, email: "max@example.com", firstName: "Max", lastName: "Lee" });
+  });
+
   it("moves a covered person's share to whoever pays for them", () => {
     expect(applyCovers([{ userId: "a", shareMinor: 100 }, { userId: "b", shareMinor: 100 }, { userId: "c", shareMinor: 100 }], [{ coveredId: "c", payerId: "b" }])).toEqual([
       { userId: "a", shareMinor: 100 },

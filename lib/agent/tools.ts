@@ -278,7 +278,7 @@ const TOOLS = [
   }),
   tool({
     name: "set_my_rsvp",
-    description: "Record the sender's own RSVP, only when they clearly state it.",
+    description: "Record the sender's own RSVP, only when they clearly state it. Reply words: YES is in, MAYBE is maybe, NO is out.",
     schema: z.object({ rsvp: z.enum(["in", "maybe", "out"]) }),
     async run(env, i) {
       await setRsvp(env.actor, tripId(env), i.rsvp);

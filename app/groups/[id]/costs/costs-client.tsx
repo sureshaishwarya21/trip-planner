@@ -319,8 +319,13 @@ export function SplitwisePush({ groupId }: { groupId: string }) {
         onClick={() =>
           run(() => splitwisePushAction(groupId), (r) => {
             const p = r.push!;
-            const waiting = [...new Set(p.skipped.flatMap((s) => s.waitingOn))];
-            setMsg(`Sent ${p.pushed} to Splitwise.${waiting.length ? ` ${p.skipped.length} waiting until ${waiting.join(", ")} connect${waiting.length === 1 ? "s" : ""}.` : ""}`);
+            const waiting = [...new Set(p.skipped.flatMap((s) => s.waitingOn))].filter((n) => !p.notAdded.includes(n));
+            const parts = [`Sent ${p.pushed} to Splitwise.`];
+            const waitingCount = p.skipped.filter((x) => x.waitingOn.some((n) => waiting.includes(n))).length;
+            if (waiting.length) parts.push(`${waitingCount} waiting until ${waiting.join(", ")} connect${waiting.length === 1 ? "s" : ""}.`);
+            if (p.notAdded.length)
+              parts.push(`Splitwise wouldn't add ${p.notAdded.join(", ")} to the group, so costs that include them weren't sent. They can add you as a friend on Splitwise, then send again.`);
+            setMsg(parts.join(" "));
           })
         }
       >

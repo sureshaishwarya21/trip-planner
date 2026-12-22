@@ -342,7 +342,9 @@ What Google requires for an app that isn't verified:
 - In Testing, Google expires the connection after 7 days, so an ongoing sync needs people to reconnect weekly.
 - Leaving Testing for a calendar scope needs Google's verification, which needs a privacy policy on a domain we own. The `vercel.app` address can't be verified as ours, so that means a custom domain, which costs money and needs approval.
 
-Decided (PM, 2026-12-21): build it right after the cabin trip. The cabin dates are fixed, so free/busy data does nothing for this trip, and the test-user steps would add friction to the onboarding we most need to go smoothly. Calendar sync is also a later milestone in the PRD. When it's built it reads free/busy only, never event titles.
+Superseded (PM, 2026-12-22): real Google Calendar is on in production for the cabin trip. The app is published In production without verification, so there's no test-user list and no 7-day expiry; everyone taps through the unverified-app screen, and Google caps it at 100 users. It asks for free/busy only, plus read-only events when someone turns on the smarter read (titles read in memory, never stored). iCal links and texting free days stay as the backup. Setup: `docs/google-calendar-setup.md`.
+
+Earlier decision (PM, 2026-12-21), kept for the record: build it right after the cabin trip. The cabin dates are fixed, so free/busy data does nothing for this trip, and the test-user steps would add friction to the onboarding we most need to go smoothly. Calendar sync is also a later milestone in the PRD. When it's built it reads free/busy only, never event titles.
 
 ### 16.6 Timeline (from 2026-12-21)
 

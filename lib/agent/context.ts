@@ -22,6 +22,8 @@ export interface AgentContext {
   trip: Trip | null;
   /** The sender has given their availability for the trip (calendar, web, or text). */
   datesGiven?: boolean;
+  /** The sender's own RSVP for the trip, or null if they haven't said. */
+  rsvp?: "in" | "maybe" | "out" | null;
   mode: AgentMode;
   draft: SetupDraft;
   setupDone: boolean;
@@ -50,6 +52,7 @@ export async function buildContext(
   let draft: SetupDraft = {};
   let payingForSet = false;
   let datesGiven = false;
+  let rsvp: "in" | "maybe" | "out" | null = null;
   let inviteeCount = 0;
   let unconfirmedInvitees = 0;
   let questions: TripQuestion[] = [];
@@ -57,9 +60,10 @@ export async function buildContext(
   if (group) {
     [trip, draft] = await Promise.all([getActiveTrip(actor, group.id), getSetupState(actor, group.id)]);
     if (trip) {
-      const { data } = await actor.db.from("trip_members").select("paying_for, availability_set_at").eq("trip_id", trip.id).eq("user_id", actor.userId).maybeSingle();
+      const { data } = await actor.db.from("trip_members").select("paying_for, availability_set_at, rsvp").eq("trip_id", trip.id).eq("user_id", actor.userId).maybeSingle();
       payingForSet = !!data?.paying_for;
       datesGiven = !!data?.availability_set_at;
+      rsvp = data?.rsvp ?? null;
       questions = await getApprovedQuestions(actor, trip);
       if (group.role === "organizer" && trip.questions_status !== "none") questionDraft = trip.questions_status === "approved" ? questions : await getTripQuestions(actor, trip.id);
     }
@@ -98,6 +102,7 @@ export async function buildContext(
     lastAgentMessage: o.lastAgentMessage,
     groupMode: groupMode(),
     datesGiven,
+    rsvp,
   };
 }
 
@@ -123,6 +128,10 @@ export function renderContext(c: AgentContext, today: string): string {
   if (c.trip?.window_start && c.trip.window_end && c.trip.dates_status !== "locked") {
     const status = c.trip.dates_status === "voting" ? "a date vote is open (get_date_options, then vote_dates)" : "finding dates";
     lines.push(`dates: ${status}; window ${formatDateRange(c.trip.window_start, c.trip.window_end)}, ${c.trip.trip_nights} nights; sender has ${c.datesGiven ? "given" : "not given"} their dates${c.datesGiven ? "" : " (ask which days they're free or busy, or offer to connect a calendar on their profile)"}`);
+  }
+  if (c.trip && c.rsvp !== undefined) {
+    const said = { in: "YES (going)", maybe: "MAYBE", out: "NO (can't go)" } as const;
+    lines.push(`sender's RSVP: ${c.rsvp ? said[c.rsvp] : "not given yet"}`);
   }
   lines.push(`mode: ${c.mode}`);
   if (c.mode === "friend_setup") {

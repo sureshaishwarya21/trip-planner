@@ -72,8 +72,8 @@ test("organizer creates a group, a friend joins by invite link and RSVPs", async
   await expect(friend.getByText("Jan 29 to 31, 2027")).toBeVisible();
   await expect(friend.getByRole("heading", { name: "Organizer" })).toHaveCount(0);
 
-  await friend.getByRole("button", { name: "I'm in" }).click();
-  await expect(friend.getByRole("button", { name: "I'm in" })).toHaveAttribute("aria-pressed", "true");
+  await friend.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(friend.getByRole("button", { name: "Yes", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(friend.getByText("In (1)")).toBeVisible();
 });
 

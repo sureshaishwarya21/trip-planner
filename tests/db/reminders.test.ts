@@ -29,6 +29,7 @@ let org: TestUser, texter: TestUser, silent: TestUser, hawaii: TestUser;
 let groupId: string, tripId: string;
 const n = () => String(Math.floor(1_000_000 + Math.random() * 8_999_999));
 const phones = { org: `+1415${n()}`, texter: `+1415${n()}`, silent: `+1415${n()}`, hawaii: `+1808${n()}` };
+const ours = <T extends { to: string }>(list: T[]): T[] => list.filter((m) => Object.values(phones).includes(m.to));
 
 beforeAll(async () => {
   [org, texter, silent, hawaii] = await Promise.all([createUser("rorg"), createUser("rtext"), createUser("rsilent"), createUser("rhawaii")]);
@@ -61,21 +62,24 @@ describe("reminders", () => {
     await addExpense(actor(org), groupId, { description: "Cabin", amountMinor: 80000 });
     const { channel, sent } = recordingChannel();
     // Jan 12, 19:17 UTC: 11:17 in California, 9:17 in Hawaii. Flight is due in three days.
+    // The job reads every trip, and the test database keeps trips from earlier runs, so check only this trip's people.
     const s1 = await runReminders(channel, new Date("2027-01-12T19:17:00Z"));
-    expect(sent.map((m) => m.to).sort()).toEqual([phones.texter, phones.hawaii].sort());
-    expect(sent[0].text).toMatch(/^Reminder from .+: please book your flight for Tahoe cabin by Fri, Jan 15\. Reply BOOKED once you have\. Reply STOP to stop texts\.$/);
-    expect(s1).toMatchObject({ sent: 2, notTexted: 2 });
+    expect(ours(sent).map((m) => m.to).sort()).toEqual([phones.texter, phones.hawaii].sort());
+    expect(ours(sent)[0].text).toMatch(/^Reminder from .+: please book your flight for Tahoe cabin by Fri, Jan 15\. Reply BOOKED once you have\. Reply STOP to stop texts\.$/);
+    expect(s1.sent).toBeGreaterThanOrEqual(2);
+    expect(s1.notTexted).toBeGreaterThanOrEqual(2);
+    expect(sent.some((m) => m.to === phones.silent || m.to === phones.org)).toBe(false);
     // The same day again sends nothing new.
     await runReminders(channel, new Date("2027-01-12T20:00:00Z"));
-    expect(sent).toHaveLength(2);
+    expect(ours(sent)).toHaveLength(2);
     // 7am in Hawaii is quiet hours.
     await setFlightBooked(actor(texter), tripId, true);
     const s2 = await runReminders(channel, new Date("2027-01-15T17:00:00Z"));
-    expect(s2.quiet).toBe(1);
-    expect(sent).toHaveLength(2);
-    const s3 = await runReminders(channel, new Date("2027-01-15T20:00:00Z"));
-    expect(s3.sent).toBe(1);
-    expect(sent.at(-1)).toMatchObject({ to: phones.hawaii, text: expect.stringContaining("book your flight for Tahoe cabin today") });
+    expect(s2.quiet).toBeGreaterThanOrEqual(1);
+    expect(ours(sent)).toHaveLength(2);
+    await runReminders(channel, new Date("2027-01-15T20:00:00Z"));
+    expect(ours(sent)).toHaveLength(3);
+    expect(ours(sent).at(-1)).toMatchObject({ to: phones.hawaii, text: expect.stringContaining("book your flight for Tahoe cabin today") });
   });
 
   it("asks did-you-pay a day after a pay link was opened, and shows what's due on the web", async () => {

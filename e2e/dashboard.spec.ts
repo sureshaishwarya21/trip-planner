@@ -21,8 +21,8 @@ test("the organizer's dashboard shows who's in, who's set up, and the bookings",
   const member = await (await browser.newContext()).newPage();
   await joinAndApprove(member, organizer, invite, uniqueEmail("dmember"));
   await member.getByRole("link", { name: "Finish later" }).click();
-  await member.getByRole("button", { name: "I'm in" }).click();
-  await expect(member.getByRole("button", { name: "I'm in" })).toHaveAttribute("aria-pressed", "true");
+  await member.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(member.getByRole("button", { name: "Yes", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   // Members can't open the dashboard.
   await member.goto(groupPath.replace("/groups/", "/dashboard/"));

@@ -131,6 +131,11 @@ describe("Splitwise sync", () => {
     const cabin = fakeSplitwiseLog.find((l) => l.op === "create_expense" && (l.data as { description: string }).description === "Cabin")!.data as { users: { paidMinor: number; owedMinor: number }[] };
     expect(cabin.users.reduce((s, u) => s + u.owedMinor, 0)).toBe(90000);
     expect((await pushTripToSplitwise(actor(org), groupId, sw)).pushed).toBe(0);
+    // Splitwise refuses adding by ID (not friends): Ana is added by her Splitwise email; Ben's is refused too, so he's listed.
+    const strict = splitwiseFake({ refuseById: true, refuseEmails: ["fake-ben@example.com"] });
+    const third = await pushTripToSplitwise(actor(org), groupId, strict);
+    expect(third.notAdded).toEqual(["Ben"]);
+    expect(fakeSplitwiseLog.filter((l) => l.op === "add_user_to_group").at(-1)!.data).toMatchObject({ email: "fake-ana@example.com" });
     // Tokens are sealed at rest.
     const row = ok(await admin.from("splitwise_connections").select("token_sealed").eq("user_id", org.id).single());
     expect(row.token_sealed).toMatch(/^v1\./);
