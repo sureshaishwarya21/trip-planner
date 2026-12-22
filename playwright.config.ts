@@ -39,6 +39,9 @@ export default defineConfig({
           MESSAGING_API_SECRET: "test-secret-not-real",
           MESSAGING_FROM_NUMBER: "+15550000000",
           MESSAGING_WEBHOOK_SECRET: "e2e-webhook-secret",
+          // Calendar connect runs against the built-in fake Google adapter.
+          CALENDAR_FAKE: "1",
+          CALENDAR_TOKEN_KEY: "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
         },
       },
 });

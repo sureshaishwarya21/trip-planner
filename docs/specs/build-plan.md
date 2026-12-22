@@ -124,7 +124,7 @@ Status per item: `todo`, `doing`, `done` (with commit), or `blocked` (with reaso
 | W1.8 F9 checklist order, config check | done | lib/config-check.ts at startup and /api/health |
 | W1.9 high non-blocking QA findings, backlog | done | docs/qa/backlog.md |
 | W1 board gaps (palette, text-first, Saved lines, progress post, LEAVE/DASHBOARD, tabs, optional profile, QR) | done | |
-| Wave 2 | todo | |
+| Wave 2 | done on branch, Dec 22 | Calendar connect (Google via fake until set up, iCal link, manual days, texted free or busy days), privacy modes (anonymous counts only as totals), smart read keeps only a label, availability solver, Dates tab heat grid and top 3, vote on web and by text, lock, AI suggestions with accept or dismiss, trip .ics feed. Google setup steps: docs/google-calendar-setup.md. |
 | Wave 3 | todo | |
 | Wave 4 | todo | |
 | Wave 5 | todo | |

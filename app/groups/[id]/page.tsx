@@ -14,6 +14,10 @@ import { rsvpAction } from "@/app/groups/actions";
 import { CopyField } from "@/components/copy-field";
 import { formatDateRange } from "@/lib/dates";
 import { APP_NAME } from "@/lib/config";
+import { getDateVote, getMyAvailability } from "@/lib/core/availability";
+import { listSuggestions } from "@/lib/core/suggestions";
+import { daysBetween } from "@/lib/availability/solver";
+import { DateVote, MyDays } from "@/app/groups/[id]/dates";
 
 export const metadata: Metadata = { title: "Group" };
 
@@ -42,6 +46,18 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
   const [rsvps, bookings] = trip
     ? await Promise.all([rsvpSummary(actor, trip.id), listBookings(actor, trip.id)])
     : [null, []];
+  const planning = !!trip && !!trip.window_start && !!trip.window_end && trip.dates_status !== "locked" && !(trip.start_date && trip.end_date && trip.dates_status === "none");
+  const [myDays, vote, ideas] = trip
+    ? await Promise.all([
+        planning ? getMyAvailability(actor, trip.id) : Promise.resolve(null),
+        trip.dates_status === "voting" ? getDateVote(actor, id) : Promise.resolve(null),
+        listSuggestions(actor, trip.id),
+      ])
+    : [null, null, []];
+  const acceptedIdeas = ideas.filter((s) => s.status === "accepted");
+  const own = (src: string[]) =>
+    Object.fromEntries((myDays?.days ?? []).filter((d) => src.includes(d.source) && d.status !== "free").map((d) => [d.day, d.status as "busy" | "soft"]));
+  const feed = trip ? `${appUrl().replace(/^https?:/, "webcal:")}/api/ics/${trip.ics_token}` : null;
   const mine = rsvps
     ? (["in", "maybe", "out"] as const).find((k) => rsvps[k].some((p) => p.userId === actor.userId))
     : undefined;
@@ -60,6 +76,29 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
         <Card className="flex flex-col gap-3 border-accent bg-warn-bg">
           <p className="text-sm">Your group needs your profile: your name, home airport, and citizenship take about a minute.</p>
           <ButtonLink href={`/profile?next=${encodeURIComponent(`/groups/${group.id}`)}`}>Finish your profile</ButtonLink>
+        </Card>
+      ) : null}
+
+      {vote && vote.options.length ? (
+        <Card label="Vote on dates" className="flex flex-col gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Which dates work?</h2>
+            <Muted>Vote on each option. Your organizer locks the dates.</Muted>
+          </div>
+          <DateVote options={vote.options.map((o) => ({ ...o, label: formatDateRange(o.start, o.end) }))} />
+        </Card>
+      ) : null}
+
+      {planning && trip && myDays ? (
+        <Card label="Your dates" className="flex flex-col gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">When can&apos;t you go?</h2>
+            <Muted>
+              Mark the days you&apos;re busy between {formatDateRange(trip.window_start!, trip.window_end!)}. Or{" "}
+              <a className="text-primary underline underline-offset-4" href={`/profile`}>connect a calendar</a>, or text {APP_NAME} the days you&apos;re free.
+            </Muted>
+          </div>
+          <MyDays tripId={trip.id} days={daysBetween(trip.window_start!, trip.window_end!)} initial={own(["manual", "text"]) } fromCalendar={own(["google", "ical"])} freeDaysOnly={myDays.freeDaysOnly} />
         </Card>
       ) : null}
 
@@ -102,6 +141,25 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
               <RsvpRow label="Can't go" people={rsvps.out} />
               <RsvpRow label="No answer yet" people={rsvps.noAnswer} />
             </dl>
+          ) : null}
+
+          {acceptedIdeas.length ? (
+            <div>
+              <h3 className="mb-2 text-sm font-medium">Ideas</h3>
+              <ul className="flex flex-col gap-1 text-sm">
+                {acceptedIdeas.map((s) => (
+                  <li key={s.id}>
+                    <span className="font-medium">{s.title}</span> <span className="text-muted">{s.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {feed && trip.start_date && trip.end_date ? (
+            <a className="text-sm font-medium text-primary underline underline-offset-4" href={feed}>
+              Add the trip to your calendar
+            </a>
           ) : null}
 
           {bookings.length > 0 ? (

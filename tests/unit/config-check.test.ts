@@ -39,3 +39,18 @@ describe("configuration check (F9)", () => {
     expect(configProblems({ ...good, VERCEL: undefined, NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321" })).toEqual([]);
   });
 });
+
+describe("calendar config", () => {
+  const ok = { NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_x", SUPABASE_SECRET_KEY: "sb_secret_x" };
+  it("flags half-set Google, a bad key, and the fake in production", () => {
+    const p = configProblems({ ...ok, GOOGLE_CLIENT_ID: "abc", CALENDAR_TOKEN_KEY: "short", VERCEL_ENV: "production", CALENDAR_FAKE: "1", CRON_SECRET: "x" });
+    expect(p.join("\n")).toMatch(/half set up: missing GOOGLE_CLIENT_SECRET/);
+    expect(p.join("\n")).toMatch(/GOOGLE_CLIENT_ID should end/);
+    expect(p.join("\n")).toMatch(/CALENDAR_TOKEN_KEY should be 32/);
+    expect(p.join("\n")).toMatch(/CALENDAR_FAKE is on in production/);
+  });
+  it("accepts a full Google setup", () => {
+    const p = configProblems({ ...ok, GOOGLE_CLIENT_ID: "1-a.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "s", CALENDAR_TOKEN_KEY: Buffer.alloc(32, 1).toString("base64") });
+    expect(p.filter((x) => /GOOGLE|CALENDAR/.test(x))).toEqual([]);
+  });
+});

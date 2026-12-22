@@ -7,6 +7,7 @@ import { CoreError } from "@/lib/core/actor";
 import { createGroup, decideJoinRequest, joinGroup } from "@/lib/core/groups";
 import { isMyProfileComplete } from "@/lib/core/profiles";
 import { setRsvp, type Rsvp } from "@/lib/core/trips";
+import { saveMyBusyDays, voteOnDates } from "@/lib/core/availability";
 
 async function requireActor() {
   const actor = await getActor();
@@ -58,4 +59,34 @@ export async function decideJoinRequestAction(form: FormData): Promise<void> {
   const actor = await requireActor();
   await decideJoinRequest(actor, groupId, String(form.get("userId") ?? ""), form.get("decision") === "approve");
   redirect(`/dashboard/${groupId}`);
+}
+
+// ---------------------------------------------------------------------------
+// Dates (Wave 2): each person's own days and vote
+// ---------------------------------------------------------------------------
+
+export type DateResult = { ok: true } | { ok: false; error: string };
+
+export async function saveMyDaysAction(tripId: string, busy: string[], soft: string[]): Promise<DateResult> {
+  const actor = await getActor();
+  if (!actor) return { ok: false, error: "You've been signed out. Sign in again." };
+  try {
+    await saveMyBusyDays(actor, tripId, { busy, soft });
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof CoreError ? e.message : "Couldn't save. Try again." };
+  }
+}
+
+export async function voteAction(optionId: string, vote: "yes" | "maybe" | "no"): Promise<DateResult> {
+  const actor = await getActor();
+  if (!actor) return { ok: false, error: "You've been signed out. Sign in again." };
+  try {
+    await voteOnDates(actor, optionId, vote);
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof CoreError ? e.message : "Couldn't save your vote. Try again." };
+  }
 }

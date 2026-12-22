@@ -20,6 +20,8 @@ import { SetupDraftSchema } from "@/lib/setup/fields";
 import { appUrl } from "@/lib/url";
 import { issueLinkToken } from "@/lib/auth/link-tokens";
 import { getChannel } from "@/lib/providers/channels";
+import { getDatesView, getDateVote, lockDates, saveMyBusyDaysByText, saveMyFreeDays, sendDatesToVote, setDateWindow, voteOnDates } from "@/lib/core/availability";
+import { announceDateVote } from "@/lib/agent/announce";
 
 /** What a tool run can see and change besides the database. */
 export interface ToolEnv {
@@ -286,6 +288,91 @@ const TOOLS = [
         beds: b.beds,
         confirmation_code: b.confirmationCode,
       }));
+    },
+  }),
+  tool({
+    name: "set_date_window",
+    description: "Organizers only: start finding dates. Set the earliest start, latest end, trip length in nights, and optionally the fewest people it needs. Friends then give their dates.",
+    schema: z.object({ earliest: date, latest: date, nights: z.number().int().min(1).max(21), min_people: z.number().int().min(1).max(200).optional() }),
+    async run(env, i) {
+      organizer(env);
+      const t = await setDateWindow(env.actor, groupId(env), { windowStart: i.earliest, windowEnd: i.latest, nights: i.nights, minPeople: i.min_people });
+      env.attach({ kind: "link", label: "See who's free", href: await pageLink(env, `/dashboard/${groupId(env)}/dates`) });
+      return { window: formatDateRange(t.window_start!, t.window_end!), nights: t.trip_nights };
+    },
+  }),
+  tool({
+    name: "set_my_free_dates",
+    description: "Save the days the sender says they're FREE in the trip's date window (for people who won't connect a calendar, like Apple Calendar users). Every other day in the window then counts as busy for them. Expand ranges into each day.",
+    schema: z.object({ days: z.array(date).min(1).max(181) }),
+    async run(env, i) {
+      const r = await saveMyFreeDays(env.actor, tripId(env), i.days);
+      return { saved_free_days: r.saved };
+    },
+  }),
+  tool({
+    name: "set_my_busy_dates",
+    description: "Save the days the sender says they CAN'T make in the trip's date window. Other days stay free. Expand ranges into each day. Replaces their earlier texted days.",
+    schema: z.object({ days: z.array(date).max(181) }),
+    async run(env, i) {
+      const r = await saveMyBusyDaysByText(env.actor, tripId(env), i.days);
+      return { saved_busy_days: r.saved };
+    },
+  }),
+  tool({
+    name: "get_date_options",
+    description: "The date options being voted on, numbered, with totals and the sender's own vote. For organizers, also the best windows from everyone's availability, with how many can make each.",
+    schema: z.object({}),
+    async run(env) {
+      const v = await getDateVote(env.actor, groupId(env));
+      const options = v.options.map((o, n) => ({ number: n + 1, dates: formatDateRange(o.start, o.end), yes: o.yes, maybe: o.maybe, no: o.no, your_vote: o.mine }));
+      if (env.ctx.group?.role !== "organizer") return { status: v.status, options };
+      const d = await getDatesView(env.actor, groupId(env));
+      return {
+        status: v.status,
+        options,
+        window: d.window ? `${formatDateRange(d.window.windowStart, d.window.windowEnd)}, ${d.window.nights} nights` : "not set",
+        responded: `${d.responded} of ${d.members}`,
+        // Names of who's out are left out of chat; the dashboard shows them.
+        best_windows: d.top.map((w, n) => ({ number: n + 1, dates: formatDateRange(w.start, w.end), start: w.start, end: w.end, can_make: `${w.canMake} of ${w.total}`, out: w.out.length + w.anonymous.busy })),
+      };
+    },
+  }),
+  tool({
+    name: "vote_dates",
+    description: "Record the sender's votes on the numbered date options, only as they clearly state them. Options they don't mention are left as they are.",
+    schema: z.object({ votes: z.array(z.object({ number: z.number().int().min(1).max(5), vote: z.enum(["yes", "maybe", "no"]) })).min(1).max(5) }),
+    async run(env, i) {
+      const v = await getDateVote(env.actor, groupId(env));
+      need(v.status === "voting" && v.options.length, "There's no date vote open.");
+      for (const x of i.votes) {
+        const o = v.options[x.number - 1];
+        need(o, `There's no option ${x.number}.`);
+        await voteOnDates(env.actor, o.id, x.vote);
+      }
+      return { saved: i.votes.map((x) => ({ dates: formatDateRange(v.options[x.number - 1].start, v.options[x.number - 1].end), vote: x.vote })) };
+    },
+  }),
+  tool({
+    name: "send_date_vote",
+    description: "Organizers only: open a vote on one to three date windows (use start and end from get_date_options' best windows, or dates the organizer names). Replaces any earlier vote.",
+    schema: z.object({ windows: z.array(z.object({ start: date, end: date })).min(1).max(3) }),
+    async run(env, i) {
+      organizer(env);
+      const opts = await sendDatesToVote(env.actor, groupId(env), i.windows);
+      const posted = await announceDateVote(env.actor, groupId(env)).catch(() => null);
+      return { options: opts.map((o, n) => `${n + 1}. ${formatDateRange(o.start, o.end)}`), posted_in_group: !!posted };
+    },
+  }),
+  tool({
+    name: "lock_dates",
+    description: "Organizers only: lock the trip's dates. Only after you've read the dates back and the organizer's latest message is a clear yes.",
+    schema: z.object({ start: date, end: date }),
+    async run(env, i) {
+      organizer(env);
+      need(YES.test(env.userText), "The organizer's message isn't a clear yes. Read the dates back and ask them to reply YES.");
+      const t = await lockDates(env.actor, groupId(env), { start: i.start, end: i.end });
+      return { locked: formatDateRange(t.start_date!, t.end_date!) };
     },
   }),
   tool({

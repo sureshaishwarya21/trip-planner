@@ -20,6 +20,8 @@ export interface AgentContext {
   groups: { id: string; name: string; role: "organizer" | "member" }[];
   group: { id: string; name: string; role: "organizer" | "member" } | null;
   trip: Trip | null;
+  /** The sender has given their availability for the trip (calendar, web, or text). */
+  datesGiven?: boolean;
   mode: AgentMode;
   draft: SetupDraft;
   setupDone: boolean;
@@ -47,6 +49,7 @@ export async function buildContext(
   let trip: Trip | null = null;
   let draft: SetupDraft = {};
   let payingForSet = false;
+  let datesGiven = false;
   let inviteeCount = 0;
   let unconfirmedInvitees = 0;
   let questions: TripQuestion[] = [];
@@ -54,8 +57,9 @@ export async function buildContext(
   if (group) {
     [trip, draft] = await Promise.all([getActiveTrip(actor, group.id), getSetupState(actor, group.id)]);
     if (trip) {
-      const { data } = await actor.db.from("trip_members").select("paying_for").eq("trip_id", trip.id).eq("user_id", actor.userId).maybeSingle();
+      const { data } = await actor.db.from("trip_members").select("paying_for, availability_set_at").eq("trip_id", trip.id).eq("user_id", actor.userId).maybeSingle();
       payingForSet = !!data?.paying_for;
+      datesGiven = !!data?.availability_set_at;
       questions = await getApprovedQuestions(actor, trip);
       if (group.role === "organizer" && trip.questions_status !== "none") questionDraft = trip.questions_status === "approved" ? questions : await getTripQuestions(actor, trip.id);
     }
@@ -93,6 +97,7 @@ export async function buildContext(
     missing,
     lastAgentMessage: o.lastAgentMessage,
     groupMode: groupMode(),
+    datesGiven,
   };
 }
 
@@ -115,6 +120,10 @@ export function renderContext(c: AgentContext, today: string): string {
     else parts.push("budget not set");
     lines.push(`trip: ${parts.join("; ")}`);
   } else lines.push("trip: none yet");
+  if (c.trip?.window_start && c.trip.window_end && c.trip.dates_status !== "locked") {
+    const status = c.trip.dates_status === "voting" ? "a date vote is open (get_date_options, then vote_dates)" : "finding dates";
+    lines.push(`dates: ${status}; window ${formatDateRange(c.trip.window_start, c.trip.window_end)}, ${c.trip.trip_nights} nights; sender has ${c.datesGiven ? "given" : "not given"} their dates${c.datesGiven ? "" : " (ask which days they're free or busy, or offer to connect a calendar on their profile)"}`);
+  }
   lines.push(`mode: ${c.mode}`);
   if (c.mode === "friend_setup") {
     const have = Object.entries(c.draft)

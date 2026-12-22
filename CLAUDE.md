@@ -17,7 +17,7 @@ The product name lives in one config constant. Never hard-code "Quorum" in UI, b
 
 ## Current milestone
 
-The agent POC on top of M0, now on iMessage (`docs/specs/agent-poc.md` section 16, Dec 21): the organizer sets up a trip 1:1 with Quorum, the organizer adds Quorum to the existing group chat (creating chats waits until after the cabin trip), each friend sets up privately 1:1 by text (each answer saves to their profile as given; the web profile is optional, for private details like budget), plus pasted bookings, who's in and what's booked, RSVPs, and a read-only organizer dashboard. The 24-person Jan 29-31 cabin trip onboards this way by Jan 15; the web app with Gmail codes is the fallback. One active trip per group. Since Dec 22 the work follows the PM's six-wave build plan (`docs/specs/build-plan.md`): Wave 1 is done on the branch; calendar, maps and weather, payments and imports, and flagged auto-invites follow in Waves 2 to 5. Duffel, Stripe Connect and a forwarding email address are on hold until the PM approves them. Texting invites and nudges stay behind a flag, off, until the PM approves the consent model.
+The agent POC on top of M0, now on iMessage (`docs/specs/agent-poc.md` section 16, Dec 21): the organizer sets up a trip 1:1 with Quorum, the organizer adds Quorum to the existing group chat (creating chats waits until after the cabin trip), each friend sets up privately 1:1 by text (each answer saves to their profile as given; the web profile is optional, for private details like budget), plus pasted bookings, who's in and what's booked, RSVPs, and a read-only organizer dashboard. The 24-person Jan 29-31 cabin trip onboards this way by Jan 15; the web app with Gmail codes is the fallback. One active trip per group. Since Dec 22 the work follows the PM's six-wave build plan (`docs/specs/build-plan.md`): Waves 1 and 2 (calendar and dates) are done on the branch; maps and weather, payments and imports, and flagged auto-invites follow in Waves 3 to 5. Duffel, Stripe Connect and a forwarding email address are on hold until the PM approves them. Texting invites and nudges stay behind a flag, off, until the PM approves the consent model.
 
 ## Stack (decided; ask before changing)
 
@@ -76,6 +76,7 @@ npm run db:types   # regenerate lib/supabase/database.types.ts
 - `lib/agent/`: the chat agent (context block, tools, loop in `run.ts`, prompt loader). Tests use a scripted model; e2e uses the mock API in `e2e/mock-anthropic.ts`.
 - `lib/core/`: the actions both front doors call. Each takes an `Actor` (user ID plus a Supabase client signed in as that user), so RLS applies. Never pass the secret-key client to a core action.
 - `lib/supabase/`: Supabase clients (server with user session, browser, anonymous).
-- `lib/providers/`: one adapter per external vendor.
+- `lib/providers/`: one adapter per external vendor. Calendar: `lib/providers/calendar/` (Google with a recording fake via `CALENDAR_FAKE=1`, iCal with an SSRF guard).
+- `lib/availability/solver.ts`: the pure date-window solver. `lib/calendar/`: token encryption, day rows, server-side sync (titles never stored), the .ics feed.
 - `supabase/migrations/`: the schema, as SQL migrations.
 - `tests/unit/`: Vitest. `tests/db/`: Vitest against local Supabase (RLS and core actions; `npm run test:db`). `e2e/`: Playwright.

@@ -2,6 +2,9 @@ import "server-only";
 import { groupMode } from "@/lib/config";
 import { getChannel } from "@/lib/providers/channels";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { Actor } from "@/lib/core/actor";
+import { getDateVote } from "@/lib/core/availability";
+import { formatDateRange } from "@/lib/dates";
 
 /**
  * Posts "<first name> is all set. 15 of 23 done." in the group's chat, and
@@ -34,4 +37,22 @@ export async function setupProgress(groupId: string): Promise<{ done: number; to
     admin.from("trip_members").select("user_id", { count: "exact", head: true }).eq("trip_id", trip.id).not("setup_done_at", "is", null),
   ]);
   return { done: done.count ?? 0, total: (members.count ?? 0) + (waiting.count ?? 0) };
+}
+
+/**
+ * Posts the date options in the group's chat when an organizer opens a vote,
+ * group mode only. Lists dates and how to vote; never anyone's availability.
+ */
+export async function announceDateVote(actor: Actor, groupId: string): Promise<string | null> {
+  if (groupMode() !== "group") return null;
+  const channel = getChannel("imessage");
+  if (!channel) return null;
+  const { data } = await createAdminClient().from("group_channels").select("external_chat_id").eq("group_id", groupId).eq("channel", "imessage").maybeSingle();
+  if (!data) return null;
+  const vote = await getDateVote(actor, groupId);
+  if (!vote.options.length) return null;
+  const list = vote.options.map((o, i) => `${i + 1}. ${formatDateRange(o.start, o.end)}`).join("\n");
+  const line = `Which dates work? Text me privately with the numbers that work for you, like "1 and 3":\n${list}`;
+  await channel.sendToChat(data.external_chat_id, line);
+  return line;
 }

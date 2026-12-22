@@ -52,5 +52,15 @@ export function configProblems(env: Record<string, string | undefined> = process
   if (env.MESSAGING_FROM_NUMBER && !/^\+[1-9]\d{7,14}$/.test(env.MESSAGING_FROM_NUMBER.trim())) problems.push("MESSAGING_FROM_NUMBER should look like +15551234567");
   if (env.MESSAGING_GROUP_MODE && !["group", "direct"].includes(env.MESSAGING_GROUP_MODE)) problems.push("MESSAGING_GROUP_MODE should be group or direct");
 
+  // Calendar (Wave 2): Google needs both halves and a key to encrypt tokens at rest.
+  const google = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"];
+  for (const n of [...google, "CALENDAR_TOKEN_KEY"]) padded(n);
+  const g = google.filter((n) => env[n]);
+  if (g.length === 1) problems.push(`Google Calendar is half set up: missing ${google.find((n) => !env[n])}`);
+  if (env.GOOGLE_CLIENT_ID && !env.GOOGLE_CLIENT_ID.trim().endsWith(".apps.googleusercontent.com")) problems.push("GOOGLE_CLIENT_ID should end with .apps.googleusercontent.com");
+  if (env.CALENDAR_TOKEN_KEY && Buffer.from(env.CALENDAR_TOKEN_KEY.trim(), "base64").length !== 32) problems.push("CALENDAR_TOKEN_KEY should be 32 random bytes in base64 (openssl rand -base64 32)");
+  if ((g.length || env.CALENDAR_FAKE === "1") && !env.CALENDAR_TOKEN_KEY) problems.push("CALENDAR_TOKEN_KEY missing: calendars can't be connected without it");
+  if (env.VERCEL_ENV === "production" && env.CALENDAR_FAKE === "1") problems.push("CALENDAR_FAKE is on in production; remove it");
+
   return problems;
 }

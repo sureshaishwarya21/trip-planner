@@ -9,6 +9,9 @@ import { ProfileForm } from "@/app/profile/profile-form";
 import { AddEmail } from "@/app/profile/email/add-email";
 import { isPlaceholderEmail } from "@/lib/auth/email";
 import { Card } from "@/components/ui";
+import { CalendarSection } from "@/app/profile/calendar-section";
+import { getCalendarPrefs, myCalendarConnections } from "@/lib/core/availability";
+import { calendarMode } from "@/lib/providers/calendar";
 
 export const metadata: Metadata = { title: "Your profile" };
 
@@ -30,9 +33,20 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profile">["
   const next = typeof params.next === "string" ? safeNext(params.next) : null;
   const { data: auth } = await actor.db.auth.getUser();
   const needsEmail = !!auth.user?.email && isPlaceholderEmail(auth.user.email);
+  const [prefs, connections] = await Promise.all([getCalendarPrefs(actor), myCalendarConnections(actor)]);
+  const notices: Record<string, string> = {
+    connected: "Google Calendar is connected.",
+    failed: "Google Calendar didn't connect. Try again.",
+    cancelled: "Google Calendar wasn't connected.",
+    unavailable: "Google Calendar isn't set up here yet. Add a calendar link or mark busy days instead.",
+  };
+  const notice = typeof params.calendar === "string" ? (notices[params.calendar] ?? null) : null;
   return (
     <>
       <ProfileForm initial={profile} next={next} welcome={params.welcome === "1"} />
+      <Card label="Calendar">
+        <CalendarSection googleAvailable={calendarMode() !== "off"} connections={connections} privacy={prefs.privacy} smartRead={prefs.smartRead} notice={notice} />
+      </Card>
       {needsEmail && (
         <Card>
           <AddEmail />
