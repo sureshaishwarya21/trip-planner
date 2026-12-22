@@ -115,7 +115,7 @@ describe("guest planner turn", () => {
     expect(r.draft).toEqual({});
     expect(r.attachments).toEqual([SIGN_IN_ATTACHMENT]);
     // Guest honesty (PM, Dec 22): the reply always says nothing is sent before sign-in.
-    expect(r.text).toBe("Sign in to invite them. Nothing is sent to anyone until you sign in.");
+    expect(r.text).toBe("Sign in to invite them. Nothing is sent to anyone until you sign in. Signing in is free, and your plan comes with you.");
     // No tool a guest has can contact anyone or reach a trip.
     expect(seen[0].tools.map((t) => t.name).sort()).toEqual(["add_people", "compare_listings", "flight_links", "get_weather", "remove_person", "sign_in_to_continue", "stay_links", "update_draft"]);
   });
@@ -182,5 +182,38 @@ describe("past dates", () => {
     expect(rollPastDates({ start_date: "2027-03-14", end_date: "2027-03-18" }, "2026-12-22")).toEqual({ start_date: "2027-03-14", end_date: "2027-03-18" });
     expect(rollPastDates({ start_date: "2026-12-20", end_date: "2026-12-27" }, "2026-12-22")).toEqual({ start_date: "2026-12-20", end_date: "2026-12-27" });
     expect(rollPastDates({ destination: "Paris" } as { start_date?: string }, "2026-12-22")).toEqual({ destination: "Paris" });
+  });
+});
+
+describe("a guest asking to contact anyone (PM, Dec 22)", () => {
+  const turn = { sessionId: SESSION, draft: {}, contacts: { session: SESSION, people: [] }, lastAgentMessage: null, repliesLeft: 19 };
+  it("is recognized, and ordinary trip talk isn't", async () => {
+    const { asksToContact } = await import("@/lib/agent/guest");
+    for (const yes of ["text the girls and tell them the dates", "can you text everyone the plan?", "invite my friends", "email the group", "send the plan to everyone", "tell them it's Nashville"]) {
+      expect(asksToContact(yes), yes).toBe(true);
+    }
+    for (const no of ["tell me about kauai with friends", "add my friend maya", "beach trip for 12 people in june", "what's the place called", "flying with friends from SFO"]) {
+      expect(asksToContact(no), no).toBe(false);
+    }
+  });
+
+  it("always gets the sign-in link, nothing-sent and free lines, even when the model forgets them", async () => {
+    const { model } = scripted([{ content: [{ type: "text", text: "Love that plan for Nashville." }] }]);
+    const r = await handleGuestMessage(turn, "text the girls and tell them the dates", { model, spend: memorySpend(), weather: null });
+    expect(r.attachments).toEqual([SIGN_IN_ATTACHMENT]);
+    expect(r.text).toBe("Love that plan for Nashville. Nothing is sent to anyone until you sign in. Signing in is free, and your plan comes with you.");
+  });
+
+  it("doesn't repeat what the model already said, or add anything to other messages", async () => {
+    const { model } = scripted([
+      { content: [{ type: "tool_use", id: "t1", name: "sign_in_to_continue", input: {} }] },
+      { content: [{ type: "text", text: "Nothing is sent until you sign in, and it's free." }] },
+      { content: [{ type: "text", text: "Where to?" }] },
+    ]);
+    const r = await handleGuestMessage(turn, "invite everyone", { model, spend: memorySpend(), weather: null });
+    expect(r.text).toBe("Nothing is sent until you sign in, and it's free.");
+    expect(r.attachments).toEqual([SIGN_IN_ATTACHMENT]);
+    const r2 = await handleGuestMessage(turn, "hi", { model, spend: memorySpend(), weather: null });
+    expect(r2).toMatchObject({ text: "Where to?", attachments: [] });
   });
 });

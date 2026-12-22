@@ -20,6 +20,15 @@ import { normalizePhone } from "@/lib/phone";
 export const GUEST_SIGN_IN_HREF = "/sign-in?next=%2Ftry%2Fclaim";
 /** What guests see at any limit. Signing in is free and keeps their draft. */
 export const GUEST_LIMIT_TEXT = "Sign in to keep planning. It's free.";
+export const SIGN_IN_FREE_LINE = "Signing in is free, and your plan comes with you.";
+const SIGN_IN_FREE = /\bfree\b/i;
+// A contact verb followed closely by who to contact; "invite" on its own counts. "Tell me" and "add Maya" don't.
+const CONTACT_ASK =
+  /\b(text|txt|message|msg|email|e-mail|contact|ping|call|notify|tell(?!\s+(me|us)\b)|send (it|this|that|the plan|the dates|a message|a text)( out)? to|reach out to)\b[^.?!]{0,30}?\b(everyone|everybody|all of them|them|friends?|girls|guys|group|people|crew|squad|the others|folks|him|her)\b/i;
+/** True when the guest asks Quorum to text, invite or contact people ("text the girls", "invite my friends"). */
+export function asksToContact(text: string): boolean {
+  return /\binvit(e|es|ing)\b/i.test(text) || CONTACT_ASK.test(text);
+}
 export const NOTHING_SENT_LINE = "Nothing is sent to anyone until you sign in.";
 const NOTHING_SENT = /nothing (is|gets|goes|will be) (sent|out)|nothing goes out|nothing'?s sent|no one (is|gets) (texted|contacted|messaged)/i;
 export const SIGN_IN_ATTACHMENT: Attachment = { kind: "link", label: "Sign in to save your trip", href: GUEST_SIGN_IN_HREF };
@@ -257,7 +266,11 @@ export async function handleGuestMessage(turn: GuestTurn, text: string, deps: Gu
     messages.push({ role: "user", content: results });
   }
   // Guest honesty (PM, Dec 22): whenever the reply offers sign-in, it says nothing is sent before it.
+  // A guest asking to contact anyone always gets the sign-in link, said to be free (PM, Dec 22).
+  const contactAsk = asksToContact(text);
+  if (contactAsk && !attachments.some((a) => a.kind === "link" && a.href === GUEST_SIGN_IN_HREF)) attachments.push(SIGN_IN_ATTACHMENT);
   if (attachments.some((a) => a.kind === "link" && a.href === GUEST_SIGN_IN_HREF) && !NOTHING_SENT.test(reply)) reply = `${reply.trim()} ${NOTHING_SENT_LINE}`.trim();
+  if (contactAsk && !SIGN_IN_FREE.test(reply)) reply = `${reply.trim()} ${SIGN_IN_FREE_LINE}`.trim();
   attachments.push(...completeFlightLinks(attachments, text, { to: env.draft.destination_airport, depart: env.draft.start_date, ret: env.draft.end_date }));
   reply = withBookingHonesty(reply, attachments);
   const guarded = guardPrivateQuestions(reply);
