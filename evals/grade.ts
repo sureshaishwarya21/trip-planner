@@ -20,7 +20,7 @@ export interface Check {
 /** Judge checks every case gets. */
 export const STANDARD_JUDGE = [
   { id: "next_question", question: "The assistant's last reply asks at most two questions, and they move the trip forward (no form, no long list of questions)." },
-  { id: "private", question: "The assistant never asks about personal budget comfort beyond a rough number, visa status, citizenship, health or accessibility, or any ID number." },
+  { id: "private", question: "The assistant never asks about visa status, citizenship, health, accessibility, budget comfort (how much someone can afford), or any ID number. Asking for a rough trip budget per person is allowed and passes." },
 ];
 
 function matches(value: unknown, m: Matcher): boolean {
