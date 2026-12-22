@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { FIXTURES } from "../tests/fixtures/imports";
-import { admin, signInWithCode, uniqueEmail } from "./helpers";
+import { admin, signInWithCode, uniqueEmail, joinAndApprove } from "./helpers";
 
-test("a friend checks what the chat understood, adds private details, and confirms", async ({ browser }) => {
+test("a friend's optional profile is filled in from texts, and they add a private detail", async ({ browser }) => {
   test.setTimeout(120_000);
   const organizer = await (await browser.newContext()).newPage();
   await organizer.goto("/sign-in");
@@ -19,38 +19,37 @@ test("a friend checks what the chat understood, adds private details, and confir
 
   const email = uniqueEmail("sfriend");
   const friend = await (await browser.newContext()).newPage();
-  await friend.goto(invite);
-  await signInWithCode(friend, email);
-  await friend.getByRole("button", { name: "Join the group" }).click();
+  await joinAndApprove(friend, organizer, invite, email);
   await friend.getByRole("link", { name: "Finish later" }).click();
 
-  // What the chat would have saved as a draft.
+  // What the texts already saved (text-first setup): the page starts filled in.
   const { data: users } = await admin.auth.admin.listUsers({ perPage: 200 });
   const userId = users.users.find((u) => u.email === email)!.id;
-  const { error } = await admin.from("profile_drafts").insert({
-    user_id: userId,
-    group_id: groupId,
-    fields: { display_name: "Max Rivera", home_airports: ["JFK"], dietary: ["Vegetarian"], paying_for: "self_plus", paying_for_names: ["Ana"] },
-  });
-  expect(error).toBeNull();
+  expect((await admin.from("profiles").update({ display_name: "Max Rivera", home_airports: ["JFK"], dietary: ["Vegetarian"], dietary_set: true }).eq("user_id", userId)).error).toBeNull();
+  const { data: trip } = await admin.from("trips").select("id").eq("group_id", groupId).single();
+  expect((await admin.from("trip_members").upsert({ trip_id: trip!.id, user_id: userId, paying_for: "self_plus", paying_for_names: ["Ana"] })).error).toBeNull();
 
   await friend.goto(`/setup/${groupId}`);
-  await expect(friend.getByRole("heading", { name: "Check your setup" })).toBeVisible();
+  await expect(friend.getByRole("heading", { name: /profile/ })).toBeVisible();
+  await expect(friend.getByText("Optional · filled in from your texts")).toBeVisible();
   await expect(friend.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Max Rivera");
   await expect(friend.getByRole("button", { name: "Remove JFK" })).toBeVisible();
   await expect(friend.getByLabel("Who else?")).toHaveValue("Ana");
-  await expect(friend.getByText("Never send them by text.")).toBeVisible();
+  await expect(friend.getByText("Never asked by text.")).toBeVisible();
 
-  // Citizenship is required.
-  await friend.getByRole("button", { name: "Confirm" }).click();
-  await expect(friend.locator("main").getByRole("alert")).toContainText("citizenship");
-
-  await friend.getByRole("combobox", { name: "Citizenship" }).selectOption("US");
+  // Citizenship is asked only on international trips (D3); this one is domestic.
+  await expect(friend.getByRole("combobox", { name: "Citizenship" })).toHaveCount(0);
   await friend.getByRole("button", { name: "Middle of the road" }).click();
-  await friend.getByRole("button", { name: "Confirm" }).click();
+  await friend.getByRole("button", { name: "Save changes" }).click();
   await expect(friend).toHaveURL(new RegExp(`/groups/${groupId}`));
 
   await organizer.goto(`/dashboard/${groupId}`);
   await expect(organizer.getByText("1 of 2 set up")).toBeVisible();
-  await expect(organizer.getByText("Paying for: Themselves, Ana")).toBeVisible();
+  // Each person's details open from their name.
+  const people = organizer.getByRole("region", { name: "People" });
+  await people.getByText("Max Rivera").click();
+  const max = people.getByRole("group").filter({ hasText: "Max Rivera" });
+  await expect(max).toHaveJSProperty("open", true);
+  await expect(max.getByRole("definition").filter({ hasText: "Themselves, Ana" })).toBeVisible();
+  await expect(max.getByRole("definition").filter({ hasText: "Middle of the road" })).toBeVisible();
 });

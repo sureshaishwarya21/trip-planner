@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signInWithCode, uniqueEmail } from "./helpers";
+import { signInWithCode, uniqueEmail, joinAndApprove } from "./helpers";
 
 test("a new member joins and finishes a profile that survives a reload", async ({ browser }) => {
   test.setTimeout(90_000);
@@ -11,9 +11,7 @@ test("a new member joins and finishes a profile that survives a reload", async (
   const invite = new URL(await organizer.getByLabel("Invite link").inputValue()).pathname;
 
   const page = await (await browser.newContext()).newPage();
-  await page.goto(invite);
-  await signInWithCode(page, uniqueEmail("pmember"));
-  await page.getByRole("button", { name: "Join the group" }).click();
+  await joinAndApprove(page, organizer, invite, uniqueEmail("pmember"));
 
   await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
   await expect(page.getByRole("status").first()).toContainText("To finish");

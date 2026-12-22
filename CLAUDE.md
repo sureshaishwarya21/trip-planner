@@ -12,10 +12,12 @@ The product name lives in one config constant. Never hard-code "Quorum" in UI, b
 - `docs/handoff-m0.md`: the PM's engineering handoff for M0. It overrides the PRD wherever they disagree.
 - `docs/specs/`: one spec per milestone or feature with acceptance criteria. `docs/specs/agent-poc.md` is current (approved Dec 6) and overrides `m0.md` and `m0-plan.md` where they differ; its section 14 holds the latest PM decisions. `m0-agent.md` (iMessage) is kept as a record only.
 - `docs/agent/system-prompt.md`: the agent's reply and screening prompts. The code loads them from here.
+- `docs/specs/build-plan.md`: the PM's six-wave plan, addenda and progress table. Re-read it at the start of each wave. The PM's design boards are the source of truth for UI; `docs/design/gap-list.md` maps them to waves.
+- `docs/qa/backlog.md`: open QA findings and their status.
 
 ## Current milestone
 
-The agent POC on top of M0, now on iMessage (`docs/specs/agent-poc.md` section 16, Dec 21): the organizer sets up a trip 1:1 with Quorum, the organizer adds Quorum to the existing group chat (creating chats waits until after the cabin trip), each friend sets up privately 1:1 and confirms on a web page, plus pasted bookings, who's in and what's booked, RSVPs, and a read-only organizer dashboard. The 24-person Jan 29-31 cabin trip onboards this way by Jan 15; the web app with Gmail codes is the fallback. One active trip per group. Calendar sync, the date solver, flights, Splitwise, payments, reminders, itineraries, and per-trip questionnaires are later milestones. If the work seems to need one of them, stop and ask the PM.
+The agent POC on top of M0, now on iMessage (`docs/specs/agent-poc.md` section 16, Dec 21): the organizer sets up a trip 1:1 with Quorum, the organizer adds Quorum to the existing group chat (creating chats waits until after the cabin trip), each friend sets up privately 1:1 by text (each answer saves to their profile as given; the web profile is optional, for private details like budget), plus pasted bookings, who's in and what's booked, RSVPs, and a read-only organizer dashboard. The 24-person Jan 29-31 cabin trip onboards this way by Jan 15; the web app with Gmail codes is the fallback. One active trip per group. Since Dec 22 the work follows the PM's six-wave build plan (`docs/specs/build-plan.md`): Wave 1 is done on the branch; calendar, maps and weather, payments and imports, and flagged auto-invites follow in Waves 2 to 5. Duffel, Stripe Connect and a forwarding email address are on hold until the PM approves them. Texting invites and nudges stay behind a flag, off, until the PM approves the consent model.
 
 ## Stack (decided; ask before changing)
 

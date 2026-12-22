@@ -53,7 +53,7 @@ Effort: S under 2 hours, M about half a day, L a day or more.
 3. QR trip code: whoever texts the code gets linked to that web account. Mitigation: 10-minute single-use code; it links only a phone with no account or the same account; any other phone gets a "this code belongs to someone else" reply.
 4. Anonymous calendar mode hides name and reason from the organizer too, so per-person calendar rows can't be readable by organizers under RLS; date views come from an aggregate function only.
 5. "Smarter read" sends event titles to Anthropic to classify, then discards them. Rule 1 allows reading without storing, but it's a third-party send of private titles: per-person opt-in, off by default, only the label (like "work trip") kept.
-6. Board copy says "invited you to her birthday cabin trip". We don't infer pronouns; copy will say "Aishwarya invited you to the birthday cabin trip".
+6. Board copy says "invited you to her birthday cabin trip". We don't infer pronouns; copy will say "<organizer> invited you to the birthday cabin trip".
 
 ## Needs PM approval (cost rule) or a decision
 - Duffel (paid per order), Google Maps (needs a billing account even inside the free credit), Stripe Connect, forwarding email (domain or Gmail polling): ask before any account.

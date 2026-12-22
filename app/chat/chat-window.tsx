@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { CopyField } from "@/components/copy-field";
-import { ButtonLink, ErrorText, Muted, buttonClass, inputClass } from "@/components/ui";
+import { ErrorText, Muted, buttonClass, inputClass } from "@/components/ui";
 import type { Attachment } from "@/lib/agent/tools";
 import { sendChatMessage } from "./actions";
 
@@ -27,6 +27,12 @@ export function ChatWindow({ appName, groupId }: { appName: string; groupId: str
   const [pending, startTransition] = useTransition();
   const nextId = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  // QA #9: keep the newest message and the input in view.
+  useEffect(() => {
+    if (lines.length) endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [lines.length, pending]);
 
   function send(e: React.FormEvent) {
     e.preventDefault();
@@ -37,7 +43,9 @@ export function ChatWindow({ appName, groupId }: { appName: string; groupId: str
     if (inputRef.current) inputRef.current.style.height = "";
     setLines((l) => [...l, { id: nextId.current++, from: "me", text: message, attachments: [] }]);
     startTransition(async () => {
-      const result = await sendChatMessage(message, groupId);
+      // QA #14: a dropped connection shows an error here instead of replacing the page.
+      const result = await sendChatMessage(message, groupId).catch(() => ({ ok: false as const, error: "Couldn't reach the server. Check your connection and send it again." }));
+      if (!result.ok) setText((t) => t || message);
       if (result.ok) {
         setLines((l) => [...l, { id: nextId.current++, from: "agent", text: result.reply.text, attachments: result.reply.attachments }]);
       } else {
@@ -62,7 +70,11 @@ export function ChatWindow({ appName, groupId }: { appName: string; groupId: str
             {line.attachments.map((a, i) => (
               <div key={i} className="mt-2">
                 {a.kind === "link" ? (
-                  <ButtonLink href={a.href}>{a.label}</ButtonLink>
+                  // QA #15: an outlined card, so it doesn't read as the person's own bubble.
+                  <a href={a.href} className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-primary bg-surface px-4 py-2.5 text-sm font-semibold text-primary">
+                    {a.label}
+                    <span aria-hidden="true">→</span>
+                  </a>
                 ) : a.kind === "saved" ? (
                   <p className="flex items-center gap-1.5 px-1 text-xs text-muted">
                     <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5 text-primary" fill="none" stroke="currentColor" strokeWidth="2">
@@ -115,6 +127,7 @@ export function ChatWindow({ appName, groupId }: { appName: string; groupId: str
           Send
         </button>
       </form>
+      <div ref={endRef} aria-hidden="true" />
     </div>
   );
 }

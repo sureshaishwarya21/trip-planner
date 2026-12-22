@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { signInWithCode, uniqueEmail } from "./helpers";
+import { signInWithCode, uniqueEmail, joinAndApprove } from "./helpers";
 
-test("an organizer starts a trip in web chat, and a friend sets up there and lands on the confirm page", async ({ browser }) => {
+test("an organizer starts a trip in web chat, and a friend sets up there and is all set from the chat", async ({ browser }) => {
   test.setTimeout(120_000);
   const organizer = await (await browser.newContext()).newPage();
   await organizer.goto("/sign-in");
@@ -21,9 +21,7 @@ test("an organizer starts a trip in web chat, and a friend sets up there and lan
   const groupId = new URL(organizer.url()).pathname.split("/").pop()!;
 
   const friend = await (await browser.newContext()).newPage();
-  await friend.goto(invite);
-  await signInWithCode(friend, uniqueEmail("cfriend"));
-  await friend.getByRole("button", { name: "Join the group" }).click();
+  await joinAndApprove(friend, organizer, invite, uniqueEmail("cfriend"));
   await friend.getByRole("link", { name: "Finish later" }).click();
   await friend.getByRole("link", { name: "Chat with Quorum" }).filter({ visible: true }).click();
   await friend.getByLabel("Message").fill("I'm Sam, flying from SFO, no diet stuff, hiking, no skiing, just me");
@@ -31,8 +29,11 @@ test("an organizer starts a trip in web chat, and a friend sets up there and lan
   const reply = friend.getByLabel("Quorum said");
   await expect(reply).toContainText("Hi Sam! I'm Quorum, helping with Lake weekend.");
   await expect(reply).toContainText("never go in texts");
-  await friend.getByRole("link", { name: "Check and confirm your setup" }).click();
-  await expect(friend).toHaveURL(new RegExp(`/setup/${groupId}`));
+  // Text-first: each answer is saved as given, shown in a Saved line, no confirm step.
+  await expect(friend.getByText(/Saved: .*SFO/)).toBeVisible();
+  await expect(reply).toContainText("You're all set");
+  // The optional web profile is already filled in from the chat (F1).
+  await friend.goto(`/setup/${groupId}`);
   await expect(friend.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Sam");
   await expect(friend.getByRole("button", { name: "Remove SFO" })).toBeVisible();
 });

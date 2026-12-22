@@ -74,7 +74,7 @@ Staging gets the schema on the next push to the development branch. Production g
 
 1. Go to vercel.com and sign in with GitHub (Hobby plan).
 2. **Add New > Project**. Under Import Git Repository, if `trip-planner` isn't listed, click **Adjust GitHub App Permissions** and give Vercel access to that one repository only.
-3. Import `trip-planner`. Project name: `quorum-trips` (this becomes `quorum-trips.vercel.app` if it's free; any name works). Framework: Next.js (detected). Leave build settings and environment variables as they are and click **Deploy**. The first production build may fail because `main` doesn't have the app yet. That's expected.
+3. Import `trip-planner`. Project name: `quorum-trips` (this becomes `quorum-trips.vercel.app` if it's free; any name works). Check that **Framework Preset** says **Next.js**. If it says Other, change it to Next.js before deploying; with Other, every page returns 404. Leave build settings and environment variables as they are and click **Deploy**. The first production build may fail because `main` doesn't have the app yet. That's expected.
 4. **Settings > Environment Variables**. Add each row below. For each, type the name, paste the value, untick the environments it doesn't belong to, and tick **Sensitive** where marked. Where a row lists two values, add the variable twice, once per environment. Never tick Development.
 
 | Name | Production | Preview | Sensitive |
@@ -84,6 +84,9 @@ Staging gets the schema on the next push to the development branch. Production g
 | `SUPABASE_SECRET_KEY` | Prod secret key | Staging secret key | Yes |
 | `ANTHROPIC_API_KEY` | The key from step 1 | The same key | Yes |
 | `CRON_SECRET` | Output of `openssl rand -hex 32` (a new one) | Leave unset | Yes |
+| `MESSAGING_GROUP_MODE` | `direct` | `direct` | No |
+
+Paste each value with no spaces or line breaks around it, and paste the Supabase URL exactly as `https://<ref>.supabase.co`, with nothing after `.co`. The app checks this at startup and on `/api/health`.
 
 The iMessage variables from step 2 come later, Preview only. If you already added any `TELEGRAM_*` variables, delete them.
 
@@ -92,9 +95,11 @@ The iMessage variables from step 2 come later, Preview only. If you already adde
    - **Production URL**: Settings > Domains, the `.vercel.app` domain.
    - **Branch URL**: on that preview deployment, the domain under Domains that contains `git-claude-loving-darwin`. It stays the same across pushes.
 
+7. Open `https://<branch URL>/api/health`. Every line should say `true` and `problems` should be empty. If not, it names the variable to fix (never its value). This page is off in production.
+
 ## 6. Supabase sign-in URLs (5 minutes)
 
-So that sign-in links send people back to the right site. In each Supabase project, **Authentication > URL Configuration**:
+Do this before anyone signs in, or sign-in emails link to `localhost`. So that sign-in links send people back to the right site. In each Supabase project, **Authentication > URL Configuration**:
 
 | Project | Site URL | Redirect URLs (click Add URL) |
 |---|---|---|
@@ -123,8 +128,9 @@ People sign in with a 6-digit code emailed to them. Supabase sends it through a 
 
 4. In each project, **Authentication > Rate Limits**: set **Rate limit for sending emails** to `100` per hour. Supabase's default after switching to custom SMTP is lower than 24 people joining at once needs.
 5. In each project, **Authentication > Sign In / Providers > Email**: set **Email OTP Length** to `6`, and leave Email OTP Expiration at `3600`.
-6. In each project, **Authentication > Emails > Templates**. For both the **Confirm signup** and **Magic Link** templates, set the subject to `Your sign-in code`, switch the body to source view, and replace it with the contents of [`supabase/templates/sign-in-code.html`](../supabase/templates/sign-in-code.html) from the repository. Save each.
-7. Send yourself a test: on the preview's sign-in page, enter your email and check that the code arrives (and check spam the first time).
+6. Supabase keeps the email templates locked until custom SMTP (step 3 above) is saved, so do this after it. In each project, **Authentication > Emails > Templates**. For both the **Confirm signup** and **Magic Link** templates, set the subject to `Your sign-in code`, switch the body to source view, and replace it with the contents of [`supabase/templates/sign-in-code.html`](../supabase/templates/sign-in-code.html) from the repository. Save each.
+7. In each project, **Authentication > Sign In / Providers > Email**: turn **Secure email change** off, so a change needs only the new address's code. Then in **Emails > Templates > Change Email Address**, set the subject to `Your sign-in code` and paste the same template.
+8. Send yourself a test: on the preview's sign-in page, enter your email and check that the code arrives (and check spam the first time).
 
 ## 8. Tell me it's done
 

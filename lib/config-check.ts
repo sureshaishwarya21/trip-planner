@@ -1,0 +1,56 @@
+/**
+ * F9: flags malformed configuration by variable name, never by value. Run at
+ * server start (instrumentation.ts logs the names) and in /api/health.
+ * Catches the setup mistakes we hit on preview: a Supabase URL that isn't
+ * https://<ref>.supabase.co, keys of the wrong kind, stray spaces or line
+ * breaks from pasting, and half-configured messaging.
+ */
+export function configProblems(env: Record<string, string | undefined> = process.env): string[] {
+  const problems: string[] = [];
+  const onVercel = !!env.VERCEL;
+  const padded = (name: string) => {
+    const v = env[name];
+    if (v !== undefined && v !== v.trim()) problems.push(`${name} has spaces or a line break around it`);
+  };
+
+  const url = env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!url) problems.push("NEXT_PUBLIC_SUPABASE_URL missing");
+  else {
+    padded("NEXT_PUBLIC_SUPABASE_URL");
+    try {
+      const u = new URL(url.trim());
+      if (onVercel && (u.protocol !== "https:" || !/^[a-z0-9]{20}\.supabase\.co$/.test(u.host) || (u.pathname !== "/" && u.pathname !== "")))
+        problems.push("NEXT_PUBLIC_SUPABASE_URL should be exactly https://<project ref>.supabase.co, with nothing after it");
+    } catch {
+      problems.push("NEXT_PUBLIC_SUPABASE_URL isn't a URL");
+    }
+  }
+
+  const keyChecks: [string, string, boolean][] = [
+    ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_", true],
+    ["SUPABASE_SECRET_KEY", "sb_secret_", true],
+    // Local and test runs use a fake Anthropic key; /api/health also tests the real one live.
+    ...(onVercel ? ([["ANTHROPIC_API_KEY", "sk-ant-", false]] as [string, string, boolean][]) : []),
+  ];
+  for (const [name, prefix, required] of keyChecks) {
+    const v = env[name];
+    if (!v) {
+      if (required) problems.push(`${name} missing`);
+      continue;
+    }
+    padded(name);
+    if (!v.trim().startsWith(prefix)) problems.push(`${name} should start with ${prefix}`);
+  }
+  if (env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.startsWith("sb_secret_")) problems.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY holds a secret key; it is sent to browsers, so replace it and rotate that key");
+
+  if (env.VERCEL_ENV === "production" && !env.CRON_SECRET) problems.push("CRON_SECRET missing in production");
+
+  const messaging = ["MESSAGING_API_KEY_ID", "MESSAGING_API_SECRET", "MESSAGING_FROM_NUMBER", "MESSAGING_WEBHOOK_SECRET"];
+  const set = messaging.filter((n) => env[n]);
+  if (set.length && set.length < messaging.length) problems.push(`iMessage is half set up: missing ${messaging.filter((n) => !env[n]).join(", ")}`);
+  messaging.forEach(padded);
+  if (env.MESSAGING_FROM_NUMBER && !/^\+[1-9]\d{7,14}$/.test(env.MESSAGING_FROM_NUMBER.trim())) problems.push("MESSAGING_FROM_NUMBER should look like +15551234567");
+  if (env.MESSAGING_GROUP_MODE && !["group", "direct"].includes(env.MESSAGING_GROUP_MODE)) problems.push("MESSAGING_GROUP_MODE should be group or direct");
+
+  return problems;
+}

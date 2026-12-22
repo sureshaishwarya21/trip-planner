@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { configProblems } from "@/lib/config-check";
 import { checkAnthropic } from "@/lib/providers/anthropic";
 import { createAnonClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -13,27 +14,15 @@ export async function GET(): Promise<Response> {
   await connection();
   if (process.env.VERCEL_ENV === "production") return new Response("Not found", { status: 404 });
 
-  const problems: string[] = [];
   const env = process.env;
-  const url = env.NEXT_PUBLIC_SUPABASE_URL;
-  let databaseHost: string | null = null;
-  if (!url) problems.push("NEXT_PUBLIC_SUPABASE_URL missing");
-  else {
-    try {
-      const u = new URL(url.trim());
-      databaseHost = u.host;
-      if (env.VERCEL && (u.protocol !== "https:" || !u.host.endsWith(".supabase.co"))) problems.push("NEXT_PUBLIC_SUPABASE_URL should look like https://<ref>.supabase.co");
-      if (url !== url.trim()) problems.push("NEXT_PUBLIC_SUPABASE_URL has spaces or a line break around it");
-    } catch {
-      problems.push("NEXT_PUBLIC_SUPABASE_URL isn't a URL");
-    }
-  }
-  const pub = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!pub) problems.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY missing");
-  else if (!pub.trim().startsWith("sb_publishable_")) problems.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY should start with sb_publishable_");
+  const problems = configProblems(env);
   const secret = env.SUPABASE_SECRET_KEY;
-  if (!secret) problems.push("SUPABASE_SECRET_KEY missing");
-  else if (!secret.trim().startsWith("sb_secret_")) problems.push("SUPABASE_SECRET_KEY should start with sb_secret_");
+  let databaseHost: string | null = null;
+  try {
+    databaseHost = env.NEXT_PUBLIC_SUPABASE_URL ? new URL(env.NEXT_PUBLIC_SUPABASE_URL.trim()).host : null;
+  } catch {
+    databaseHost = null;
+  }
 
   let schemaLoaded = false;
   try {
@@ -64,6 +53,7 @@ export async function GET(): Promise<Response> {
       secret_key_set: !!secret,
       anthropic_ok: anthropic.ok,
       anthropic_status: anthropic.status,
+      texting_line_set: !!env.MESSAGING_FROM_NUMBER,
       problems,
     },
     { headers: { "cache-control": "no-store" } },

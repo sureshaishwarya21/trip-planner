@@ -26,7 +26,9 @@ export function ProfileForm({ initial, next, welcome }: { initial: MyProfile; ne
   function save(field: string, value: unknown, action?: () => Promise<SaveResult>) {
     setStatuses((s) => ({ ...s, [field]: { state: "saving" } }));
     startTransition(async () => {
-      const result = action ? await action() : await saveField(field, value);
+      // QA #14: a dropped connection marks the field instead of replacing the page.
+      const offline: SaveResult = { ok: false, error: "Couldn't reach the server. Try again." };
+      const result = await (action ? action() : saveField(field, value)).catch(() => offline);
       if (result.ok) {
         if (result.complete !== undefined) setComplete(result.complete);
         setStatuses((s) => ({ ...s, [field]: { state: "saved" } }));

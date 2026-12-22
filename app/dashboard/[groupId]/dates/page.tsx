@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card, Muted } from "@/components/ui";
+import { notFound } from "next/navigation";
 import { requireActor } from "@/lib/auth/session";
+import { getRole } from "@/lib/core/groups";
 import { getActiveTrip } from "@/lib/core/trips";
 import { formatDateRange } from "@/lib/dates";
 
@@ -19,6 +21,8 @@ export default function DatesPage(props: PageProps<"/dashboard/[groupId]/dates">
 async function Dates({ params }: PageProps<"/dashboard/[groupId]/dates">) {
   const { groupId } = await params;
   const actor = await requireActor(`/dashboard/${groupId}/dates`);
+  // Organizers only; checked here too, since the layout renders in parallel.
+  if ((await getRole(actor, groupId)) !== "organizer") notFound();
   const trip = await getActiveTrip(actor, groupId);
   const fixed = trip?.start_date && trip.end_date;
   return (

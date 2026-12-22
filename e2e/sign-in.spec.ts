@@ -55,7 +55,13 @@ test("organizer creates a group, a friend joins by invite link and RSVPs", async
   await friend.goto(new URL(inviteUrl).pathname);
   await signInWithCode(friend, uniqueEmail("friend"));
   await expect(friend.getByRole("heading", { name: "Join Cabin crew" })).toBeVisible();
-  await friend.getByRole("button", { name: "Join the group" }).click();
+  // Joining by the web link is a request the organizer approves.
+  await friend.getByRole("button", { name: "Ask to join" }).click();
+  await expect(friend.getByRole("heading", { name: "Request sent" })).toBeVisible();
+  await organizer.goto(`/dashboard/${groupId}`);
+  await expect(organizer.getByRole("region", { name: "Join requests" })).toContainText("No name yet");
+  await organizer.getByRole("button", { name: "Approve" }).click();
+  await friend.goto(new URL(inviteUrl).pathname);
   await expect(friend.getByRole("heading", { name: "Your profile" })).toBeVisible();
   await friend.getByRole("link", { name: "Finish later" }).click();
   await expect(friend.getByRole("heading", { name: "Otter Lodge weekend" })).toBeVisible();

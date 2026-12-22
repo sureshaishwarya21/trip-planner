@@ -17,7 +17,7 @@ export function agentTurn(body: Body) {
     const tool = result.tool_use_id!.split("_").slice(1, -1).join("_");
     if (result.is_error) return reply([say(`That didn't work: ${JSON.stringify(result.content)}`)]);
     if (tool === "start_trip") return reply([say("Your trip is started. Who's coming? Send names and numbers.")]);
-    if (tool === "save_setup_answers") return reply([call("send_setup_link", {})], "tool_use");
+    if (tool === "save_setup_answers") return reply([say("You're all set, Sam. Text me anytime to change something.")]);
     if (tool === "send_setup_link") return reply([say("Thanks. Open your setup page, add the private details there, and tap Confirm.")]);
     return reply([say("Done.")]);
   }
@@ -26,7 +26,7 @@ export function agentTurn(body: Body) {
   if (/plan a trip/i.test(message)) return reply([call("start_trip", { name: "Lake weekend", start_date: "2027-03-05", end_date: "2027-03-07", budget_per_person: 300 })], "tool_use");
   if (/I'm Sam/i.test(message)) {
     return reply(
-      [call("save_setup_answers", { display_name: "Sam", home_airports: ["SFO"], dietary: [], activities: ["hiking"], ski: "none", paying_for: "self" })],
+      [call("save_setup_answers", { display_name: "Sam", home_airports: ["SFO"], dietary: [], pace: "chill", paying_for: "self" })],
       "tool_use",
     );
   }

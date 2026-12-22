@@ -5,6 +5,7 @@ import { Header } from "@/components/header";
 import { ButtonLink, ErrorText, Muted, Page, buttonClass } from "@/components/ui";
 import { getActor } from "@/lib/auth/session";
 import { previewInvite } from "@/lib/core/groups";
+import { isMyProfileComplete } from "@/lib/core/profiles";
 import { joinGroupAction } from "@/app/groups/actions";
 import { signInPath } from "@/lib/auth/paths";
 import { APP_NAME } from "@/lib/config";
@@ -38,7 +39,11 @@ async function Join({ params, searchParams }: PageProps<"/join/[token]">) {
       </>
     );
   }
-  if (invite.alreadyMember) redirect(`/groups/${invite.groupId}`);
+  if (invite.alreadyMember) {
+    // Approved after asking: new members go to the profile first, like a direct join.
+    const next = `/groups/${invite.groupId}`;
+    redirect((await isMyProfileComplete(actor)) ? next : `/profile?welcome=1&next=${encodeURIComponent(next)}`);
+  }
   if (invite.requested) {
     return (
       <>

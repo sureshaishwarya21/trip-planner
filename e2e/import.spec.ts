@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { FIXTURES } from "../tests/fixtures/imports";
-import { signInWithCode, uniqueEmail } from "./helpers";
+import { signInWithCode, uniqueEmail, joinAndApprove } from "./helpers";
 
 test("an organizer pastes a booking, fixes nothing, and the group sees the trip", async ({ browser }) => {
   test.setTimeout(120_000);
@@ -42,9 +42,7 @@ test("an organizer pastes a booking, fixes nothing, and the group sees the trip"
 
   // A member sees the trip and bookings but no confirmation codes.
   const member = await (await browser.newContext()).newPage();
-  await member.goto(invite);
-  await signInWithCode(member, uniqueEmail("imember"));
-  await member.getByRole("button", { name: "Join the group" }).click();
+  await joinAndApprove(member, organizer, invite, uniqueEmail("imember"));
   await member.getByRole("link", { name: "Finish later" }).click();
   await expect(member).toHaveURL(new RegExp(`${groupPath}$`));
   await expect(member.getByRole("heading", { name: "Lake Harmony cabin weekend" })).toBeVisible();

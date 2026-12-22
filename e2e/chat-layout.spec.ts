@@ -33,3 +33,25 @@ test("the chat input fills the row and grows; Enter sends on desktop and adds a 
     await expect(page.getByLabel("You said")).toHaveCount(0);
   }
 });
+
+test("the chat keeps the newest reply in view and survives a dropped connection (QA #9, #14)", async ({ page, context }) => {
+  await page.goto("/sign-in");
+  await signInWithCode(page, uniqueEmail("drop"));
+  await expect(page.getByRole("heading", { name: "Your groups" })).toBeVisible();
+  await page.goto("/chat");
+  const input = page.getByLabel("Message");
+  const send = page.getByRole("button", { name: "Send" });
+
+  await context.setOffline(true);
+  await input.fill("hello while offline");
+  await send.click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("Couldn't reach the server");
+  // The page stays, and the unsent message is back in the box to retry.
+  await expect(page.getByLabel("You said")).toHaveText("hello while offline");
+  await expect(input).toHaveValue("hello while offline");
+  await expect(page.getByText("This page couldn't load")).toHaveCount(0);
+  await context.setOffline(false);
+
+  // The input stays on screen after the conversation grows.
+  await expect(input).toBeInViewport();
+});

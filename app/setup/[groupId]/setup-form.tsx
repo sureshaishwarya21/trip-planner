@@ -35,7 +35,8 @@ export function SetupForm(props: { groupId: string; tripName: string; internatio
     start(async () => {
       setError(null);
       const paying_for_names = names.split(",").map((n) => n.trim()).filter(Boolean);
-      const result = await confirmSetupAction(groupId, { ...form, paying_for_names });
+      // QA #14: a dropped connection keeps the edits and says so.
+      const result = await confirmSetupAction(groupId, { ...form, paying_for_names }).catch(() => ({ ok: false as const, error: "Couldn't reach the server. Your changes are still here; try again." }));
       if (!result.ok) {
         setError(result.error);
         return;

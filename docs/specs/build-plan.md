@@ -107,22 +107,23 @@ Status per item: `todo`, `doing`, `done` (with commit), or `blocked` (with reaso
 |---|---|---|
 | Step 0: save plan | done | this commit |
 | Logo: SVGs, mark, /design screenshots | todo | |
-| W1.1 D1 caps and spend guards | todo | |
-| W1.1 D2 requested state for web joins | todo | |
-| W1.1 D3 citizenship only for international | todo | |
-| W1.1 D4 STOP stops texts only | todo | |
-| W1.2a organizer chat mode | todo | |
-| W1.2b agent_threads hijack | todo | |
-| W1.2c expired link, LINK to setup, no second account | todo | |
-| W1.2d dashboard shows invited, not started | todo | |
-| W1.2 other Jan 9 blockers from summary.md | todo | |
-| W1.3 F1 chat answers prefill confirm page, e2e | todo | |
-| W1.4 two-layer questions | todo | |
-| W1.5 group preferences panel | todo | |
-| W1.6 desktop layouts | todo | |
-| W1.7 F8 regression tests | todo | |
-| W1.8 F9 checklist order, config check | todo | |
-| W1.9 high non-blocking QA findings, backlog | todo | |
+| W1.1 D1 caps and spend guards | done | 60/person/day, 600/group/day; cap alerts to organizers |
+| W1.1 D2 requested state for web joins | done | organizer approves on the dashboard |
+| W1.1 D3 citizenship only for international | done |  |
+| W1.1 D4 STOP stops texts only | done |  |
+| W1.2a organizer chat mode | done |  |
+| W1.2b agent_threads hijack | done | threads keyed by owner |
+| W1.2c expired link, LINK to setup, no second account | done |  |
+| W1.2d dashboard shows invited, not started | done |  |
+| W1.2 other Jan 9 blockers from summary.md | done |  |
+| W1.3 F1 chat answers prefill confirm page, e2e | done | text-first: answers save as given; e2e checks the web profile |
+| W1.4 two-layer questions | done | plus free-text kind, arriving and must-dos templates |
+| W1.5 group preferences panel | done |  |
+| W1.6 desktop layouts | done | dashboard side menu and tabs; others reviewed at 1240px |
+| W1.7 F8 regression tests | done | first-visit, chat-layout, invite-list consent e2e |
+| W1.8 F9 checklist order, config check | done | lib/config-check.ts at startup and /api/health |
+| W1.9 high non-blocking QA findings, backlog | done | docs/qa/backlog.md |
+| W1 board gaps (palette, text-first, Saved lines, progress post, LEAVE/DASHBOARD, tabs, optional profile, QR) | done | |
 | Wave 2 | todo | |
 | Wave 3 | todo | |
 | Wave 4 | todo | |

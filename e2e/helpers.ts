@@ -50,3 +50,29 @@ export async function issueLinkToken(userId: string, destination: string): Promi
   if (error) throw error;
   return raw;
 }
+
+/**
+ * Joining by the web link is a request the organizer approves (Wave 1 QA fix).
+ * The member asks, the organizer approves it on the dashboard, and the member
+ * opens the link again, which takes them on to their profile.
+ */
+export async function joinAndApprove(member: Page, organizer: Page, invite: string, email: string): Promise<void> {
+  await member.goto(invite);
+  await signInWithCode(member, email);
+  await member.getByRole("button", { name: "Ask to join" }).click();
+  await expect(member.getByRole("heading", { name: "Request sent" })).toBeVisible();
+  const groupId = await groupIdForInvite(invite);
+  const back = organizer.url();
+  await organizer.goto(`/dashboard/${groupId}`);
+  const requests = organizer.getByRole("region", { name: "Join requests" });
+  await requests.getByRole("button", { name: "Approve" }).click();
+  await expect(requests).toHaveCount(0);
+  await organizer.goto(back);
+  await member.goto(invite);
+}
+
+async function groupIdForInvite(invite: string): Promise<string> {
+  const token = new URL(invite, "http://x").pathname.split("/join/")[1];
+  const { data } = await admin.from("group_invites").select("group_id").eq("token", decodeURIComponent(token)).single();
+  return data!.group_id;
+}

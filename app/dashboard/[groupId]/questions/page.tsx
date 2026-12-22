@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card, Muted, Pill } from "@/components/ui";
+import { notFound } from "next/navigation";
 import { requireActor } from "@/lib/auth/session";
+import { getRole } from "@/lib/core/groups";
 import { APP_NAME } from "@/lib/config";
 import { getTripQuestions } from "@/lib/core/questions";
 import { getActiveTrip } from "@/lib/core/trips";
@@ -20,6 +22,8 @@ export default function QuestionsPage(props: PageProps<"/dashboard/[groupId]/que
 async function Questions({ params }: PageProps<"/dashboard/[groupId]/questions">) {
   const { groupId } = await params;
   const actor = await requireActor(`/dashboard/${groupId}/questions`);
+  // Organizers only; checked here too, since the layout renders in parallel.
+  if ((await getRole(actor, groupId)) !== "organizer") notFound();
   const trip = await getActiveTrip(actor, groupId);
   if (!trip) return <Muted>Start a trip first, by text or in the chat, and {APP_NAME} drafts its questions.</Muted>;
   const questions = await getTripQuestions(actor, trip.id);
