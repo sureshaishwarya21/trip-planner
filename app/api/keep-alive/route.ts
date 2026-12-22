@@ -1,9 +1,12 @@
 import { isAuthorizedCronRequest } from "@/lib/keep-alive";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createAnonClient } from "@/lib/supabase/server";
 
 /**
  * Daily job (see vercel.json) that runs one trivial query so a free-tier
- * Supabase project never pauses for inactivity.
+ * Supabase project never pauses for inactivity, then applies the waitlist
+ * retention rules (waitlist_purge in the waitlist migration). It shares this
+ * job because the Hobby plan's cron slots are already used.
  */
 export async function GET(request: Request) {
   if (
@@ -19,5 +22,9 @@ export async function GET(request: Request) {
   if (error) {
     return Response.json({ ok: false }, { status: 500 });
   }
-  return Response.json({ ok: true });
+  const purge = await createAdminClient().rpc("waitlist_purge");
+  if (purge.error) {
+    return Response.json({ ok: false, waitlist: "purge failed" }, { status: 500 });
+  }
+  return Response.json({ ok: true, waitlistDeleted: purge.data });
 }

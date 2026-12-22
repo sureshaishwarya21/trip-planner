@@ -16,6 +16,6 @@ test.describe("keep-alive job", () => {
       headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
     });
     expect(res.status()).toBe(200);
-    expect(await res.json()).toEqual({ ok: true });
+    expect(await res.json()).toMatchObject({ ok: true, waitlistDeleted: expect.any(Number) });
   });
 });

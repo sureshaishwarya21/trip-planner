@@ -1,11 +1,18 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Header } from "@/components/header";
 import { ButtonLink, Card, Muted, Page } from "@/components/ui";
+import { Landing } from "@/app/landing/landing";
 import { APP_NAME } from "@/lib/config";
 import { getActor } from "@/lib/auth/session";
 import { listMyGroups } from "@/lib/core/groups";
 import { CreateGroupForm } from "@/app/groups/create-group-form";
+
+export const metadata: Metadata = {
+  title: { absolute: APP_NAME },
+  description: `${APP_NAME} plans your group trip by text, so nobody has to chase the group chat for dates, budgets and who's in.`,
+};
 
 export default function Home() {
   return (
@@ -17,21 +24,8 @@ export default function Home() {
 
 async function HomeContent() {
   const actor = await getActor();
-  if (!actor) {
-    return (
-      <Page>
-        <Header signedIn={false} />
-        <div className="flex flex-1 flex-col justify-center gap-4">
-          <h1 className="text-3xl font-semibold tracking-tight">{APP_NAME}</h1>
-          <Muted>
-            Plan a group trip with your friends: everyone fills one profile, and the whole group sees the plan in one
-            place.
-          </Muted>
-          <ButtonLink href="/sign-in">Sign in</ButtonLink>
-        </div>
-      </Page>
-    );
-  }
+  // Signed out: the landing page. Signed in: unchanged.
+  if (!actor) return <Landing />;
 
   const groups = await listMyGroups(actor);
   return (
