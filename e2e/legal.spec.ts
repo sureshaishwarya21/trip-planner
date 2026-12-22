@@ -17,9 +17,12 @@ test("privacy and terms are public, dated, show the contact email, and are linke
     "https://developers.google.com/terms/api-services-user-data-policy",
   );
   await expect(page.getByRole("link", { name: "contact@example.com" }).first()).toHaveAttribute("href", "mailto:contact@example.com");
-  for (const name of ["Supabase", "Vercel", "Anthropic", "Sendblue", "Google", "Splitwise", "Geoapify"]) {
-    await expect(page.getByRole("region", { name: "Who processes data for us" })).toContainText(name);
+  const processors = page.getByRole("region", { name: "Who processes data for us" });
+  for (const name of ["Supabase", "Vercel", "Anthropic", "Sendblue", "Google", "Geoapify", "Open-Meteo"]) {
+    await expect(processors).toContainText(name);
   }
+  // Splitwise is listed only with real keys; tests run on the fake.
+  await expect(processors).not.toContainText("Splitwise");
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 
   await page.getByRole("contentinfo").getByRole("link", { name: "Terms" }).click();

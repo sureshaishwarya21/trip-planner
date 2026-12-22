@@ -1,6 +1,6 @@
 # Release check: cabin trip (Jan 29 to 31)
 
-Status: decisions in section 5 made by the PM on Dec 22; waiting on the Geoapify key, then the PM's merge approval. Nothing goes to `main` until the PM approves the merge, which must happen before Jan 8 (the Sendblue line starts that day). Merging pull request 1 into `main` does two things at once: the "Apply migrations" workflow builds the schema in `quorum-prod`, and Vercel deploys the app to the production URL.
+Status: the PM approved the merge on Dec 22, with production set up as in section 1. The production URL is `https://quorumtrips.vercel.app`; `trip-planner-bay-delta.vercel.app` redirects to it. Every link the app builds (sign-in links in texts, invite links, the calendar feed, the Google callback) uses `APP_URL`, so it can't drift to the other domain. Merging pull request 1 into `main` does two things at once: the "Apply migrations" workflow builds the schema in `quorum-prod`, and Vercel deploys the app to the production URL.
 
 ## 1. Production environment variables
 
@@ -26,6 +26,7 @@ Set these in Vercel > Settings > Environment Variables, scoped to **Production**
 | 16 | `GOOGLE_CLIENT_ID` | Google Cloud > `Quorum` > Google Auth Platform > Clients > `quorum-web` (see `docs/google-calendar-setup.md`) | Not secret. Ends in `.apps.googleusercontent.com` |
 | 17 | `GOOGLE_CLIENT_SECRET` | Same client's page | Secret. Set 16 and 17 together |
 | 18 | `CONTACT_EMAIL` | The Gmail account that sends sign-in codes | Not secret. Shown on /privacy and /terms; Google checks those pages for the published calendar app |
+| 19 | `APP_URL` | `https://quorumtrips.vercel.app` exactly, no trailing path | Not secret. The base for every link the app builds. Without it, links use whichever domain Vercel reports as the production URL, and the startup check flags it |
 
 Leave these unset in Production:
 
@@ -35,9 +36,19 @@ Leave these unset in Production:
 
 Vercel sets `VERCEL_ENV` itself; don't add it.
 
-Supabase `quorum-prod`, if not already done from the setup checklist: Authentication > URL Configuration (site URL and redirect URL set to the production URL), custom SMTP with the Gmail app password, email rate limit 100 an hour, OTP length 6, and the sign-in code template.
+Production setup (PM, Dec 22):
 
-Sendblue, Jan 8: point the line's webhook at `https://<production URL>/api/channels/imessage` with the same secret as `MESSAGING_WEBHOOK_SECRET`. The free sandbox stays on Preview.
+- [x] Vercel Production: every variable above except 12 to 15 (Sendblue, Jan 8), 10 to 11 (Splitwise, off) and 19, plus `WAITLIST_HASH_SALT`. `WAITLIST_HASH_SALT` is also on Preview.
+- [ ] Vercel Production: add `APP_URL` = `https://quorumtrips.vercel.app` (row 19), then redeploy. Check `https://quorumtrips.vercel.app/api/health` shows `"base_url": "https://quorumtrips.vercel.app"` and `"problems": []`.
+- [x] Domains: `quorumtrips.vercel.app` is the production domain; `trip-planner-bay-delta.vercel.app` redirects to it.
+- [x] GitHub secrets: `SUPABASE_PROD_REF`, `SUPABASE_PROD_DB_PASSWORD`, and `SUPABASE_ACCESS_TOKEN` (one token covering staging and `quorum-prod`).
+- [x] Google: published In production, branding links and authorized domain on quorumtrips, redirect URI `https://quorumtrips.vercel.app/api/calendar/google/callback`, scopes `calendar.freebusy` and `calendar.events.readonly`.
+- [x] Supabase `quorum-prod` auth: Site URL `https://quorumtrips.vercel.app`, redirect URL `https://quorumtrips.vercel.app/**`, Gmail custom SMTP, email templates copied from staging, Secure email change off.
+- [ ] Supabase `quorum-prod`, Authentication > Rate Limits: rate limit for sending emails `100` per hour (24 people joining at once exceeds the default).
+- [ ] Supabase `quorum-prod`, Authentication > Sign In / Providers > Email: Email OTP Length `6`, Email OTP Expiration `3600`. With the default length, codes won't fit the 6-digit field.
+- [ ] Supabase `quorum-prod`, Emails > Templates: confirm all three (Confirm signup, Magic Link, Change Email Address) have the subject `Your sign-in code` and the template from `supabase/templates/sign-in-code.html`.
+
+Sendblue, Jan 8: point the line's webhook at `https://quorumtrips.vercel.app/api/channels/imessage` with the same secret as `MESSAGING_WEBHOOK_SECRET`. The free sandbox stays on Preview.
 
 ## 2. Migration plan
 

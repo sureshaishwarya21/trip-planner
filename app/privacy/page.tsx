@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Contact, LegalPage } from "@/components/legal";
 import { APP_NAME } from "@/lib/config";
+import { splitwiseMode } from "@/lib/providers/splitwise";
 
 export const metadata: Metadata = { title: "Privacy", description: `What ${APP_NAME} collects, who processes it, and how to delete it.` };
 
@@ -75,7 +76,8 @@ export default function PrivacyPage() {
           </li>
           <li>Sendblue delivers {APP_NAME}&apos;s texts, so it handles phone numbers and messages.</li>
           <li>Google provides calendar free and busy times if you connect it, and Gmail sends sign-in codes.</li>
-          <li>Splitwise receives your group&apos;s shared costs and members if your group connects it.</li>
+          {/* Listed only while Splitwise is switched on with real keys (PM, Dec 22). */}
+          {splitwiseMode() === "live" ? <li>Splitwise receives your group&apos;s shared costs and members if your group connects it.</li> : null}
           <li>Geoapify turns trip addresses into maps and drive times.</li>
           <li>Open-Meteo receives the trip&apos;s location to show the weather.</li>
         </ul>

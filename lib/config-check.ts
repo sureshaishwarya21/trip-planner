@@ -1,3 +1,4 @@
+import { parseAppUrl } from "@/lib/url";
 /**
  * F9: flags malformed configuration by variable name, never by value. Run at
  * server start (instrumentation.ts logs the names) and in /api/health.
@@ -73,6 +74,8 @@ export function configProblems(env: Record<string, string | undefined> = process
   if (env.VERCEL_ENV === "production" && env.SPLITWISE_FAKE === "1") problems.push("SPLITWISE_FAKE is on in production; remove it");
   if (env.VERCEL_ENV === "production" && !env.WAITLIST_HASH_SALT) problems.push("WAITLIST_HASH_SALT missing in production; the landing page signup won't work");
   if (env.WAITLIST_HASH_SALT && env.WAITLIST_HASH_SALT.trim().length < 32) problems.push("WAITLIST_HASH_SALT should be at least 32 characters (openssl rand -hex 32)");
+  if (env.VERCEL_ENV === "production" && !env.APP_URL) problems.push("APP_URL missing in production; links fall back to Vercel's production domain");
+  if (env.APP_URL && !parseAppUrl(env.APP_URL)) problems.push("APP_URL should be an https address with no path, like https://quorumtrips.vercel.app");
   if (env.VERCEL_ENV === "production" && !env.CONTACT_EMAIL) problems.push("CONTACT_EMAIL missing in production; /privacy and /terms show no email address");
   if (env.VERCEL_ENV === "production" && (env.ANTHROPIC_BASE_URL || env.MESSAGING_API_BASE_URL)) problems.push("ANTHROPIC_BASE_URL or MESSAGING_API_BASE_URL is set in production; these are for tests only");
 
