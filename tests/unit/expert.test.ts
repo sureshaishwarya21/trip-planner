@@ -56,3 +56,21 @@ describe("the planner playbook", () => {
     expect(p.playbook).not.toMatch(/—/);
   });
 });
+
+describe("one flight link per home airport (PM, Dec 22)", () => {
+  it("adds links the model left out, for home airports named in a flight question", async () => {
+    const { airportCodesIn, completeFlightLinks } = await import("@/lib/agent/flight-links-tool");
+    expect(airportCodesIn("we're flying to kauai from SFO, SEA and JFK in march, USD 900 each")).toEqual(["SFO", "SEA", "JFK"]);
+    const q = (href: string) => new URL(href).searchParams.get("q");
+    // The model attached nothing: the trip's destination airport fills in.
+    const none = completeFlightLinks([], "we're flying to kauai from SFO, SEA and JFK in march", { to: "LIH" });
+    expect(none.map((a) => (a.kind === "link" ? q(a.href) : ""))).toEqual(["Flights to LIH from SFO", "Flights to LIH from SEA", "Flights to LIH from JFK"]);
+    // The model attached one: the rest follow its destination and dates.
+    const one = { kind: "link" as const, label: "SFO to LIH flights", href: `https://www.google.com/travel/flights?q=${encodeURIComponent("Flights to LIH from SFO on 2027-03-10 through 2027-03-17")}&hl=en` };
+    const rest = completeFlightLinks([one], "flights from SFO, SEA and JFK", {});
+    expect(rest.map((a) => (a.kind === "link" ? q(a.href) : ""))).toEqual(["Flights to LIH from SEA on 2027-03-10 through 2027-03-17", "Flights to LIH from JFK on 2027-03-10 through 2027-03-17"]);
+    // Not a flight question, or no destination known: nothing added.
+    expect(completeFlightLinks([], "dinner near SFO?", { to: "LIH" })).toEqual([]);
+    expect(completeFlightLinks([], "flying from SFO", {})).toEqual([]);
+  });
+});

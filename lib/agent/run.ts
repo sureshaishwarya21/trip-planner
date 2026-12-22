@@ -1,3 +1,4 @@
+import { completeFlightLinks } from "@/lib/agent/flight-links-tool";
 import { withBookingHonesty } from "@/lib/agent/lodging-tool";
 import { maskContacts } from "@/lib/agent/mask";
 import "server-only";
@@ -78,6 +79,7 @@ export async function handlePrivateMessage(
 
   // The opening of a friend's setup is fixed text, so the private-details line is always there.
   const opening = firstSetupMessage && ctx.trip ? `${setupOpening({ firstName: (ctx.senderName || ctx.draft.display_name || "").trim().split(/\s+/)[0] || null, tripName: ctx.trip.name })}\n\n` : "";
+  attachments.push(...completeFlightLinks(attachments, text, { to: ctx.trip?.destination_airport, depart: ctx.trip?.start_date, ret: ctx.trip?.end_date }));
   const finalText = maskContacts(withBookingHonesty(`${opening}${reply}`.trim(), attachments));
 
   const { error: saveError } = await actor.db.from("agent_threads").upsert(

@@ -16,6 +16,7 @@ export const GuestPersonSchema = z.object({
 export const GuestDraftSchema = z.object({
   name: shortText(120).optional(),
   destination: shortText(200).optional(),
+  destination_airport: z.string().regex(/^[A-Z]{3}$/).optional(),
   candidates: z.array(shortText(80)).max(6).optional(),
   start_date: day.optional(),
   end_date: day.optional(),

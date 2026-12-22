@@ -12,7 +12,7 @@ import { AGENT_MAX_TOOL_ROUNDS } from "@/lib/config";
 import { type GuestContacts, withContact, withoutContact } from "@/lib/guest/contacts";
 import { addPeople, describeDraft, DraftUpdateSchema, type GuestDraft, hasContactDetails, mergeDraft, removePerson } from "@/lib/guest/draft";
 import type { GuestSpendLog } from "@/lib/guest/spend";
-import { attachFlightLinks, FLIGHT_LINKS_DESCRIPTION, flightLinksSchema } from "@/lib/agent/flight-links-tool";
+import { attachFlightLinks, completeFlightLinks, FLIGHT_LINKS_DESCRIPTION, flightLinksSchema } from "@/lib/agent/flight-links-tool";
 import { normalizePhone } from "@/lib/phone";
 
 /** Where a guest goes to save their trip; the claim page carries the draft into the account. */
@@ -73,7 +73,7 @@ const GUEST_TOOLS = [
   tool({
     name: "update_draft",
     description:
-      "Save what the guest has told you about the trip, all at once: any of trip name, destination (or candidates when they're deciding), dates (start and end, and whether they're fixed), season when there are no dates, group size, origin cities, rough budget per person (a plain number), vibe, must-dos, lodging needs, and the trip's shape. Only fields you set change. Never put a phone number or email in any field.",
+      "Save what the guest has told you about the trip, all at once: any of trip name, destination (or candidates when they're deciding), the destination's main airport code (LIH for Kauai, LIS for Lisbon), dates (start and end, and whether they're fixed), season when there are no dates, group size, origin cities, rough budget per person (a plain number), vibe, must-dos, lodging needs, and the trip's shape. Only fields you set change. Never put a phone number or email in any field.",
     schema: DraftUpdateSchema.extend({ start_date: day.optional(), end_date: day.optional() }),
     async run(env, i) {
       if (hasContactDetails(i)) throw new GuestToolError("Phone numbers and emails don't go in the trip draft. Add people with add_people instead.");
@@ -255,6 +255,7 @@ export async function handleGuestMessage(turn: GuestTurn, text: string, deps: Gu
   }
   // Guest honesty (PM, Dec 22): whenever the reply offers sign-in, it says nothing is sent before it.
   if (attachments.some((a) => a.kind === "link" && a.href === GUEST_SIGN_IN_HREF) && !NOTHING_SENT.test(reply)) reply = `${reply.trim()} ${NOTHING_SENT_LINE}`.trim();
+  attachments.push(...completeFlightLinks(attachments, text, { to: env.draft.destination_airport, depart: env.draft.start_date, ret: env.draft.end_date }));
   reply = withBookingHonesty(reply, attachments);
   return { text: maskContacts(reply), attachments: dedupe(attachments), draft: env.draft, contacts: env.contacts };
 }
