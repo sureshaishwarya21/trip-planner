@@ -62,7 +62,7 @@ On the preview (`https://trip-planner-git-claude-loving-darwin-0qgch0-quorum22.v
 5. As the friend, add an $80 cost. The friend sees "You owe ... $260.00" and a "Pay with Venmo" button. On a phone, tap it: Venmo should open with $260.00 and the trip name filled in. Back in the app, answer "Yes, I paid". Both sides show square.
 6. As the organizer, Undo that payment, then "Mark paid" it yourself.
 7. Try "I'm paying for" (cover the friend) and "Cover part of the trip" and check the balances change as you'd expect.
-8. Splitwise (Preview uses the test fake until you register): "Connect your Splitwise" on both accounts, then "Send costs to Splitwise" as the organizer.
+8. Splitwise: add `SPLITWISE_FAKE=1` to Vercel Preview and redeploy to try it with the test fake (or register the app, section 6). Then "Connect your Splitwise" on both accounts and "Send costs to Splitwise" as the organizer. Without either, the Splitwise box doesn't show.
 
 **C. Bookings (5 minutes)**
 9. In web chat, as the organizer, paste a real Airbnb, Resy or airline confirmation email. Check the one-line read-back, reply with a correction ("make it 7 people"), then YES. It shows on the trip page. The confirmation code shows only to organizers.
