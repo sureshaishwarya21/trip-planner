@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { ErrorText, inputClass, labelClass, smallButtonClass, smallSecondaryButtonClass } from "@/components/ui";
 import {
   decideSuggestionAction,
@@ -24,6 +24,8 @@ function useAction() {
   return { error, pending, run };
 }
 
+const noopSubscribe = () => () => {};
+
 export function WindowForm(props: { groupId: string; initial: { windowStart: string; windowEnd: string; nights: number; minPeople: number | null } | null }) {
   const [w, setW] = useState({
     windowStart: props.initial?.windowStart ?? "",
@@ -33,8 +35,7 @@ export function WindowForm(props: { groupId: string; initial: { windowStart: str
   });
   const { error, pending, run } = useAction();
   // Marks the form interactive, so tests don't type into it before it hydrates.
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  const ready = useSyncExternalStore(noopSubscribe, () => true, () => false);
   return (
     <form
       className="flex flex-col gap-3"
