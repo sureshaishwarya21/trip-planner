@@ -42,6 +42,9 @@ jobs:
         run: npm run test:db
       - run: npx playwright install --with-deps chromium
       - run: npm run build
+        env:
+          # /privacy and /terms are prerendered, so the e2e contact address must be there at build time.
+          CONTACT_EMAIL: contact@example.com
       - run: npm run e2e
         env:
           CI: "true"

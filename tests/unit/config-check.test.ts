@@ -72,4 +72,7 @@ describe("calendar config", () => {
     expect(configProblems({ ...ok, VERCEL_ENV: "production", CRON_SECRET: "x", CONTACT_EMAIL: "a@b.co" }).join("\n")).not.toMatch(/CONTACT_EMAIL/);
     expect(configProblems({ ...ok }).join("\n")).not.toMatch(/CONTACT_EMAIL/);
   });
+  it("treats Splitwise as optional: no keys in production is not a problem", () => {
+    expect(configProblems({ ...ok, VERCEL_ENV: "production", CRON_SECRET: "x", CONTACT_EMAIL: "a@b.co" }).join("\n")).not.toMatch(/SPLITWISE|Splitwise/);
+  });
 });
