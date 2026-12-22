@@ -25,7 +25,20 @@ Check `https://quorumtrips.vercel.app/api/health`: `texting_line_set` should be 
 
 Today nobody gets a text they didn't start. Friends join by tapping the link in the intro the organizer posts in the group chat. That opens a text to Quorum, so the friend sends the first message.
 
-Texting invites and the nudge (the two approved consent texts) are Wave 5, which isn't built yet. Nothing in the app sends them, and there's no flag to flip. When the PM approves the consent model and Wave 5 ships, it will add one Production variable that stays off until set. This doc will name it then.
+For the cabin trip there are no invite texts (PM decision, Dec 22): everyone joins through the intro link. Texting invites and the nudge are Wave 5, built after the cabin trip behind an off-by-default Production variable, ready for the March Kauai trip. Nothing in the app sends them today.
+
+### The intro you paste in the group chat
+
+Quorum writes it for you when you approve the trip's list by text, and it arrives as its own message so you can copy it whole. It reads exactly like this, with your trip's name and its own link in place of the two placeholders:
+
+> I'm using Quorum to organize {trip name}. Text it to set yourself up, about 2 minutes, all by text:
+> https://quorumtrips.vercel.app/text/{code}
+> Private details like your budget never go in texts; text LINK anytime for an optional private page. Text STOP to Quorum anytime to stop its texts.
+
+- It's in your voice because you post it. Quorum never posts in the group chat while `MESSAGING_GROUP_MODE` is unset.
+- The link is the tap-to-text link. It opens a page with one button that starts a text to Quorum's number with the join code filled in, so each friend sends the first message.
+- The link only appears once the four texting variables are set. Before that, Quorum gives a web invite link (`/join/...`) instead, so copy the intro after step 1, not before.
+- Copy it from Quorum rather than retyping it: the code is unique to your trip, and a friend whose number isn't on the list you approved is asked to have you add them.
 
 ## 4. Test from your phone before the group (about 30 minutes, with one or two friends)
 
@@ -44,7 +57,20 @@ Use a separate test group so the cabin trip stays clean, since each group has on
 5. **Links.** A friend texts LINK, gets a sign-in link, and opens it once. A second tap is refused. You text DASHBOARD and get your link again.
 6. **Leaving.** One friend texts LEAVE, then YES. They come off the test trip, and the dashboard shows they left.
 7. **Reminders.** The daily reminder job runs at 19:17 UTC. To run it now: Vercel > Settings > Cron Jobs > `/api/cron/reminders` > Run. Reminders go only to people who've texted Quorum, and only outside quiet hours (9am to 8pm their time).
-8. **Spend.** After the test, check the Anthropic console. A friend's whole setup should cost cents. The $10 limit stays on.
+8. **Spend.** Check it before you post the real intro (below).
+
+### Checking Anthropic spend after the phone test
+
+Open the Anthropic Console > Usage (or Cost), and look at today's total. Divide it by the number of people who set up, you included.
+
+- **Normal for the test:** under $1 in total for you and two friends, or about 10 to 25 cents per person. Most of it is Sonnet replies, at about 1 to 2 cents per text Quorum sends back. Screening and booking imports add a cent or two.
+- **Normal for 24 people:** about $3 to $6 for everyone's setup, spread over the days people join. Questions and RSVPs later in January add a few cents each.
+- **Worth stopping for:** more than 50 cents for one person's setup, or a total that keeps rising while nobody is texting. Send me the numbers before posting the real intro.
+
+The limits that protect the $10 cap:
+- The app stops agent replies when the month's recorded spend reaches $8, which leaves room under the console's $10 limit. Each person gets at most 60 replies a day, and the group at most 600.
+- When the monthly limit is hit, friends get "Quorum is taking a break for the rest of the month. Your organizer knows. You can still use the web pages in the meantime." You get a heads-up too, and the web pages keep working.
+- Spend resets on the 1st of each month (UTC), so onboarding (Jan 8 to 15) and the trip itself (Jan 29 to 31) share January's $10.
 
 If any step fails, stop and send the step number and what you saw. Don't post the real intro yet.
 
