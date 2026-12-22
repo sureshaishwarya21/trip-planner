@@ -16,6 +16,8 @@ test("find dates: friend marks busy days, organizer sees the best windows, sends
 
   // The organizer sets the window on the Dates tab.
   await organizer.goto(`/dashboard/${groupId}/dates`);
+  // A fill that lands before the form hydrates is reset by React, so wait for it.
+  await expect(organizer.locator("form[data-ready]").filter({ has: organizer.getByLabel("Earliest start") })).toBeVisible();
   await organizer.getByLabel("Earliest start").fill("2027-03-01");
   await organizer.getByLabel("Latest end").fill("2027-03-14");
   await organizer.getByLabel("Nights").fill("2");

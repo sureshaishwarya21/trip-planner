@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { ErrorText, inputClass, labelClass, smallButtonClass, smallSecondaryButtonClass } from "@/components/ui";
 import {
   decideSuggestionAction,
@@ -32,9 +32,13 @@ export function WindowForm(props: { groupId: string; initial: { windowStart: str
     minPeople: props.initial?.minPeople ? String(props.initial.minPeople) : "",
   });
   const { error, pending, run } = useAction();
+  // Marks the form interactive, so tests don't type into it before it hydrates.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   return (
     <form
       className="flex flex-col gap-3"
+      data-ready={ready ? "" : undefined}
       onSubmit={(e) => {
         e.preventDefault();
         run(() => setWindowAction(props.groupId, { windowStart: w.windowStart, windowEnd: w.windowEnd, nights: Number(w.nights), minPeople: w.minPeople ? Number(w.minPeople) : null }));

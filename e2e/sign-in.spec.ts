@@ -59,8 +59,11 @@ test("organizer creates a group, a friend joins by invite link and RSVPs", async
   await friend.getByRole("button", { name: "Ask to join" }).click();
   await expect(friend.getByRole("heading", { name: "Request sent" })).toBeVisible();
   await organizer.goto(`/dashboard/${groupId}`);
-  await expect(organizer.getByRole("region", { name: "Join requests" })).toContainText("No name yet");
-  await organizer.getByRole("button", { name: "Approve" }).click();
+  const requests = organizer.getByRole("region", { name: "Join requests" });
+  await expect(requests).toContainText("No name yet");
+  await requests.getByRole("button", { name: "Approve" }).click();
+  // Wait for the approval to land before the friend opens the link again.
+  await expect(requests).toHaveCount(0);
   await friend.goto(new URL(inviteUrl).pathname);
   await expect(friend.getByRole("heading", { name: "Your profile" })).toBeVisible();
   await friend.getByRole("link", { name: "Finish later" }).click();

@@ -1,9 +1,8 @@
 name: CI
 
+# Every push to any branch runs everything, Playwright included.
 on:
-  pull_request:
   push:
-    branches: [main]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -46,8 +45,13 @@ jobs:
       - run: npm run e2e
         env:
           CI: "true"
+      # A test that failed and then passed on its one retry is flaky, not a pass:
+      # list it in the run summary and as a warning on the commit.
+      - name: List flaky tests
+        if: always()
+        run: node e2e/report-flaky.mjs test-results/results.json
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
           name: playwright-report
           path: playwright-report

@@ -20,9 +20,12 @@ test("a new member joins and finishes a profile that survives a reload", async (
   await page.getByRole("textbox", { name: "Name", exact: true }).press("Enter");
   await expect(page.getByText("Saved").first()).toBeVisible();
 
-  await page.getByRole("combobox", { name: "Home airports" }).fill("sjc");
-  await page.getByRole("button", { name: "Add", exact: true }).first().click();
-  await expect(page.getByRole("button", { name: "Remove SJC" })).toBeVisible();
+  // The name save refreshes the page; an airport typed during that refresh can be dropped, so retry the add.
+  await expect(async () => {
+    await page.getByRole("combobox", { name: "Home airports" }).fill("sjc");
+    await page.getByRole("button", { name: "Add", exact: true }).first().click();
+    await expect(page.getByRole("button", { name: "Remove SJC" })).toBeVisible({ timeout: 2000 });
+  }).toPass();
 
   await page.getByRole("combobox", { name: "Citizenship" }).selectOption("IN");
   await expect(page.getByText("Your profile is complete.")).toBeVisible();
