@@ -22,6 +22,7 @@ import { AddMyFlight } from "@/app/groups/[id]/my-flight";
 import { getMyFlight } from "@/lib/core/flights";
 import { formatLocal, stopsLabel } from "@/lib/flights/format";
 import { getMyProfile } from "@/lib/core/profiles";
+import { TripAreaCard } from "@/components/trip-area";
 
 export const metadata: Metadata = { title: "Group" };
 
@@ -106,6 +107,12 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
           </div>
           <MyDays tripId={trip.id} days={daysBetween(trip.window_start!, trip.window_end!)} initial={own(["manual", "text"]) } fromCalendar={own(["google", "ical"])} freeDaysOnly={myDays.freeDaysOnly} />
         </Card>
+      ) : null}
+
+      {trip?.destination ? (
+        <Suspense fallback={null}>
+          <TripAreaCard actor={actor} tripId={trip.id} groupId={group.id} organizer={group.role === "organizer"} />
+        </Suspense>
       ) : null}
 
       {showFlights && trip && myFlight ? (

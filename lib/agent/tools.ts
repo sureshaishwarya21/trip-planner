@@ -23,6 +23,7 @@ import { getChannel } from "@/lib/providers/channels";
 import { getDatesView, getDateVote, lockDates, saveMyBusyDaysByText, saveMyFreeDays, sendDatesToVote, setDateWindow, voteOnDates } from "@/lib/core/availability";
 import { announceDateVote } from "@/lib/agent/announce";
 import { getMyFlight } from "@/lib/core/flights";
+import { getTripArea } from "@/lib/maps/trip-area";
 import { formatLocal, stopsLabel } from "@/lib/flights/format";
 
 /** What a tool run can see and change besides the database. */
@@ -379,6 +380,22 @@ const TOOLS = [
       need(YES.test(env.userText), "The organizer's message isn't a clear yes. Read the dates back and ask them to reply YES.");
       const t = await lockDates(env.actor, groupId(env), { start: i.start, end: i.end });
       return { locked: formatDateRange(t.start_date!, t.end_date!) };
+    },
+  }),
+  tool({
+    name: "get_trip_weather",
+    description: "Weather for the trip's dates at its destination (a forecast within about two weeks, otherwise last year's weather on the same dates) with packing notes, plus a few places nearby.",
+    schema: z.object({}),
+    async run(env) {
+      const a = await getTripArea(env.actor, tripId(env));
+      if (!a.where) return { weather: null, note: "The trip has no destination yet." };
+      return {
+        where: a.where.label,
+        kind: a.weather?.kind ?? null,
+        days: a.weather?.days.map((d) => `${d.day}: high ${d.high}°${a.weather!.unit}, low ${d.low}°${a.weather!.unit}${d.snowCm ? `, ${d.snowCm} cm snow` : ""}${d.precipMm ? `, ${d.precipMm} mm rain` : ""}`) ?? [],
+        packing: a.packing,
+        nearby: a.places.slice(0, 5).map((p) => p.name + (p.drive ? ` (${p.drive.minutes} min drive)` : "")),
+      };
     },
   }),
   tool({

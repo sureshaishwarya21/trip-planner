@@ -61,6 +61,12 @@ export function configProblems(env: Record<string, string | undefined> = process
   if (env.CALENDAR_TOKEN_KEY && Buffer.from(env.CALENDAR_TOKEN_KEY.trim(), "base64").length !== 32) problems.push("CALENDAR_TOKEN_KEY should be 32 random bytes in base64 (openssl rand -base64 32)");
   if ((g.length || env.CALENDAR_FAKE === "1") && !env.CALENDAR_TOKEN_KEY) problems.push("CALENDAR_TOKEN_KEY missing: calendars can't be connected without it");
   if (env.VERCEL_ENV === "production" && env.CALENDAR_FAKE === "1") problems.push("CALENDAR_FAKE is on in production; remove it");
+  // Wave 3: flights, maps, weather.
+  if (env.VERCEL_ENV === "production" && env.FLIGHTS_FAKE === "1") problems.push("FLIGHTS_FAKE is on in production; remove it");
+  const maps = (env.MAPS_PROVIDER ?? "geoapify").trim().toLowerCase();
+  if (!["geoapify", "google", "none"].includes(maps)) problems.push("MAPS_PROVIDER should be geoapify, google or none");
+  if (maps === "google" && !env.GOOGLE_MAPS_API_KEY) problems.push("MAPS_PROVIDER is google but GOOGLE_MAPS_API_KEY is missing: map lookups are off");
+  if (env.VERCEL_ENV === "production" && (env.GEOAPIFY_BASE_URL || env.OPEN_METEO_BASE_URL)) problems.push("GEOAPIFY_BASE_URL or OPEN_METEO_BASE_URL is set in production; these are for tests only");
 
   return problems;
 }

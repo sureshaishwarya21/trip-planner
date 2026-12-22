@@ -9,10 +9,13 @@ import { type FlightOffer, type FlightQuery, type FlightSearch, FlightSearchUnav
  * one adult, then map the cheapest offers to FlightOffer. Booking stays
  * outside the app either way.
  */
-export function duffelFlights(_token: string): FlightSearch {
+// The token is accepted now so the switch and settings are ready; nothing reads it until approval.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function duffelFlights(token: string): FlightSearch {
   return {
     name: "duffel",
-    async search(_q: FlightQuery, _limit: number): Promise<FlightOffer[]> {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    async search(q: FlightQuery, limit: number): Promise<FlightOffer[]> {
       throw new FlightSearchUnavailable("Flight search through Duffel isn't approved yet. Add flights by hand for now.");
     },
   };

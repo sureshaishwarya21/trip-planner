@@ -32,6 +32,9 @@ export const MONTHLY_SPEND_CEILING_MICROUSD = 8_000_000;
  * the recorded cost is an upper bound. An unknown model is priced as the
  * most expensive one.
  */
+/** Maps requests allowed per day across the app (Geoapify free plan is 3,000; stay under it). */
+export const MAPS_DAILY_LIMIT = 2_900;
+
 export const MODEL_PRICES: Record<string, { input: number; cachedInput: number; output: number }> = {
   "claude-haiku-5-5": { input: 0.1, cachedInput: 0.01, output: 0.5 },
   "claude-sonnet-5-5": { input: 2, cachedInput: 0.1, output: 10 },

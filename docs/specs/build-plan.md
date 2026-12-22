@@ -125,7 +125,7 @@ Status per item: `todo`, `doing`, `done` (with commit), or `blocked` (with reaso
 | W1.9 high non-blocking QA findings, backlog | done | docs/qa/backlog.md |
 | W1 board gaps (palette, text-first, Saved lines, progress post, LEAVE/DASHBOARD, tabs, optional profile, QR) | done | |
 | Wave 2 | done on branch, Dec 22 | Calendar connect (Google via fake until set up, iCal link, manual days, texted free or busy days), privacy modes (anonymous counts only as totals), smart read keeps only a label, availability solver, Dates tab heat grid and top 3, vote on web and by text, lock, AI suggestions with accept or dismiss, trip .ics feed. Google setup steps: docs/google-calendar-setup.md. |
-| Wave 3 | todo | |
+| Wave 3 | done on branch, Dec 22 | Flights: per-person options (hand entry by the person or an organizer, or search), group objective with presets and sliders (cost, landing together, fairness), recommended set, share picks, each person sees only their own with a book link; flight search via a recording fake, Duffel adapter is a stub with no calls until approved. Maps behind MAPS_PROVIDER (Geoapify default, Google built but off, none falls back to Claude ideas), per-trip cache, daily cap 2,900, Open in Maps links, credits. Open-Meteo weather (forecast within 16 days, else last year on the same dates) with packing notes. Consent model for invites and Nudge: docs/specs/consent-model.md (awaiting approval). Not built: lodging scoring, points, fare watch (need Duffel or a later wave). |
 | Wave 4 | todo | |
 | Wave 5 | todo | |
 | Wave 6 | todo | |

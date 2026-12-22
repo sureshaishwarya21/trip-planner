@@ -53,4 +53,11 @@ describe("calendar config", () => {
     const p = configProblems({ ...ok, GOOGLE_CLIENT_ID: "1-a.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "s", CALENDAR_TOKEN_KEY: Buffer.alloc(32, 1).toString("base64") });
     expect(p.filter((x) => /GOOGLE|CALENDAR/.test(x))).toEqual([]);
   });
+  it("flags flight and maps settings that would misbehave", () => {
+    const p = configProblems({ ...ok, VERCEL_ENV: "production", FLIGHTS_FAKE: "1", MAPS_PROVIDER: "google", GEOAPIFY_BASE_URL: "http://127.0.0.1:1", CRON_SECRET: "x" }).join("\n");
+    expect(p).toMatch(/FLIGHTS_FAKE is on in production/);
+    expect(p).toMatch(/GOOGLE_MAPS_API_KEY is missing/);
+    expect(p).toMatch(/for tests only/);
+    expect(configProblems({ ...ok, MAPS_PROVIDER: "bing" }).join("\n")).toMatch(/geoapify, google or none/);
+  });
 });

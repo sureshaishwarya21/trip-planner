@@ -22,6 +22,24 @@ export default async function globalSetup() {
         res.end(JSON.stringify({ type: "model", id: req.url.split("/").pop(), display_name: "mock", created_at: "2026-01-01T00:00:00Z" }));
         return;
       }
+      // Maps (Geoapify shape) and weather (Open-Meteo shape) for the "Around the trip" card.
+      const json = (v: unknown) => {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(v));
+      };
+      if (req.url?.startsWith("/v1/geocode/search")) return json({ results: [{ lat: 39.17, lon: -120.14, formatted: "Tahoe City, CA, United States" }] });
+      if (req.url?.startsWith("/v2/places")) {
+        const kind = new URL(req.url, "http://x").searchParams.get("categories") ?? "";
+        const name = kind.startsWith("natural") ? "Emerald Bay State Park" : kind.startsWith("catering") ? "Fire Sign Cafe" : "Gatekeeper's Museum";
+        return json({ features: [{ properties: { name, lat: 39.1, lon: -120.15, address_line2: "Tahoe City, CA" } }] });
+      }
+      if (req.url?.startsWith("/v1/routing")) return json({ features: [{ properties: { time: 1260, distance: 18000 } }] });
+      if (req.url?.startsWith("/v1/archive") || req.url?.startsWith("/v1/forecast")) {
+        const q = new URL(req.url, "http://x").searchParams;
+        const days: string[] = [];
+        for (let t = Date.parse(`${q.get("start_date")}T00:00:00Z`); t <= Date.parse(`${q.get("end_date")}T00:00:00Z`); t += 86_400_000) days.push(new Date(t).toISOString().slice(0, 10));
+        return json({ daily: { time: days, temperature_2m_max: days.map(() => 38), temperature_2m_min: days.map(() => 19), precipitation_sum: days.map(() => 0), snowfall_sum: days.map(() => 4), weather_code: days.map(() => 73) } });
+      }
       // The iMessage provider: record sends, and list them for tests.
       if (req.url?.startsWith("/sendblue/")) {
         if (req.method === "POST") outbox.push(JSON.parse(body));
