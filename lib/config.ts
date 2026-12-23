@@ -106,3 +106,14 @@ export function groupMode(env: Record<string, string | undefined> = process.env)
 /** Always included where people might be tempted to text private details. */
 export const PRIVATE_DETAILS_LINE =
   "Private details like your budget never go in texts; text LINK anytime for an optional private page.";
+
+/**
+ * The fake door (docs/specs/guest-planner.md, section 8): off unless
+ * FAKE_DOOR=on. No price is shown until the PM approves one and sets
+ * FAKE_DOOR_PRICE (whole dollars). Clicking changes nothing but a count.
+ */
+export function fakeDoor(env: Record<string, string | undefined> = process.env): { on: boolean; price: string | null } {
+  const price = /^\d{1,4}$/.test(env.FAKE_DOOR_PRICE ?? "") ? `$${env.FAKE_DOOR_PRICE}` : null;
+  return { on: env.FAKE_DOOR === "on", price };
+}
+export const FAKE_DOOR_MIN_PEOPLE = 6;

@@ -4,6 +4,9 @@ import { Suspense } from "react";
 import { Header } from "@/components/header";
 import { Card, Muted, Page, PageTitle } from "@/components/ui";
 import { costReport, isAdmin } from "@/lib/admin/costs";
+import { metricsReport } from "@/lib/admin/metrics-report";
+import { Metrics } from "@/app/admin/metrics";
+import { TripFlags } from "@/app/admin/trip-flags";
 import { formatUsd } from "@/lib/agent/cost";
 import { limitsFor } from "@/lib/agent/limits";
 import { requireActor } from "@/lib/auth/session";
@@ -26,12 +29,29 @@ async function Admin() {
   const actor = await requireActor("/admin");
   // Anyone else gets the same page as a missing one.
   if (!isAdmin(actor.userId)) notFound();
-  const report = await costReport();
+  const [report, metrics] = await Promise.all([costReport(), metricsReport()]);
   const pause = limitsFor(null).appPauseMicroUsd;
   const signedIn = report.month.allMicroUsd - report.month.guestMicroUsd;
   return (
     <>
-      <PageTitle eyebrow="Admin">AI cost</PageTitle>
+      <PageTitle eyebrow="Admin">Product metrics</PageTitle>
+      <Metrics report={metrics} />
+
+      <Card label="Internal trips" className="flex flex-col gap-3">
+        <div>
+          <h2 className="font-semibold">Which trips count</h2>
+          <p className="text-sm text-muted">Trips count by default. A trip is internal automatically when its name has the word &quot;test&quot;, or when you&apos;re the only member after 7 days. Switch any trip either way.</p>
+        </div>
+        {metrics.trips.length ? <TripFlags trips={metrics.trips} /> : <Muted>No trips yet.</Muted>}
+      </Card>
+
+      <Card label="Learning note" className="flex flex-col gap-2">
+        <h2 className="font-semibold">This month&apos;s learning note</h2>
+        <p className="text-sm text-muted">Anonymous totals: dismissed suggestions, questions taken out, abandoned guest chats and outcomes. Save it under docs/learned/.</p>
+        <a href="/admin/learning-note" className="self-start text-sm font-medium underline underline-offset-2">Download the note</a>
+      </Card>
+
+      <h2 className="mt-4 text-xl font-semibold tracking-tight">AI cost</h2>
 
       <section aria-label="This month" className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Total label="All chat this month" value={formatUsd(report.month.allMicroUsd)} note={`Pauses at ${formatUsd(pause)}`} />

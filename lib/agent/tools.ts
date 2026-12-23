@@ -1,3 +1,4 @@
+import { answerWentAgain } from "@/lib/core/went-again";
 import { attachStayLinks, COMPARE_DESCRIPTION, compareAttachment, compareSchema, STAY_LINKS_DESCRIPTION, stayLinksSchema } from "@/lib/agent/lodging-tool";
 import { addListings, readListingLinks } from "@/lib/core/listings";
 import { parsePlan, pickPlan, planHasContact } from "@/lib/trips/plan";
@@ -292,6 +293,17 @@ const TOOLS = [
         };
       }
       return { saved: Object.keys(i), still_needed: r.missing.length ? r.missing : "nothing" };
+    },
+  }),
+  tool({
+    name: "answer_went_again",
+    description: "Only when the context block says to ask \"Would you go again?\" and they answer: yes true or false. It's anonymous; only the total is kept.",
+    schema: z.object({ yes: z.boolean() }),
+    async run(env, i) {
+      const pending = env.ctx.wentAgain;
+      need(!!pending, "There's no finished trip to ask about.");
+      await answerWentAgain(env.actor, pending!.tripId, i.yes);
+      return { saved: true, next: "Thank them in a few words." };
     },
   }),
   tool({

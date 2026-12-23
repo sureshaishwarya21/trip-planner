@@ -1,3 +1,4 @@
+import { seasonFromText, seasonOf, similarPatternsLine } from "@/lib/learning/patterns";
 import { guardPrivateQuestions } from "@/lib/agent/privacy-guard";
 import { withBookingHonesty, attachStayLinks, COMPARE_DESCRIPTION, compareAttachment, compareSchema, STAY_LINKS_DESCRIPTION, stayLinksSchema } from "@/lib/agent/lodging-tool";
 import { readListingLinks } from "@/lib/core/listings";
@@ -57,6 +58,8 @@ export interface GuestDeps {
   weather?: GuestWeather | null;
   systemPrompt?: string;
   today?: string;
+  /** Similar past trips for the draft (PR D); tests pass their own. Null turns it off. */
+  patterns?: ((draft: GuestDraft) => Promise<string | null>) | null;
 }
 
 export type GuestWeather = (place: string, start: string, end: string, today: string) => Promise<unknown>;
@@ -209,7 +212,7 @@ async function runGuestTool(env: GuestToolEnv, name: string, input: unknown): Pr
 }
 
 /** The app-written context block for a guest turn. */
-export function renderGuestContext(turn: GuestTurn, today: string): string {
+export function renderGuestContext(turn: GuestTurn, today: string, patterns: string | null = null): string {
   const lines = [
     "<context>",
     "mode: guest_planning (no account; nothing is sent to anyone)",
@@ -217,6 +220,7 @@ export function renderGuestContext(turn: GuestTurn, today: string): string {
     `replies left in this session: ${turn.repliesLeft}`,
     ...(describeDraft(turn.draft).length ? ["draft so far:", ...describeDraft(turn.draft).map((l) => `- ${l}`)] : ["draft so far: nothing yet"]),
     `your previous message: ${turn.lastAgentMessage ? JSON.stringify(turn.lastAgentMessage) : "(none, this is the start)"}`,
+    ...(patterns ? [patterns] : []),
     "</context>",
   ];
   return lines.join("\n");
@@ -241,7 +245,8 @@ export async function handleGuestMessage(turn: GuestTurn, text: string, deps: Gu
   };
   const attachments: Attachment[] = [];
   const system = deps.systemPrompt ?? prompts().guest;
-  const messages: ModelMessage[] = [{ role: "user", content: [{ type: "text", text: `${renderGuestContext(turn, today)}\n\n<message>\n${text}\n</message>` }] }];
+  const patterns = deps.patterns === null ? null : await (deps.patterns ?? guestPatterns)(turn.draft).catch(() => null);
+  const messages: ModelMessage[] = [{ role: "user", content: [{ type: "text", text: `${renderGuestContext(turn, today, patterns)}\n\n<message>\n${text}\n</message>` }] }];
 
   let reply = "That took more steps than I can do in one go. Could you try again, one thing at a time?";
   for (let round = 0; round <= AGENT_MAX_TOOL_ROUNDS; round++) {
@@ -290,3 +295,12 @@ function textOf(content: Block[]): string {
 }
 
 const liveWeather: GuestWeather = placeWeather({ guest: true });
+
+/** Similar past trips for a guest's draft, read with the secret key (aggregates of 3 or more only). */
+async function guestPatterns(draft: GuestDraft): Promise<string | null> {
+  if (!draft.group_size) return null;
+  const season = seasonOf(draft.start_date) ?? seasonFromText(draft.season);
+  if (!season) return null;
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  return similarPatternsLine(createAdminClient(), { people: draft.group_size, startDate: null, season });
+}

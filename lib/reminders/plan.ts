@@ -97,3 +97,8 @@ export function dueSoon(today: string, deadlines: { kind: DeadlineKind; dueDate:
     .sort((a, b) => a.due.localeCompare(b.due))
     .map((d) => ({ kind: d.kind, due: d.due, label: d.label, stage: d.stage }));
 }
+
+/** The one "Would you go again?" text after a trip (PR D). */
+export function wentAgainText(appName: string, tripName: string): string {
+  return `${appName}: hope ${tripName} was great. Would you go again? Reply YES or NO. It's anonymous; only the total is kept.`;
+}

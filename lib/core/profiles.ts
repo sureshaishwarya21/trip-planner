@@ -28,6 +28,7 @@ export interface MyProfile {
   budgetComfort: Tables["profile_details"]["Row"]["budget_comfort"];
   pace: Tables["profiles"]["Row"]["pace"];
   rooming: "share" | "own" | "partner" | "couch" | null;
+  learningOptOut: boolean;
   accessibilityNote: string | null;
   loyalty: { id: string; program: string; balance: number }[];
   cards: { id: string; product: string }[];
@@ -61,6 +62,7 @@ export async function getMyProfile(actor: Actor): Promise<MyProfile> {
     budgetComfort: d.data!.budget_comfort,
     pace: p.data!.pace,
     rooming: (p.data!.rooming as MyProfile["rooming"]) ?? null,
+    learningOptOut: p.data!.learning_opt_out,
     accessibilityNote: d.data!.accessibility_note,
     loyalty: loyalty.data!,
     cards: cards.data!,

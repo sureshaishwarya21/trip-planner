@@ -1,3 +1,4 @@
+import { bumpSignal, signalText } from "@/lib/learning/signals";
 import { type Actor, CoreError, fromDbError } from "@/lib/core/actor";
 import { getDatesView } from "@/lib/core/availability";
 import { getDashboard } from "@/lib/core/dashboard";
@@ -66,7 +67,9 @@ export async function generateSuggestions(actor: Actor, groupId: string, suggest
 }
 
 export async function decideSuggestion(actor: Actor, id: string, accept: boolean): Promise<void> {
-  const { data, error } = await actor.db.from("trip_suggestions").update({ status: accept ? "accepted" : "dismissed" }).eq("id", id).select("id");
+  const { data, error } = await actor.db.from("trip_suggestions").update({ status: accept ? "accepted" : "dismissed" }).eq("id", id).select("id, trip_id, kind, title");
   if (error) throw fromDbError(error);
   if (!data.length) throw new CoreError("forbidden", "Only organizers can do that.");
+  // Suggestions are written by the app, not typed by people, so the title may go in the signal.
+  await bumpSignal(actor, data[0].trip_id, signalText(accept ? "suggestion_accepted" : "suggestion_dismissed", data[0].kind, data[0].title));
 }

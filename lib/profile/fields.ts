@@ -66,6 +66,7 @@ export const FIELD_SCHEMAS = {
   budget_comfort: z.enum(["low", "medium", "high"]).nullable(),
   pace: z.enum(["chill", "balanced", "packed"]).nullable(),
   rooming: z.enum(["share", "own", "partner", "couch"]).nullable(),
+  learning_opt_out: z.boolean(),
   accessibility_note: freeText(500),
 } as const;
 
@@ -91,6 +92,7 @@ export const FIELD_TABLE: Record<ProfileField, "profiles" | "profile_details" | 
   accessibility_note: "profile_details",
   pace: "profiles",
   rooming: "profiles",
+  learning_opt_out: "profiles",
   birth_year: "profile_private",
 };
 

@@ -1,3 +1,4 @@
+import { bumpSignal, recordMilestone, recordOutcome } from "@/lib/learning/signals";
 import { type Actor, CoreError, fromDbError } from "@/lib/core/actor";
 import { getActiveTrip, getTrip, type Trip } from "@/lib/core/trips";
 import {
@@ -298,5 +299,9 @@ export async function lockDates(actor: Actor, groupId: string, dates: { start: s
     .select("*")
     .single();
   if (error) throw fromDbError(error);
+  // Funnel and learning (PR D): counts and coarse bands only.
+  await recordMilestone(actor, trip.id, "dates_locked");
+  await bumpSignal(actor, trip.id, "dates_locked");
+  await recordOutcome(actor, data);
   return data;
 }

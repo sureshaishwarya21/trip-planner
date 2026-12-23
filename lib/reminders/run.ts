@@ -3,7 +3,7 @@ import { APP_NAME } from "@/lib/config";
 import { computeBalances, settleUp } from "@/lib/ledger/balances";
 import { formatMinor } from "@/lib/money";
 import type { Channel } from "@/lib/providers/channels/types";
-import { type DeadlineKind, needs, paidCheckText, reminderText, stageFor } from "@/lib/reminders/plan";
+import { type DeadlineKind, needs, paidCheckText, reminderText, stageFor, wentAgainText } from "@/lib/reminders/plan";
 import { localNow, okToText, recipientTimeZone } from "@/lib/reminders/time-zone";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -92,7 +92,60 @@ export async function runReminders(channel: Channel, now = new Date(), db: Admin
       summary.sent++;
     }
   }
+  await askWentAgain(channel, now, db, summary);
   return summary;
+}
+
+/**
+ * "Would you go again?" (PR D): one text, 1 to 7 days after a trip with an
+ * anonymous outcome ends, to people with a 1:1 thread who haven't answered
+ * on the web. Same rules as reminders: STOP list, quiet hours, sent once.
+ */
+async function askWentAgain(channel: Channel, now: Date, db: Admin, summary: RunSummary) {
+  const day = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10);
+  const { data: links } = await db.from("trip_outcome_links").select("trip_id");
+  if (!links?.length) return;
+  // 30 days after a trip the asking is over: drop the link so the outcome can't be traced to the trip.
+  const { data: old } = await db.from("trips").select("id").in("id", links.map((l) => l.trip_id)).lt("end_date", day(30));
+  if (old?.length) {
+    const ids = old.map((t) => t.id);
+    await db.from("trip_outcome_links").delete().in("trip_id", ids);
+    // Who answered goes too, so nothing is left to match against a trip's totals.
+    await db.from("went_again_answers").delete().in("trip_id", ids);
+  }
+  const { data: trips } = await db.from("trips").select("id, group_id, name, end_date").in("id", links.map((l) => l.trip_id)).gte("end_date", day(7)).lte("end_date", day(1));
+  for (const trip of trips ?? []) {
+    const [members, answered, sent] = await Promise.all([
+      db.from("group_members").select("user_id").eq("group_id", trip.group_id),
+      db.from("went_again_answers").select("user_id").eq("trip_id", trip.id),
+      db.from("reminders_sent").select("user_id").eq("trip_id", trip.id).eq("kind", "went_again"),
+    ]);
+    const skip = new Set([...(answered.data ?? []), ...(sent.data ?? [])].map((r) => r.user_id));
+    const ids = (members.data ?? []).map((m) => m.user_id).filter((id) => !skip.has(id));
+    if (!ids.length) continue;
+    const [identities, threads, profiles] = await Promise.all([
+      db.from("channel_identities").select("user_id, external_id").eq("channel", "imessage").in("user_id", ids),
+      db.from("agent_threads").select("user_id").eq("channel", "imessage").in("user_id", ids),
+      db.from("profiles").select("user_id, time_zone").in("user_id", ids),
+    ]);
+    const phone = new Map((identities.data ?? []).map((i) => [i.user_id, i.external_id]));
+    const texted = new Set((threads.data ?? []).map((t) => t.user_id));
+    const tzs = new Map((profiles.data ?? []).map((p) => [p.user_id, p.time_zone]));
+    for (const userId of ids) {
+      const to = phone.get(userId);
+      if (!to || !texted.has(userId)) continue;
+      if (!okToText(now, recipientTimeZone({ timeZone: tzs.get(userId), phone: to }))) {
+        summary.quiet++;
+        continue;
+      }
+      const { error } = await db.from("reminders_sent").insert({ trip_id: trip.id, user_id: userId, kind: "went_again", stage: "check", channel: "imessage" });
+      if (error) continue;
+      // Point the 1:1 thread at this group, so a YES or NO reply finds the trip.
+      await db.from("agent_threads").update({ group_id: trip.group_id }).eq("channel", "imessage").eq("user_id", userId);
+      await channel.sendPrivate(to, wentAgainText(APP_NAME, trip.name));
+      summary.sent++;
+    }
+  }
 }
 
 /** Each person's open debts, formatted ("$260.00 to Olive"), from the same ledger the Costs page uses. */
