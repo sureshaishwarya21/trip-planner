@@ -711,14 +711,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "activities": (string)[],"birth_day": number | null,"birth_month": number | null,"completed_at": string | null,"created_at": string,"dietary": (string)[],"dietary_note": string | null,"dietary_set": boolean,"display_name": string,"home_airports": (string)[],"pace": Database["public"]['Enums']["pace_pref"] | null,"ski": Database["public"]['Enums']["ski_pref"] | null,"time_zone": string | null,"updated_at": string,"user_id": string
+                    "activities": (string)[],"birth_day": number | null,"birth_month": number | null,"completed_at": string | null,"created_at": string,"dietary": (string)[],"dietary_note": string | null,"dietary_set": boolean,"display_name": string,"home_airports": (string)[],"pace": Database["public"]['Enums']["pace_pref"] | null,"rooming": string | null,"ski": Database["public"]['Enums']["ski_pref"] | null,"time_zone": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"time_zone"?: string | null,"updated_at"?: string,"user_id": string
+                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"rooming"?: string | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"time_zone"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"time_zone"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"rooming"?: string | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"time_zone"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
