@@ -8,6 +8,7 @@ import { getGroup } from "@/lib/core/groups";
 import { getMyProfile } from "@/lib/core/profiles";
 import { getApprovedQuestions, getMyTripAnswers } from "@/lib/core/questions";
 import { getSetupState } from "@/lib/core/setup";
+import { syncPreferenceUses } from "@/lib/core/preferences";
 import { getActiveTrip } from "@/lib/core/trips";
 import { SetupForm } from "@/app/setup/[groupId]/setup-form";
 import { PhoneHandoff } from "@/components/phone-handoff";
@@ -54,12 +55,10 @@ async function Setup({ params }: PageProps<"/setup/[groupId]">) {
         coveredBy: data.covered_by,
       };
   }
-  const [questions, savedAnswers] = trip
-    ? await Promise.all([
-        getApprovedQuestions(actor, trip),
-        getMyTripAnswers(actor, trip.id),
-      ])
-    : [[], {}];
+  const questions = trip ? await getApprovedQuestions(actor, trip) : [];
+  // Preference memory: a fitting usual rooming prefills the trip question; shown here, so nothing is left to mention.
+  if (trip) await syncPreferenceUses(actor, trip, questions, { shown: true });
+  const savedAnswers = trip ? await getMyTripAnswers(actor, trip.id) : {};
 
   // Prefilled from what they told us by text; everything stays editable.
   return (

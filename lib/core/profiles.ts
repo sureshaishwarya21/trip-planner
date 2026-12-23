@@ -27,6 +27,7 @@ export interface MyProfile {
   visaNote: string | null;
   budgetComfort: Tables["profile_details"]["Row"]["budget_comfort"];
   pace: Tables["profiles"]["Row"]["pace"];
+  rooming: "share" | "own" | "partner" | "couch" | null;
   accessibilityNote: string | null;
   loyalty: { id: string; program: string; balance: number }[];
   cards: { id: string; product: string }[];
@@ -59,6 +60,7 @@ export async function getMyProfile(actor: Actor): Promise<MyProfile> {
     visaNote: d.data!.visa_note,
     budgetComfort: d.data!.budget_comfort,
     pace: p.data!.pace,
+    rooming: (p.data!.rooming as MyProfile["rooming"]) ?? null,
     accessibilityNote: d.data!.accessibility_note,
     loyalty: loyalty.data!,
     cards: cards.data!,
@@ -78,7 +80,11 @@ export async function saveProfileField(actor: Actor, field: string, value: unkno
 
   const v = parsed.data;
   const row: Record<string, unknown> =
-    field === "birthday" ? { birth_month: (v as { month: number | null }).month, birth_day: (v as { day: number | null }).day } : { [field]: v };
+    field === "birthday"
+      ? { birth_month: (v as { month: number | null }).month, birth_day: (v as { day: number | null }).day }
+      : field === "dietary"
+        ? { dietary: v, dietary_set: true } // An answer, even "none", so the chat doesn't ask again.
+        : { [field]: v };
 
   // The row shape matches the field's own table; the schema above checked the value.
   const { error } = await actor.db

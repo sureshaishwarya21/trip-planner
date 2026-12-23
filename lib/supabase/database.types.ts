@@ -641,6 +641,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"preference_uses": {
+                  Row: {
+                    "mentioned_at": string | null,"pref": string,"trip_id": string,"used_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "mentioned_at"?: string | null,"pref": string,"trip_id": string,"used_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "mentioned_at"?: string | null,"pref"?: string,"trip_id"?: string,"used_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "preference_uses_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"private_shares": {
                   Row: {
                     "created_at": string,"group_id": string,"user_id": string

@@ -2,6 +2,9 @@ import { type Actor, CoreError, fromDbError } from "@/lib/core/actor";
 import { getRole } from "@/lib/core/groups";
 import { saveProfileField } from "@/lib/core/profiles";
 import { getActiveTrip } from "@/lib/core/trips";
+import { notePreferencesTold, roomingFromAnswer } from "@/lib/core/preferences";
+import type { Remembered } from "@/lib/profile/preferences";
+import { roomingLabel } from "@/lib/profile/options";
 import { getApprovedQuestions } from "@/lib/core/questions";
 import { ACTIVITIES, DIETARY } from "@/lib/profile/options";
 import { type ConfirmSetupInput, type MissingField, type SetupDraft, SetupDraftSchema, confirmSetupSchema, missingSetupFields } from "@/lib/setup/fields";
@@ -29,7 +32,7 @@ export async function getSetupState(actor: Actor, groupId: string): Promise<Setu
   const [{ data: p, error }, trip] = await Promise.all([
     actor.db
       .from("profiles")
-      .select("display_name, home_airports, dietary, dietary_note, dietary_set, pace, activities, ski")
+      .select("display_name, home_airports, dietary, dietary_note, dietary_set, pace, activities, ski, rooming")
       .eq("user_id", actor.userId)
       .single(),
     getActiveTrip(actor, groupId),
@@ -43,6 +46,7 @@ export async function getSetupState(actor: Actor, groupId: string): Promise<Setu
   if (p.pace) state.pace = p.pace;
   if (p.activities.length) state.activities = p.activities;
   if (p.ski) state.ski = p.ski;
+  if (p.rooming) state.rooming = p.rooming as SetupDraft["rooming"];
   if (trip) {
     const m = await myTripRow(actor, trip.id);
     if (m?.paying_for) {
@@ -89,8 +93,11 @@ export async function saveSetupAnswers(actor: Actor, groupId: string, answers: u
   const incoming = { ...parsed.data };
   if (incoming.dietary) incoming.dietary = canonical(DIETARY, incoming.dietary);
   if (incoming.activities) incoming.activities = canonical(ACTIVITIES, incoming.activities);
+  // A rooming answer to the trip question is also their usual, so the profile and the trip change together.
+  const roomingAnswer = roomingFromAnswer(incoming.trip_answers?.rooming);
+  if (incoming.rooming === undefined && roomingAnswer) incoming.rooming = roomingAnswer;
 
-  for (const field of ["display_name", "home_airports", "dietary", "dietary_note", "pace", "activities", "ski"] as const) {
+  for (const field of ["display_name", "home_airports", "dietary", "dietary_note", "pace", "activities", "ski", "rooming"] as const) {
     if (incoming[field] !== undefined) await saveProfileField(actor, field, incoming[field]);
   }
   if (incoming.dietary !== undefined) {
@@ -116,6 +123,13 @@ export async function saveSetupAnswers(actor: Actor, groupId: string, answers: u
       );
       if (error) throw fromDbError(error);
     }
+    // Their usual rooming, said without the trip question, still answers it when an option matches exactly.
+    const roomingQ = questions.find((q) => q.key === "rooming");
+    if (incoming.rooming && roomingQ && !incoming.trip_answers?.rooming) {
+      const label = roomingLabel(incoming.rooming)!.toLowerCase();
+      const match = roomingQ.options.find((o) => o.trim().toLowerCase() === label);
+      if (match) incoming.trip_answers = { ...incoming.trip_answers, rooming: { choices: [match] } };
+    }
     if (incoming.trip_answers) {
       const a = await actor.db.from("trip_answers").select("answers").eq("trip_id", trip.id).eq("user_id", actor.userId).maybeSingle();
       if (a.error) throw fromDbError(a.error);
@@ -125,12 +139,17 @@ export async function saveSetupAnswers(actor: Actor, groupId: string, answers: u
       const saved = await actor.db.from("trip_answers").upsert({ trip_id: trip.id, user_id: actor.userId, answers: merged }, { onConflict: "trip_id,user_id" });
       if (saved.error) throw fromDbError(saved.error);
     }
+    await notePreferencesTold(actor, trip.id, toldPrefs(incoming));
   }
 
   const state = await getSetupState(actor, groupId);
   const missing = missingSetupFields(state, { questions, hasTrip: !!trip });
   const justFinished = trip && missing.length === 0 ? await markSetupDone(actor, trip.id) : false;
   return { state, missing, justFinished, displayName: state.display_name ?? "" };
+}
+
+function toldPrefs(d: { home_airports?: unknown; dietary?: unknown; activities?: unknown; rooming?: unknown }): Remembered[] {
+  return (["home_airports", "dietary", "activities", "rooming"] as const).filter((k) => d[k] !== undefined && d[k] !== null);
 }
 
 /** Stamps the trip membership the first time setup is done. True if this call stamped it. */
@@ -195,6 +214,9 @@ export async function confirmSetup(
     const answers = normalizeAnswers(questions, f.trip_answers);
     const saved = await actor.db.from("trip_answers").upsert({ trip_id: trip.id, user_id: actor.userId, answers }, { onConflict: "trip_id,user_id" });
     if (saved.error) throw fromDbError(saved.error);
+    const rooming = roomingFromAnswer(answers.rooming);
+    if (rooming) await saveProfileField(actor, "rooming", rooming);
+    await notePreferencesTold(actor, trip.id, toldPrefs({ home_airports: input.home_airports, dietary: input.dietary, activities: input.activities, rooming }));
     const { error } = await actor.db.from("trip_members").upsert(
       {
         trip_id: trip.id,

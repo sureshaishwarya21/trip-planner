@@ -87,6 +87,10 @@ Added by the PM on Dec 22.
 ## 4. Getting smarter over time (PRs C and D)
 
 - PR C, preference memory: rooming preference joins dietary needs, home airport and activities on the profile. The agent saves what people say and reuses it on their next trip. The profile shows each item with edit and delete.
+  - Reuse and mention (PM, Dec 23): home airports, dietary needs, activities and rooming fill the new trip, and the chat says it once, added by code under the reply: "Using your usual: own room. Tell me if that's changed." Only preferences an earlier trip used are mentioned; the web confirm page shows them prefilled instead.
+  - Rooming asks instead of reusing when it may not fit: "Room with my partner" (Quorum can't tell whether the partner is on this trip) or when no option of this trip's rooming question matches the saved label exactly (an organizer renamed them).
+  - A correction updates the profile and the trip together. "What Quorum remembers" on the profile shows each item with "Last used on [trip]", edited in place, and Delete clears the value and forgets which trips used it.
+  - Storage: `profiles.rooming`, and `preference_uses` (person, trip, preference name, when used, when mentioned), readable only by that person. Code: `lib/profile/preferences.ts`, `lib/core/preferences.ts`.
 - PR D, learning signals: totals only, by trip type, with no group, person or trip IDs: suggestions accepted or dismissed, dates locked, questions skipped, chats abandoned. Used to rank suggestions and order questions.
 - PR D, trip knowledge base: when a trip locks a destination and dates, record an anonymous outcome (trip type, group size band, origin regions, destination, season, rough cost per person, lodging type). After the trip, ask once, by text to people with a 1:1 thread or on the web, "Would you go again?" Patterns ground destination suggestions only when at least 3 similar trips exist; otherwise general knowledge, said plainly. No names, numbers, messages or anything that identifies a group.
 - PR D, opt-out: "Don't use my trips to improve Quorum" on the profile excludes that organizer's trips from outcomes and signals.
