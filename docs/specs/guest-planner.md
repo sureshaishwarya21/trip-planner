@@ -94,6 +94,7 @@ Added by the PM on Dec 22.
 - PR D, learning signals: totals only, by trip type, with no group, person or trip IDs: suggestions accepted or dismissed, dates locked, questions skipped, chats abandoned. Used to rank suggestions and order questions.
 - PR D, trip knowledge base: when a trip locks a destination and dates, record an anonymous outcome (trip type, group size band, origin regions, destination, season, rough cost per person, lodging type). After the trip, ask once, by text to people with a 1:1 thread or on the web, "Would you go again?" Patterns ground destination suggestions only when at least 3 similar trips exist; otherwise general knowledge, said plainly. No names, numbers, messages or anything that identifies a group.
 - PR D, opt-out: "Don't use my trips to improve Quorum" on the profile excludes that organizer's trips from outcomes and signals.
+- PR D also ships section 8, product metrics, in full (PM, Dec 23).
 - PR D, monthly note in `docs/learned/`: top dismissed suggestions, most-skipped questions, proposed prompt changes, and anonymized real questions (personal details stripped) proposed for the eval set. No prompt change ships before the PM approves it.
 
 ## 5. Privacy page
@@ -130,7 +131,15 @@ From the per-call costs in `docs/specs/agent-poc.md` and current list prices. Th
 - [ ] Outcome logging is anonymous, and the opt-out toggle works (tested).
 - [ ] The eval set runs in CI with a score in the PR, and includes open-ended questions.
 - [ ] The privacy page is updated.
-- [ ] All funnel steps are logged, test trips are excluded, and /admin shows the metrics and funnel.
-- [ ] The fake-door flag exists, is off by default, and changes nothing when off.
+- [ ] PR D, funnel: every step is logged per trip (trip started as guest or signed in, guest signed in, friends invited, friends finished setup, dates locked, bookings added, trip completed), as counts and timings only (tested).
+- [ ] PR D, activation: share of started trips that reach dates locked, and the median number of friends set up per trip.
+- [ ] PR D, retention: organizers who start a second trip, and the days between their first and second.
+- [ ] PR D, cost: AI cost per friend set up, next to cost per trip and per organizer.
+- [ ] PR D, drop-off and time to value: where trips stall, abandoned guest chats, and the time from trip start to 5 friends set up and to dates locked.
+- [ ] PR D, /admin: a monthly view of trips started, activation rate, second-trip rate and AI cost per trip by group size (under 6, 6 to 15, 16+), plus a funnel chart, at phone and desktop sizes.
+- [ ] PR D, exclusions: the PM's test trips and any trip flagged internal are left out of every metric; trips from organizers who opt out count in cost totals only (tested).
+- [ ] PR D, access: metrics are visible only to the PM (`ADMIN_USER_IDS`); everyone else is refused, and the metrics tables have RLS with no client access (tested).
+- [ ] PR D, fake door: the flag exists and is off by default; when off, nothing changes (tested); when on, organizers who lock dates on a trip of 6 or more see the copy slot with no price until the PM approves one, a click is counted, and it shows "It's free while Quorum is in early access."
+- [ ] PR D, eval: the guest eval runs once, only after the PM approves it, and scores the carried cases (ski group size, reunion lodging) separately.
 - [ ] Lint, typecheck, unit, database and Playwright tests pass, with retries listed.
 - [ ] Preview link sent for the PM to test on a phone.
