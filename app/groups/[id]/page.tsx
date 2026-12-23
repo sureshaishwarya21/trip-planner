@@ -29,6 +29,10 @@ import { OutingsCard } from "@/components/outings";
 import { ComingUpCard } from "@/components/coming-up";
 import { getMoneyView } from "@/lib/core/money";
 import { listItinerary } from "@/lib/core/itinerary";
+import { pendingWentAgain } from "@/lib/core/went-again";
+import { FAKE_DOOR_MIN_PEOPLE, fakeDoor } from "@/lib/config";
+import { WentAgain } from "@/app/groups/[id]/went-again";
+import { FakeDoor } from "@/app/groups/[id]/fake-door";
 
 export const metadata: Metadata = { title: "Group" };
 
@@ -49,11 +53,14 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
   const group = await getGroup(actor, id);
   if (!group) notFound();
 
-  const [trip, invite, profileDone] = await Promise.all([
+  const [trip, invite, profileDone, wentAgain] = await Promise.all([
     getActiveTrip(actor, id),
     group.role === "organizer" ? getInviteToken(actor, id) : Promise.resolve(null),
     isMyProfileComplete(actor),
+    pendingWentAgain(actor, id).catch(() => null),
   ]);
+  const door = fakeDoor();
+  const showDoor = door.on && group.role === "organizer" && !!trip && trip.dates_status === "locked" && group.memberCount >= FAKE_DOOR_MIN_PEOPLE;
   const [rsvps, bookings] = trip
     ? await Promise.all([rsvpSummary(actor, trip.id), listBookings(actor, trip.id)])
     : [null, []];
@@ -90,6 +97,18 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
         <Card className="flex flex-col gap-3 border-accent bg-warn-bg">
           <p className="text-sm">Your group needs your profile: your name, home airport, and citizenship take about a minute.</p>
           <ButtonLink href={`/profile?next=${encodeURIComponent(`/groups/${group.id}`)}`}>Finish your profile</ButtonLink>
+        </Card>
+      ) : null}
+
+      {wentAgain ? (
+        <Card label="Would you go again?">
+          <WentAgain tripId={wentAgain.tripId} tripName={wentAgain.tripName} />
+        </Card>
+      ) : null}
+
+      {showDoor && trip ? (
+        <Card label="Premium planning" className="flex flex-col gap-2">
+          <FakeDoor tripId={trip.id} price={door.price} appName={APP_NAME} />
         </Card>
       ) : null}
 

@@ -80,7 +80,7 @@ Added by the PM on Dec 22.
 - Retention: organizers who start a second trip, and how many days after their first.
 - Cost: AI cost per friend set up, next to cost per trip and per organizer.
 - Drop-off and value moments: where trips stall, abandoned guest chats, and the time from trip start to 5 friends set up and to dates locked.
-- /admin: a monthly view of trips started, activation rate, second-trip rate and AI cost per trip by group size (under 6, 6 to 15, 16+), plus a simple funnel chart. The PM's test trips, and any flagged internal, are excluded from every metric.
+- /admin: a monthly view of trips started, activation rate, second-trip rate and AI cost per trip by group size (under 6, 6 to 15, 16+), plus a simple funnel chart. Trips are real by default, including the PM's own (the 24-person cabin trip counts). A trip is internal, and left out of every metric, when the PM switches it to internal on /admin, or automatically when its name has the word "test" or the PM is its only member 7 days after it started; the PM's switch on /admin overrides either rule in both directions (PM, Dec 23). Migration 20261231020000 marks the "Paris January" and "Calendar test" trips internal and the cabin trip real, by name.
 - Fake door, off by default: when on, organizers who lock dates on a trip with 6 or more people see "Unlock premium planning, $[X]." A click is counted and shows "It's free while Quorum is in early access," and nothing else changes. Build the flag, counter and copy slot; don't turn it on or show a price until the PM approves one.
 - Privacy: metrics are counts and timings only, visible only to the PM. /privacy says we measure how trips progress, in anonymous totals. Trips from organizers who opt out count in cost totals only.
 
@@ -137,7 +137,7 @@ From the per-call costs in `docs/specs/agent-poc.md` and current list prices. Th
 - [ ] PR D, cost: AI cost per friend set up, next to cost per trip and per organizer.
 - [ ] PR D, drop-off and time to value: where trips stall, abandoned guest chats, and the time from trip start to 5 friends set up and to dates locked.
 - [ ] PR D, /admin: a monthly view of trips started, activation rate, second-trip rate and AI cost per trip by group size (under 6, 6 to 15, 16+), plus a funnel chart, at phone and desktop sizes.
-- [ ] PR D, exclusions: the PM's test trips and any trip flagged internal are left out of every metric; trips from organizers who opt out count in cost totals only (tested).
+- [ ] PR D, exclusions: trips are real by default; only trips the PM switches to internal, trips named "test", and the PM's solo trips after 7 days are left out of every metric, with a switch per trip on /admin; trips from organizers who opt out count in cost totals only (tested).
 - [ ] PR D, access: metrics are visible only to the PM (`ADMIN_USER_IDS`); everyone else is refused, and the metrics tables have RLS with no client access (tested).
 - [ ] PR D, fake door: the flag exists and is off by default; when off, nothing changes (tested); when on, organizers who lock dates on a trip of 6 or more see the copy slot with no price until the PM approves one, a click is counted, and it shows "It's free while Quorum is in early access."
 - [ ] PR D, eval: the guest eval runs once, only after the PM approves it, and scores the carried cases (ski group size, reunion lodging) separately.

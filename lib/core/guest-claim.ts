@@ -1,3 +1,4 @@
+import { recordMilestone } from "@/lib/learning/signals";
 import type { Actor } from "@/lib/core/actor";
 import { fromDbError } from "@/lib/core/actor";
 import { addInvitees, confirmInvitees } from "@/lib/core/invitees";
@@ -42,6 +43,7 @@ export async function claimGuestDraft(actor: Actor, draft: GuestDraft, contacts:
   }
   // Places the guest pasted to compare come along, for the group to vote on.
   if (draft.listings?.length) await addListings(actor, tripId, draft.listings);
+  await recordMilestone(actor, tripId, "guest_claimed");
 
   // The web chat picks up where the guest left off, on this trip.
   const { error } = await actor.db.from("agent_threads").upsert(

@@ -67,6 +67,26 @@ export default function PrivacyPage() {
         </ul>
       </section>
 
+      <section className="flex flex-col gap-3" aria-labelledby="improve">
+        <h2 id="improve">How {APP_NAME} gets better</h2>
+        <ul>
+          <li>
+            We measure how trips progress, in anonymous totals: how many trips lock dates, how many friends finish setup, how long it takes, and
+            what the planner costs to run. These are counts and timings only, seen only by the person who runs {APP_NAME}.
+          </li>
+          <li>
+            When a trip locks a destination and dates, we keep an anonymous summary: the kind of trip, a group size range, broad home regions, the
+            destination, the season and a rough cost range. After the trip we may ask once, &quot;Would you go again?&quot; Only the total is kept.
+            Patterns are used to suggest places only once at least 3 similar trips exist.
+          </li>
+          <li>None of this holds names, phone numbers, messages or anything that identifies you or your group.</li>
+          <li>
+            To leave your trips out, turn on &quot;Don&apos;t use my trips to improve {APP_NAME}&quot; on your profile. Trips you organize then count
+            only in our cost totals.
+          </li>
+        </ul>
+      </section>
+
       <section className="flex flex-col gap-3" aria-labelledby="sees">
         <h2 id="sees">Who in your group sees what</h2>
         <p>

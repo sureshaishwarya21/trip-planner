@@ -1,5 +1,8 @@
 "use server";
 
+import { answerWentAgain } from "@/lib/core/went-again";
+import { fakeDoor } from "@/lib/config";
+
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { getActor } from "@/lib/auth/session";
@@ -123,4 +126,23 @@ export async function pickPlaceAction(tripId: string, listingId: string | null):
   } catch (e) {
     return { ok: false, error: e instanceof CoreError ? e.message : "Couldn't save your pick. Try again." };
   }
+}
+
+export async function answerWentAgainAction(tripId: string, yes: boolean): Promise<DateResult> {
+  const actor = await getActor();
+  if (!actor) return { ok: false, error: "You've been signed out. Sign in again." };
+  try {
+    await answerWentAgain(actor, tripId, yes);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof CoreError ? e.message : "Couldn't save. Try again." };
+  }
+}
+
+/** Counts a fake-door click. The database checks it's an organizer of a 6+ trip with locked dates. */
+export async function fakeDoorClickAction(tripId: string): Promise<{ ok: boolean }> {
+  const actor = await getActor();
+  if (!actor || !fakeDoor().on) return { ok: false };
+  const { error } = await actor.db.rpc("count_fake_door_click", { p_trip_id: tripId });
+  return { ok: !error };
 }

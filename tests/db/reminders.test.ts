@@ -99,4 +99,27 @@ describe("reminders", () => {
     expect((await outsider.client.from("reminders_sent").select("*")).data ?? []).toHaveLength(0);
     expect((await texter.client.from("reminders_sent").select("*")).error).not.toBeNull();
   });
+
+  it("asks would-you-go-again once after a trip, only by 1:1 text, and drops the trip link after 30 days", async () => {
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+    const { tripId: past } = await startTrip(actor(org), { name: "Big Sur", destination: "Big Sur", startDate: day(5), endDate: day(3) });
+    const pastGroup = ok(await admin.from("trips").select("group_id").eq("id", past).single()).group_id;
+    for (const u of [texter, silent]) await approveJoin(pastGroup, u.id);
+    const outcome = ok(await admin.from("trip_outcomes").insert({ trip_type: "under 6, domestic", group_size_band: "under 6", destination: "Big Sur", season: "fall" }).select("id").single());
+    ok(await admin.from("trip_outcome_links").insert({ trip_id: past, outcome_id: outcome.id }).select());
+    const noon = new Date(`${new Date().toISOString().slice(0, 10)}T20:00:00Z`); // midday in Pacific time
+    const { channel, sent } = recordingChannel();
+    await runReminders(channel, noon);
+    const asks = ours(sent).filter((m) => m.text.includes("Would you go again?"));
+    expect(asks.map((m) => m.to)).toEqual([phones.texter]);
+    expect(asks[0].text).toContain("Big Sur");
+    const again = recordingChannel();
+    await runReminders(again.channel, noon);
+    expect(ours(again.sent).filter((m) => m.text.includes("Would you go again?"))).toHaveLength(0);
+
+    ok(await admin.from("trips").update({ start_date: day(40), end_date: day(38) }).eq("id", past).select());
+    await runReminders(recordingChannel().channel, noon);
+    expect(ok(await admin.from("trip_outcome_links").select("trip_id").eq("trip_id", past))).toHaveLength(0);
+    expect(ok(await admin.from("trip_outcomes").select("id").eq("id", outcome.id))).toHaveLength(1);
+  });
 });

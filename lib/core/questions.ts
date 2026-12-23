@@ -1,3 +1,4 @@
+import { bumpSignal, signalText } from "@/lib/learning/signals";
 import { type Actor, CoreError, fromDbError } from "@/lib/core/actor";
 import { getRole } from "@/lib/core/groups";
 import { getTrip, type Trip } from "@/lib/core/trips";
@@ -11,6 +12,7 @@ import {
   draftFromTemplates,
   mergeTailored,
   normalizeAnswers,
+  TEMPLATES,
 } from "@/lib/trip/questions";
 
 /** Tailors templates with the model; returns null to keep the templates. Injected so tests never call a vendor. */
@@ -70,8 +72,12 @@ export async function saveTripQuestions(actor: Actor, tripId: string, questions:
   await requireOrganizer(actor, trip);
   const parsed = QuestionSetSchema.safeParse(questions);
   if (!parsed.success) throw new CoreError("invalid", parsed.error.issues[0]?.message ?? "Check the questions.");
+  const before = await getTripQuestions(actor, tripId);
   await writeSet(actor, tripId, parsed.data);
   if (trip.questions_status === "none") await setStatus(actor, tripId, "draft");
+  // Learning: which drafted template questions organizers take out (keys only).
+  const kept = new Set(parsed.data.map((q) => q.key));
+  for (const q of before) if (!kept.has(q.key) && q.key in TEMPLATES) await bumpSignal(actor, tripId, signalText("question_removed", q.key));
   return parsed.data;
 }
 

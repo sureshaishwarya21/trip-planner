@@ -6,6 +6,8 @@ import { getMyProfile } from "@/lib/core/profiles";
 import { getApprovedQuestions, getTripQuestions } from "@/lib/core/questions";
 import { getSetupState } from "@/lib/core/setup";
 import { syncPreferenceUses } from "@/lib/core/preferences";
+import { pendingWentAgain } from "@/lib/core/went-again";
+import { similarPatternsLine } from "@/lib/learning/patterns";
 import type { Remembered } from "@/lib/profile/preferences";
 import type { TripQuestion } from "@/lib/trip/questions";
 import { type Trip, getActiveTrip } from "@/lib/core/trips";
@@ -43,6 +45,10 @@ export interface AgentContext {
   usual?: { prefs: Remembered[]; line: string } | null;
   /** Their usual rooming, when it doesn't fit this trip: ask, don't assume. */
   roomingToAsk?: string | null;
+  /** An ended trip they haven't answered "Would you go again?" for (PR D). */
+  wentAgain?: { tripId: string; tripName: string } | null;
+  /** Destinations similar past trips chose, only where 3 or more exist (PR D). */
+  patterns?: string | null;
 }
 
 /** Everything the agent may know for this message, all read as the sender. */
@@ -66,8 +72,11 @@ export async function buildContext(
   let questionDraft: TripQuestion[] = [];
   let usual: AgentContext["usual"] = null;
   let roomingToAsk: string | null = null;
+  let wentAgain: AgentContext["wentAgain"] = null;
+  let patterns: string | null = null;
   if (group) {
-    [trip, draft] = await Promise.all([getActiveTrip(actor, group.id), getSetupState(actor, group.id)]);
+    [trip, draft, wentAgain] = await Promise.all([getActiveTrip(actor, group.id), getSetupState(actor, group.id), pendingWentAgain(actor, group.id).catch(() => null)]);
+    if (trip) patterns = await similarPatternsLine(actor.db, { people: (await actor.db.from("group_members").select("user_id", { count: "exact", head: true }).eq("group_id", group.id)).count ?? 0, startDate: trip.start_date ?? trip.window_start });
     if (trip) {
       const { data } = await actor.db.from("trip_members").select("paying_for, availability_set_at, rsvp").eq("trip_id", trip.id).eq("user_id", actor.userId).maybeSingle();
       payingForSet = !!data?.paying_for;
@@ -119,6 +128,8 @@ export async function buildContext(
     rsvp,
     usual,
     roomingToAsk,
+    wentAgain,
+    patterns,
   };
 }
 
@@ -153,6 +164,8 @@ export function renderContext(c: AgentContext, today: string): string {
     lines.push(`sender's RSVP: ${c.rsvp ? said[c.rsvp] : "not given yet"}`);
   }
   lines.push(`mode: ${c.mode}`);
+  if (c.wentAgain) lines.push(`would you go again: "${c.wentAgain.tripName}" is over and they haven't said; ask once, briefly, "Would you go again?", and when they answer yes or no call answer_went_again`);
+  if (c.patterns) lines.push(c.patterns);
   if (c.usual) lines.push(`reused from their earlier trips (a line saying so is added under your reply automatically; don't repeat it or ask for these again): ${c.usual.line}`);
   if (c.mode === "friend_setup") {
     const have = Object.entries(c.draft)

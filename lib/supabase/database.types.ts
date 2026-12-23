@@ -265,6 +265,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"fake_door_clicks": {
+                  Row: {
+                    "clicks": number,"month": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "clicks"?: number,"month": string
+                  }
+                  Update: {
+                    "clicks"?: number,"month"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"flight_options": {
                   Row: {
                     "added_by": string,"airline": string,"arrive_local": string,"booking_url": string | null,"created_at": string,"currency": string,"depart_local": string,"destination": string,"flight_numbers": string | null,"id": string,"origin": string,"price_minor": number,"source": string,"stops": number,"trip_id": string,"user_id": string
@@ -499,6 +513,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"learning_signals": {
+                  Row: {
+                    "count": number,"month": string,"signal": string,"trip_type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "count"?: number,"month": string,"signal": string,"trip_type": string
+                  }
+                  Update: {
+                    "count"?: number,"month"?: string,"signal"?: string,"trip_type"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"link_tokens": {
                   Row: {
                     "created_at": string,"destination": string,"expires_at": string,"id": string,"token_hash": string,"used_at": string | null,"user_id": string
@@ -731,14 +759,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "activities": (string)[],"birth_day": number | null,"birth_month": number | null,"completed_at": string | null,"created_at": string,"dietary": (string)[],"dietary_note": string | null,"dietary_set": boolean,"display_name": string,"home_airports": (string)[],"pace": Database["public"]['Enums']["pace_pref"] | null,"rooming": string | null,"ski": Database["public"]['Enums']["ski_pref"] | null,"time_zone": string | null,"updated_at": string,"user_id": string
+                    "activities": (string)[],"birth_day": number | null,"birth_month": number | null,"completed_at": string | null,"created_at": string,"dietary": (string)[],"dietary_note": string | null,"dietary_set": boolean,"display_name": string,"home_airports": (string)[],"learning_opt_out": boolean,"pace": Database["public"]['Enums']["pace_pref"] | null,"rooming": string | null,"ski": Database["public"]['Enums']["ski_pref"] | null,"time_zone": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"rooming"?: string | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"time_zone"?: string | null,"updated_at"?: string,"user_id": string
+                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"learning_opt_out"?: boolean,"pace"?: Database["public"]['Enums']["pace_pref"] | null,"rooming"?: string | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"time_zone"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"pace"?: Database["public"]['Enums']["pace_pref"] | null,"rooming"?: string | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"time_zone"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "activities"?: (string)[],"birth_day"?: number | null,"birth_month"?: number | null,"completed_at"?: string | null,"created_at"?: string,"dietary"?: (string)[],"dietary_note"?: string | null,"dietary_set"?: boolean,"display_name"?: string,"home_airports"?: (string)[],"learning_opt_out"?: boolean,"pace"?: Database["public"]['Enums']["pace_pref"] | null,"rooming"?: string | null,"ski"?: Database["public"]['Enums']["ski_pref"] | null,"time_zone"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -951,6 +979,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"trip_flags": {
+                  Row: {
+                    "internal": boolean,"set_at": string,"trip_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "internal": boolean,"set_at"?: string,"trip_id": string
+                  }
+                  Update: {
+                    "internal"?: boolean,"set_at"?: string,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trip_flags_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: true
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"trip_listing_votes": {
                   Row: {
                     "listing_id": string,"trip_id": string,"updated_at": string,"user_id": string
@@ -1016,6 +1064,66 @@ isOneToOne: false
       referencedRelation: "trips"
       referencedColumns: ["id"]
     }
+                  ]
+                },"trip_milestones": {
+                  Row: {
+                    "at": string,"step": string,"trip_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"step": string,"trip_id": string
+                  }
+                  Update: {
+                    "at"?: string,"step"?: string,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trip_milestones_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"trip_outcome_links": {
+                  Row: {
+                    "outcome_id": string,"trip_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "outcome_id": string,"trip_id": string
+                  }
+                  Update: {
+                    "outcome_id"?: string,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trip_outcome_links_outcome_id_fkey"
+      columns: ["outcome_id"]
+isOneToOne: false
+      referencedRelation: "trip_outcomes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "trip_outcome_links_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: true
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"trip_outcomes": {
+                  Row: {
+                    "cost_band": string | null,"destination": string,"group_size_band": string,"id": string,"lodging_type": string | null,"month": string,"origin_regions": (string)[],"season": string,"trip_type": string,"went_again_no": number,"went_again_yes": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cost_band"?: string | null,"destination": string,"group_size_band": string,"id"?: string,"lodging_type"?: string | null,"month"?: string,"origin_regions"?: (string)[],"season": string,"trip_type": string,"went_again_no"?: number,"went_again_yes"?: number
+                  }
+                  Update: {
+                    "cost_band"?: string | null,"destination"?: string,"group_size_band"?: string,"id"?: string,"lodging_type"?: string | null,"month"?: string,"origin_regions"?: (string)[],"season"?: string,"trip_type"?: string,"went_again_no"?: number,"went_again_yes"?: number
+                  }
+                  Relationships: [
+                    
                   ]
                 },"trip_questions": {
                   Row: {
@@ -1125,6 +1233,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"went_again_answers": {
+                  Row: {
+                    "answered_at": string,"trip_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answered_at"?: string,"trip_id": string,"user_id": string
+                  }
+                  Update: {
+                    "answered_at"?: string,"trip_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "went_again_answers_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -1149,11 +1277,19 @@ isOneToOne: false
               "group_id": string,"guest_microusd": number,"month_microusd": number,"organizer_id": string,"organizer_name": string,"people": number,"total_microusd": number,"trip_id": string,"trip_name": string
             }[]
                            },
+"admin_trip_funnel":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "cost_microusd": number,"created_at": string,"dates_locked_at": string,"end_date": string,"fifth_set_up_at": string,"first_booking_at": string,"guest_claimed_at": string,"internal_flag": boolean,"invited": number,"last_activity_at": string,"organizer_id": string,"organizer_opted_out": boolean,"people": number,"set_up": number,"status": string,"trip_id": string,"trip_name": string
+            }[]
+                           },
 "agent_take_reply":
 { Args: { "p_max": number,"p_user": string }; Returns: boolean
                            },
 "anonymous_alone":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"answer_went_again":
+{ Args: { "p_trip_id": string,"p_yes": boolean }; Returns: boolean
                            },
 "availability_grid":
 { Args: { "p_trip_id": string }; Returns: {
@@ -1163,10 +1299,16 @@ isOneToOne: false
 "booking_group":
 { Args: { "p_booking_id": string }; Returns: string
                            },
+"bump_learning_signal":
+{ Args: { "p_signal": string,"p_trip_id": string }; Returns: undefined
+                           },
 "confirm_import":
 { Args: { "p_booking": Json,"p_confirmation_code": string,"p_group_id": string,"p_pending_id"?: string,"p_trip_end": string,"p_trip_name": string,"p_trip_start": string }; Returns: {
               "booking_id": string,"created_trip": boolean,"trip_id": string
             }[]
+                           },
+"count_fake_door_click":
+{ Args: { "p_trip_id": string }; Returns: undefined
                            },
 "create_group":
 { Args: { "p_name": string }; Returns: string
@@ -1264,6 +1406,12 @@ isOneToOne: false
 "profile_is_complete":
 { Args: { "p_user_id": string }; Returns: boolean
                            },
+"record_milestone":
+{ Args: { "p_step": string,"p_trip_id": string }; Returns: undefined
+                           },
+"record_trip_outcome":
+{ Args: { "p_lodging_type": string,"p_origin_regions": (string)[],"p_trip_id": string }; Returns: undefined
+                           },
 "regenerate_invite":
 { Args: { "p_group_id": string }; Returns: string
                            },
@@ -1272,6 +1420,11 @@ isOneToOne: false
                            },
 "shares_private_with_me":
 { Args: { "p_user_id": string }; Returns: boolean
+                           },
+"similar_trip_patterns":
+{ Args: { "p_group_size_band": string,"p_season": string }; Returns: {
+              "destination": string,"trips": number,"went_again_no": number,"went_again_yes": number
+            }[]
                            },
 "take_provider_quota":
 { Args: { "p_limit": number,"p_provider": string }; Returns: boolean
@@ -1291,6 +1444,9 @@ isOneToOne: false
               "day": string,"display_name": string,"label": string,"status": string,"user_id": string
             }[]
                            },
+"trip_excluded_from_learning":
+{ Args: { "p_trip_id": string }; Returns: boolean
+                           },
 "trip_feed":
 { Args: { "p_token": string }; Returns: {
               "booking_address": string,"booking_end": string,"booking_id": string,"booking_kind": string,"booking_name": string,"booking_start": string,"check_in_time": string,"check_out_time": string,"destination": string,"end_date": string,"name": string,"start_date": string,"trip_id": string,"updated_at": string
@@ -1302,6 +1458,9 @@ isOneToOne: false
             }[]
                            },
 "trip_group":
+{ Args: { "p_trip_id": string }; Returns: string
+                           },
+"trip_type_of":
 { Args: { "p_trip_id": string }; Returns: string
                            },
 "valid_airports":
@@ -1321,6 +1480,9 @@ isOneToOne: false
                            },
 "waitlist_purge":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"went_again_pending":
+{ Args: { "p_trip_id": string }; Returns: boolean
                            }
           }
           Enums: {

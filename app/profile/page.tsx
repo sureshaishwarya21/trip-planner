@@ -6,6 +6,7 @@ import { requireActor } from "@/lib/auth/session";
 import { getMyProfile, getMyTimeZone } from "@/lib/core/profiles";
 import { listRememberedUses } from "@/lib/core/preferences";
 import { TimeZoneField } from "@/app/profile/time-zone";
+import { LearningOptOut } from "@/app/profile/learning-opt-out";
 import { APP_NAME } from "@/lib/config";
 import { safeNext } from "@/lib/auth/paths";
 import { ProfileForm } from "@/app/profile/profile-form";
@@ -49,6 +50,9 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profile">["
       <ProfileForm initial={profile} next={next} welcome={params.welcome === "1"} remembered={remembered} appName={APP_NAME} />
       <Card label="Texts">
         <TimeZoneField initial={timeZone} appName={APP_NAME} />
+      </Card>
+      <Card label="Improving the planner">
+        <LearningOptOut initial={profile.learningOptOut} appName={APP_NAME} />
       </Card>
       <Card label="Calendar">
         <CalendarSection googleAvailable={calendarMode() !== "off"} connections={connections} privacy={prefs.privacy} smartRead={prefs.smartRead} notice={notice} anonymousAlone={alone} />
