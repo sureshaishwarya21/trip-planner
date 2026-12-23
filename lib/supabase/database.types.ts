@@ -1393,6 +1393,11 @@ isOneToOne: false
               "listing_id": string,"votes": number
             }[]
                            },
+"mark_named_trips":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "flagged": string,"matched": number,"rule": string
+            }[]
+                           },
 "my_calendar_connections":
 { Args: Record<PropertyKey, never>; Returns: {
               "last_error": string,"last_synced_at": string,"provider": string

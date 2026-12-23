@@ -107,7 +107,12 @@ async function askWentAgain(channel: Channel, now: Date, db: Admin, summary: Run
   if (!links?.length) return;
   // 30 days after a trip the asking is over: drop the link so the outcome can't be traced to the trip.
   const { data: old } = await db.from("trips").select("id").in("id", links.map((l) => l.trip_id)).lt("end_date", day(30));
-  if (old?.length) await db.from("trip_outcome_links").delete().in("trip_id", old.map((t) => t.id));
+  if (old?.length) {
+    const ids = old.map((t) => t.id);
+    await db.from("trip_outcome_links").delete().in("trip_id", ids);
+    // Who answered goes too, so nothing is left to match against a trip's totals.
+    await db.from("went_again_answers").delete().in("trip_id", ids);
+  }
   const { data: trips } = await db.from("trips").select("id, group_id, name, end_date").in("id", links.map((l) => l.trip_id)).gte("end_date", day(7)).lte("end_date", day(1));
   for (const trip of trips ?? []) {
     const [members, answered, sent] = await Promise.all([

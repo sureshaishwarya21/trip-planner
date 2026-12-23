@@ -358,14 +358,7 @@ $$;
 revoke execute on function public.admin_trip_funnel() from public, anon, authenticated;
 grant execute on function public.admin_trip_funnel() to service_role;
 
--- The PM's existing test trips, marked internal now (PM, Dec 23); the cabin
--- trip is real and counts. Every flag can be switched on /admin.
-insert into public.trip_flags (trip_id, internal)
-select id, true from public.trips where name ~* 'paris' and name ~* '\mjan' or name ~* 'calendar' and name ~* '\mtest'
-on conflict (trip_id) do update set internal = true, set_at = now();
-insert into public.trip_flags (trip_id, internal)
-select id, false from public.trips where name ~* '\mcabin' and name !~* '\mtest'
-on conflict (trip_id) do update set internal = false, set_at = now();
+-- The PM's named trips are marked in 20261231030000_mark_named_trips.sql.
 
 -- "Would you go again?" can be texted once, after the trip, to people with a 1:1 thread.
 alter table public.reminders_sent drop constraint reminders_sent_kind_check;

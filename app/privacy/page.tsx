@@ -76,7 +76,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             When a trip locks a destination and dates, we keep an anonymous summary: the kind of trip, a group size range, broad home regions, the
-            destination, the season and a rough cost range. After the trip we may ask once, &quot;Would you go again?&quot; Only the total is kept.
+            destination, the season and a rough cost range. After the trip we may ask once, &quot;Would you go again?&quot; Your answer is only added to a total; we keep that you answered, so we don&apos;t ask twice, and delete even that 30 days after the trip.
             Patterns are used to suggest places only once at least 3 similar trips exist.
           </li>
           <li>None of this holds names, phone numbers, messages or anything that identifies you or your group.</li>

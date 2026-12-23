@@ -132,6 +132,31 @@ describe("would you go again", () => {
     expect(mine.map((r) => r.user_id)).toEqual([friend.id]);
     expect(Object.keys(mine[0])).not.toContain("yes");
   });
+
+  it("stores answers only as totals: nothing in the database ties a yes or no to a person", async () => {
+    // Who answered is kept (so each person is asked once) with no answer in it;
+    // the answer is only a +1 on the outcome, which has no person in it.
+    const answers = ok(await admin.from("went_again_answers").select("*").limit(1));
+    const outcome = ok(await admin.from("trip_outcomes").select("*").limit(1));
+    expect(Object.keys(answers[0] ?? { trip_id: 0, user_id: 0, answered_at: 0 }).sort()).toEqual(["answered_at", "trip_id", "user_id"]);
+    expect(Object.keys(outcome[0]).filter((k) => /user|person|member|answer|phone|email|name/.test(k))).toEqual([]);
+
+    // Two people answer differently: the database holds 1 yes and 1 no, and no row says whose is whose.
+    const org = await createUser("ln-tot");
+    const pal = await createUser("ln-tot-p");
+    const { groupId, tripId } = await tripOf(org, "Totals trip", [pal], "Ojai");
+    await lockDates(actor(org), groupId, { start: "2027-05-01", end: "2027-05-03" });
+    done(await admin.from("trips").update({ start_date: "2026-11-01", end_date: "2026-11-03" }).eq("id", tripId));
+    await answerWentAgain(actor(org), tripId, true);
+    await answerWentAgain(actor(pal), tripId, false);
+    const rows = ok(await admin.from("went_again_answers").select("*").eq("trip_id", tripId));
+    expect(rows.map((r) => Object.keys(r).sort())).toEqual([["answered_at", "trip_id", "user_id"], ["answered_at", "trip_id", "user_id"]]);
+    expect(JSON.stringify(rows)).not.toMatch(/true|false|yes|no"/i);
+    const link = ok(await admin.from("trip_outcome_links").select("outcome_id").eq("trip_id", tripId).single());
+    const o = ok(await admin.from("trip_outcomes").select("*").eq("id", link.outcome_id).single());
+    expect([o.went_again_yes, o.went_again_no]).toEqual([1, 1]);
+    for (const u of [org, pal]) expect(JSON.stringify(o)).not.toContain(u.id);
+  });
 });
 
 describe("the 3+ rule", () => {
@@ -182,3 +207,48 @@ describe("fake door and admin funnel", () => {
     );
   });
 });
+
+describe("the migration's name rule (PM, Dec 23)", () => {
+  const PATTERNS = ["^\\s*paris\\s+jan", "^\\s*calendar\\s+test", "^\\s*(the\\s+)?cabin"];
+  async function clear() {
+    for (const p of PATTERNS) done(await admin.from("trips").delete().filter("name", "imatch", p));
+  }
+
+  it("flags exactly the Paris January and Calendar test trips internal and the cabin trip real, and nothing else", async () => {
+    await clear();
+    const org = await createUser("ln-names");
+    const names = ["Paris January", "Calendar test", "Cabin trip", "Paris January planning", "Calendar test 2", "Tahoe cabin", "Cabin weekend in Big Bear", "Paris in June"];
+    const ids = new Map<string, string>();
+    for (const n of names) ids.set(n, (await tripOf(org, n)).tripId);
+    const before = ok(await admin.from("trip_flags").select("trip_id, internal, set_at"));
+
+    const result = ok(await admin.rpc("mark_named_trips"));
+    expect(result.map((r) => [r.rule, r.matched])).toEqual([["Paris January", 1], ["Calendar test", 1], ["Cabin trip", 1]]);
+    const flags = new Map(ok(await admin.from("trip_flags").select("trip_id, internal").in("trip_id", [...ids.values()])).map((f) => [f.trip_id, f.internal]));
+    expect(Object.fromEntries(names.map((n) => [n, flags.get(ids.get(n)!) ?? null]))).toEqual({
+      "Paris January": true, "Calendar test": true, "Cabin trip": false,
+      "Paris January planning": null, "Calendar test 2": null, "Tahoe cabin": null, "Cabin weekend in Big Bear": null, "Paris in June": null,
+    });
+    // Every flag that existed before is unchanged.
+    const after = new Map(ok(await admin.from("trip_flags").select("trip_id, internal, set_at")).map((f) => [f.trip_id, f]));
+    for (const f of before) expect(after.get(f.trip_id)).toEqual(f);
+    await clear();
+  });
+
+  it("changes nothing for a rule that matches two trips", async () => {
+    await clear();
+    const a = await tripOf(await createUser("ln-dup-a"), "Paris January");
+    const b = await tripOf(await createUser("ln-dup-b"), "paris jan");
+    const result = ok(await admin.rpc("mark_named_trips"));
+    expect(result.find((r) => r.rule === "Paris January")).toEqual({ rule: "Paris January", matched: 2, flagged: null });
+    expect(ok(await admin.from("trip_flags").select("trip_id").in("trip_id", [a.tripId, b.tripId]))).toHaveLength(0);
+    await clear();
+  });
+
+  it("can't be run by people", async () => {
+    const u = await createUser("ln-names-user");
+    expect((await u.client.rpc("mark_named_trips")).error).not.toBeNull();
+    expect((await anonClient().rpc("mark_named_trips")).error).not.toBeNull();
+  });
+});
+

@@ -117,9 +117,11 @@ describe("reminders", () => {
     await runReminders(again.channel, noon);
     expect(ours(again.sent).filter((m) => m.text.includes("Would you go again?"))).toHaveLength(0);
 
+    ok(await admin.from("went_again_answers").insert({ trip_id: past, user_id: texter.id }).select());
     ok(await admin.from("trips").update({ start_date: day(40), end_date: day(38) }).eq("id", past).select());
     await runReminders(recordingChannel().channel, noon);
     expect(ok(await admin.from("trip_outcome_links").select("trip_id").eq("trip_id", past))).toHaveLength(0);
+    expect(ok(await admin.from("went_again_answers").select("trip_id").eq("trip_id", past))).toHaveLength(0);
     expect(ok(await admin.from("trip_outcomes").select("id").eq("id", outcome.id))).toHaveLength(1);
   });
 });
