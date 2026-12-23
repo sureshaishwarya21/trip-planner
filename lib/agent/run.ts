@@ -1,4 +1,5 @@
 import { guardPrivateQuestions } from "@/lib/agent/privacy-guard";
+import { markMentioned } from "@/lib/core/preferences";
 import { completeFlightLinks } from "@/lib/agent/flight-links-tool";
 import { withBookingHonesty } from "@/lib/agent/lodging-tool";
 import { maskContacts } from "@/lib/agent/mask";
@@ -85,7 +86,11 @@ export async function handlePrivateMessage(
   attachments.push(...completeFlightLinks(attachments, text, { to: ctx.trip?.destination_airport, depart: ctx.trip?.start_date, ret: ctx.trip?.end_date }));
   // Only the model's words are guarded; the fixed setup opening is the app's own text.
   const guarded = guardPrivateQuestions(reply);
-  const finalText = maskContacts(withBookingHonesty(`${opening}${guarded.text}`.trim(), attachments));
+  // Reused preferences are said once, by code, so the line is always there and never repeated (PM, Dec 23).
+  const usual = ctx.trip && ctx.usual ? ctx.usual : null;
+  const body = usual ? `${guarded.text.trim()}\n\n${usual.line}` : guarded.text;
+  const finalText = maskContacts(withBookingHonesty(`${opening}${body}`.trim(), attachments));
+  if (usual && ctx.trip) await markMentioned(actor, ctx.trip.id, usual.prefs);
 
   const { error: saveError } = await actor.db.from("agent_threads").upsert(
     {

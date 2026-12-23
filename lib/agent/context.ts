@@ -5,6 +5,8 @@ import { listInvitees } from "@/lib/core/invitees";
 import { getMyProfile } from "@/lib/core/profiles";
 import { getApprovedQuestions, getTripQuestions } from "@/lib/core/questions";
 import { getSetupState } from "@/lib/core/setup";
+import { syncPreferenceUses } from "@/lib/core/preferences";
+import type { Remembered } from "@/lib/profile/preferences";
 import type { TripQuestion } from "@/lib/trip/questions";
 import { type Trip, getActiveTrip } from "@/lib/core/trips";
 import { describePlan, parsePlan } from "@/lib/trips/plan";
@@ -37,6 +39,10 @@ export interface AgentContext {
   missing: MissingField[];
   lastAgentMessage: string | null;
   groupMode: GroupMode;
+  /** Saved preferences reused from an earlier trip and not yet mentioned on this one (PR C). */
+  usual?: { prefs: Remembered[]; line: string } | null;
+  /** Their usual rooming, when it doesn't fit this trip: ask, don't assume. */
+  roomingToAsk?: string | null;
 }
 
 /** Everything the agent may know for this message, all read as the sender. */
@@ -58,6 +64,8 @@ export async function buildContext(
   let unconfirmedInvitees = 0;
   let questions: TripQuestion[] = [];
   let questionDraft: TripQuestion[] = [];
+  let usual: AgentContext["usual"] = null;
+  let roomingToAsk: string | null = null;
   if (group) {
     [trip, draft] = await Promise.all([getActiveTrip(actor, group.id), getSetupState(actor, group.id)]);
     if (trip) {
@@ -66,6 +74,11 @@ export async function buildContext(
       datesGiven = !!data?.availability_set_at;
       rsvp = data?.rsvp ?? null;
       questions = await getApprovedQuestions(actor, trip);
+      // Preference memory: fill this trip from what they told earlier trips, and say so once.
+      const prefs = await syncPreferenceUses(actor, trip, questions);
+      if (prefs.filledRooming) draft = { ...draft, trip_answers: { ...draft.trip_answers, rooming: { choices: [prefs.filledRooming] } } };
+      usual = prefs.line ? { prefs: prefs.toMention, line: prefs.line } : null;
+      roomingToAsk = prefs.roomingToAsk;
       if (group.role === "organizer" && trip.questions_status !== "none") questionDraft = trip.questions_status === "approved" ? questions : await getTripQuestions(actor, trip.id);
     }
     if (group.role === "organizer") {
@@ -104,6 +117,8 @@ export async function buildContext(
     groupMode: groupMode(),
     datesGiven,
     rsvp,
+    usual,
+    roomingToAsk,
   };
 }
 
@@ -138,12 +153,14 @@ export function renderContext(c: AgentContext, today: string): string {
     lines.push(`sender's RSVP: ${c.rsvp ? said[c.rsvp] : "not given yet"}`);
   }
   lines.push(`mode: ${c.mode}`);
+  if (c.usual) lines.push(`reused from their earlier trips (a line saying so is added under your reply automatically; don't repeat it or ask for these again): ${c.usual.line}`);
   if (c.mode === "friend_setup") {
     const have = Object.entries(c.draft)
       .filter(([, v]) => v !== undefined && v !== null)
       .map(([k, v]) => `${k}=${Array.isArray(v) ? v.join("/") || "none" : v}`);
     lines.push(`setup answers saved so far: ${have.length ? have.join("; ") : "none"}`);
     lines.push(`setup still needed: ${c.missing.length ? c.missing.join(", ") : "nothing; they're all set"}`);
+    if (c.roomingToAsk) lines.push(`rooming: their usual is "${c.roomingToAsk}", which may not fit this trip; ask which option fits this time instead of assuming it`);
     if (c.questions.length) {
       lines.push("trip questions (ask conversationally, one or two at a time; save choices with the option's exact wording in trip_answers):");
       for (const q of c.questions)

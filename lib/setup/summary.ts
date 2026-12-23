@@ -1,4 +1,4 @@
-import { PACE_OPTIONS } from "@/lib/profile/options";
+import { PACE_OPTIONS, roomingLabel } from "@/lib/profile/options";
 import type { SetupDraft } from "@/lib/setup/fields";
 import type { TripQuestion } from "@/lib/trip/questions";
 
@@ -14,6 +14,8 @@ export function savedSummary(saved: SetupDraft, questions: Pick<TripQuestion, "k
   if (saved.dietary) parts.push(saved.dietary.length ? saved.dietary.join(", ").toLowerCase() : "no dietary needs");
   if (saved.dietary_note) parts.push(saved.dietary_note);
   if (saved.pace) parts.push(`${PACE_OPTIONS.find((p) => p.value === saved.pace)?.label.toLowerCase() ?? saved.pace} pace`);
+  // Said once: a rooming trip answer already shows below.
+  if (saved.rooming && !saved.trip_answers?.rooming) parts.push(roomingLabel(saved.rooming)!.toLowerCase());
   if (saved.paying_for === "self") parts.push("paying for yourself");
   if (saved.paying_for === "self_plus") parts.push(`paying for you${saved.paying_for_names?.length ? ` + ${saved.paying_for_names.join(", ")}` : " + others"}`);
   if (saved.paying_for === "covered") parts.push(saved.covered_by ? `covered by ${saved.covered_by}` : "someone's covering you");

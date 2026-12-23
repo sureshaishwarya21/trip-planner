@@ -102,6 +102,23 @@ export const SKI_OPTIONS = [
   { value: "both", label: "Both" },
 ] as const;
 
+/** How someone likes to sleep; labels match the trip question template "rooming" (lib/trip/questions.ts). */
+export const ROOMING_OPTIONS = [
+  { value: "share", label: "Happy to share a room" },
+  { value: "own", label: "Own room if possible" },
+  { value: "partner", label: "Room with my partner" },
+  { value: "couch", label: "Couch or bunk is fine" },
+] as const;
+export type RoomingPref = (typeof ROOMING_OPTIONS)[number]["value"];
+
+export function roomingKey(label: string | undefined | null): RoomingPref | null {
+  const l = (label ?? "").trim().toLowerCase();
+  return ROOMING_OPTIONS.find((o) => o.label.toLowerCase() === l)?.value ?? null;
+}
+export function roomingLabel(key: string | null | undefined): string | null {
+  return ROOMING_OPTIONS.find((o) => o.value === key)?.label ?? null;
+}
+
 export const PACE_OPTIONS = [
   { value: "chill", label: "Chill" },
   { value: "balanced", label: "Balanced" },

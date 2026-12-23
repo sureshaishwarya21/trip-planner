@@ -3,6 +3,7 @@
 import { getActor } from "@/lib/auth/session";
 import { CoreError } from "@/lib/core/actor";
 import { addLoyalty, removeLoyalty, saveProfileField, setCard, setMyTimeZone } from "@/lib/core/profiles";
+import { forgetPreference } from "@/lib/core/preferences";
 
 export type SaveResult = { ok: true; complete?: boolean; id?: string } | { ok: false; error: string };
 
@@ -45,4 +46,9 @@ export async function setTimeZoneAction(tz: string | null): Promise<SaveResult> 
     await setMyTimeZone(actor, tz);
     return { ok: true };
   });
+}
+
+/** Deletes one remembered preference (the "What we remember" card). */
+export async function forgetPreferenceAction(pref: string): Promise<SaveResult> {
+  return run(async (actor) => ({ ok: true, ...(await forgetPreference(actor, pref)) }));
 }

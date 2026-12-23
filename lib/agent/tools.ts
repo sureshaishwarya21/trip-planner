@@ -274,7 +274,7 @@ const TOOLS = [
   tool({
     name: "save_setup_answers",
     description:
-      "Save the sender's own setup answers the moment they give them; each one goes straight onto their profile and a 'Saved:' line is shown under your reply automatically. Fields: name, home airports (3-letter codes), dietary needs ([] for none), pace (chill, balanced, packed), who they're paying for, and trip question answers as trip_answers {key: {choices: [exact option wording], other?: their own words}}. Also use it when they change an earlier answer. Never budget, visa, citizenship, health, or accessibility: those are only on their private web page.",
+      "Save the sender's own setup answers the moment they give them; each one goes straight onto their profile and a 'Saved:' line is shown under your reply automatically. Fields: name, home airports (3-letter codes), dietary needs ([] for none), pace (chill, balanced, packed), rooming (their usual: share, own, partner, couch), who they're paying for, and trip question answers as trip_answers {key: {choices: [exact option wording], other?: their own words}}. Also use it when they change an earlier answer. Never budget, visa, citizenship, health, or accessibility: those are only on their private web page.",
     schema: SetupDraftSchema,
     async run(env, i) {
       const gid = groupId(env);

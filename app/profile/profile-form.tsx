@@ -10,15 +10,18 @@ import {
   CARDS,
   DIETARY,
   LOYALTY_PROGRAMS,
+  ROOMING_OPTIONS,
   SKI_OPTIONS,
 } from "@/lib/profile/options";
-import { addLoyaltyAction, removeLoyaltyAction, saveField, setCardAction, type SaveResult } from "@/app/profile/actions";
+import { addLoyaltyAction, forgetPreferenceAction, removeLoyaltyAction, saveField, setCardAction, type SaveResult } from "@/app/profile/actions";
+import type { RememberedItem } from "@/lib/core/preferences";
+import { REMEMBERED_LABELS, type Remembered } from "@/lib/profile/preferences";
 import { buttonClass, inputClass } from "@/components/ui";
 import { AirportsField, ChoiceField, Chip, CountryField, Label, StatusLine, TagsField, TextField, type Status } from "@/components/profile-fields";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-export function ProfileForm({ initial, next, welcome }: { initial: MyProfile; next: string | null; welcome: boolean }) {
+export function ProfileForm({ initial, next, welcome, remembered, appName }: { initial: MyProfile; next: string | null; welcome: boolean; remembered: RememberedItem[]; appName: string }) {
   const [complete, setComplete] = useState(initial.complete);
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
   const [, startTransition] = useTransition();
@@ -62,18 +65,13 @@ export function ProfileForm({ initial, next, welcome }: { initial: MyProfile; ne
       <Section title="The basics" note="Your group sees these.">
         <TextField label="Name" required defaultValue={initial.displayName} status={status("display_name")}
           onSave={(v) => save("display_name", v)} autoComplete="name" />
-        <AirportsField initial={initial.homeAirports} status={status("home_airports")} onSave={(v) => save("home_airports", v)} />
         <BirthdayField initial={initial} status={status("birthday")} yearStatus={status("birth_year")}
           onSave={(v) => save("birthday", v)} onSaveYear={(v) => save("birth_year", v)} />
         <ChoiceField label="Ski or snowboard?" options={SKI_OPTIONS} value={initial.ski} status={status("ski")}
           onSave={(v) => save("ski", v)} />
-        <TagsField label="Activities you'd enjoy" options={ACTIVITIES} initial={initial.activities} status={status("activities")}
-          onSave={(v) => save("activities", v)} />
-        <TagsField label="Dietary needs" options={DIETARY} initial={initial.dietary} status={status("dietary")}
-          onSave={(v) => save("dietary", v)} />
-        <TextField label="Anything else about food?" defaultValue={initial.dietaryNote ?? ""} status={status("dietary_note")}
-          onSave={(v) => save("dietary_note", v)} multiline />
       </Section>
+
+      <RememberedSection initial={initial} remembered={remembered} appName={appName} save={save} status={status} onComplete={setComplete} />
 
       <Section title="For organizers" note="Only you and your groups' organizers see these.">
         <CountryField initial={initial.citizenshipCountry} status={status("citizenship_country")}
@@ -248,5 +246,86 @@ function CardsField({ initial, status, save }: {
       </div>
       <StatusLine status={status} />
     </fieldset>
+  );
+}
+
+/**
+ * Preference memory (PR C): what the app reuses on your next trip, each with
+ * the trip it was last used on, editable in place, and deletable.
+ */
+function RememberedSection(props: {
+  initial: MyProfile;
+  remembered: RememberedItem[];
+  appName: string;
+  save: (field: string, value: unknown, action?: () => Promise<SaveResult>) => void;
+  status: (f: string) => Status;
+  onComplete: (c: boolean) => void;
+}) {
+  const { initial, save, status } = props;
+  const [vals, setVals] = useState({
+    home_airports: initial.homeAirports,
+    dietary: initial.dietary,
+    dietary_note: initial.dietaryNote ?? "",
+    activities: initial.activities,
+    rooming: initial.rooming,
+  });
+  // Bumped on delete, so the field remounts empty.
+  const [keys, setKeys] = useState<Record<Remembered, number>>({ home_airports: 0, dietary: 0, activities: 0, rooming: 0 });
+  const [lastUsed, setLastUsed] = useState(() => new Map(props.remembered.map((r) => [r.pref, r.lastUsed])));
+  const [errors, setErrors] = useState<Partial<Record<Remembered, string>>>({});
+  const [, startTransition] = useTransition();
+
+  const has: Record<Remembered, boolean> = {
+    home_airports: vals.home_airports.length > 0,
+    dietary: vals.dietary.length > 0 || !!vals.dietary_note,
+    activities: vals.activities.length > 0,
+    rooming: vals.rooming !== null,
+  };
+  function forget(pref: Remembered) {
+    startTransition(async () => {
+      const r = await forgetPreferenceAction(pref).catch((): SaveResult => ({ ok: false, error: "Couldn't reach the server. Try again." }));
+      if (!r.ok) return setErrors((e) => ({ ...e, [pref]: r.error }));
+      setErrors((e) => ({ ...e, [pref]: undefined }));
+      if (r.complete !== undefined) props.onComplete(r.complete);
+      setVals((v) => ({ ...v, ...(pref === "dietary" ? { dietary: [], dietary_note: "" } : { [pref]: pref === "rooming" ? null : [] }) }));
+      setKeys((k) => ({ ...k, [pref]: k[pref] + 1 }));
+      setLastUsed((m) => new Map(m).set(pref, null));
+    });
+  }
+  function item(pref: Remembered, field: ReactNode) {
+    const used = lastUsed.get(pref);
+    return (
+      <div key={pref} className="flex flex-col gap-2 rounded-xl border border-line p-4" role="group" aria-label={REMEMBERED_LABELS[pref]}>
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-xs text-muted">{used ? `Last used on ${used.tripName}` : "Not used on a trip yet"}</p>
+          {has[pref] ? (
+            <button type="button" onClick={() => forget(pref)} className="text-sm font-medium text-warn underline-offset-2 hover:underline"
+              aria-label={`Delete ${REMEMBERED_LABELS[pref].toLowerCase()}`}>
+              Delete
+            </button>
+          ) : null}
+        </div>
+        <div key={keys[pref]}>{field}</div>
+        {errors[pref] ? <p role="alert" className="text-sm text-warn">{errors[pref]}</p> : null}
+      </div>
+    );
+  }
+  return (
+    <Section title={`What ${props.appName} remembers`} note="Used on your next trip so nobody asks twice. Your group sees these. Change or delete any of them here.">
+      {item("home_airports", <AirportsField initial={vals.home_airports} status={status("home_airports")}
+        onSave={(v) => { setVals((s) => ({ ...s, home_airports: v })); save("home_airports", v); }} />)}
+      {item("dietary", (
+        <div className="flex flex-col gap-4">
+          <TagsField label="Dietary needs" options={DIETARY} initial={vals.dietary} status={status("dietary")}
+            onSave={(v) => { setVals((s) => ({ ...s, dietary: v })); save("dietary", v); }} />
+          <TextField label="Anything else about food?" defaultValue={vals.dietary_note} status={status("dietary_note")}
+            onSave={(v) => { setVals((s) => ({ ...s, dietary_note: v })); save("dietary_note", v); }} multiline />
+        </div>
+      ))}
+      {item("activities", <TagsField label="Activities you'd enjoy" options={ACTIVITIES} initial={vals.activities} status={status("activities")}
+        onSave={(v) => { setVals((s) => ({ ...s, activities: v })); save("activities", v); }} />)}
+      {item("rooming", <ChoiceField label="How you like to sleep" options={ROOMING_OPTIONS} value={vals.rooming} status={status("rooming")}
+        onSave={(v) => { setVals((s) => ({ ...s, rooming: v })); save("rooming", v); }} />)}
+    </Section>
   );
 }
