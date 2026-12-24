@@ -22,6 +22,8 @@ import { PlacePicker } from "@/app/groups/[id]/places";
 import { listListings } from "@/lib/core/listings";
 import { AddMyFlight } from "@/app/groups/[id]/my-flight";
 import { getMyFlight } from "@/lib/core/flights";
+import { myFlightPoints } from "@/lib/core/points";
+import { PointsAdvice } from "@/components/points-advice";
 import { formatLocal, stopsLabel } from "@/lib/flights/format";
 import { getMyProfile } from "@/lib/core/profiles";
 import { TripAreaCard } from "@/components/trip-area";
@@ -75,7 +77,7 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
     : [null, null, [], []];
   const acceptedIdeas = ideas.filter((s) => s.status === "accepted");
   const showFlights = !!trip && (trip.needs_flights || !!trip.destination_airport);
-  const [myFlight, me] = showFlights && trip ? await Promise.all([getMyFlight(actor, trip.id), getMyProfile(actor)]) : [null, null];
+  const [myFlight, me, myPoints] = showFlights && trip ? await Promise.all([getMyFlight(actor, trip.id), getMyProfile(actor), myFlightPoints(actor, trip.id).catch(() => null)]) : [null, null, null];
   const own = (src: string[]) =>
     Object.fromEntries((myDays?.days ?? []).filter((d) => src.includes(d.source) && d.status !== "free").map((d) => [d.day, d.status as "busy" | "soft"]));
   const feed = trip ? `${appUrl().replace(/^https?:/, "webcal:")}/api/ics/${trip.ics_token}` : null;
@@ -203,6 +205,7 @@ async function Group({ params }: PageProps<"/groups/[id]">) {
               ))}
             </ul>
           ) : null}
+          {trip.destination_airport ? <PointsAdvice advice={myPoints} profileHref={`/profile?next=${encodeURIComponent(`/groups/${group.id}`)}`} /> : null}
           <AddMyFlight tripId={trip.id} origin={me?.homeAirports[0]} destination={trip.destination_airport ?? undefined} date={trip.start_date ?? undefined} currency={myFlight.currency} />
         </Card>
       ) : null}

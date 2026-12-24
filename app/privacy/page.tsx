@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Privacy", description: `What ${APP_N
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy" updated="December 22, 2026">
+    <LegalPage title="Privacy" updated="December 24, 2026">
       <p>
         {APP_NAME} is a free personal project that helps friend groups plan trips. This page says what it keeps, who helps run it, and how to get
         your data deleted. Questions go to <Contact />.
@@ -54,6 +54,17 @@ export default function PrivacyPage() {
         </p>
       </section>
 
+      <section className="flex flex-col gap-3" aria-labelledby="points">
+        <h2 id="points">Your cards and points</h2>
+        <p>
+          On your web profile you can add which credit cards you have (by product name, like a travel rewards card), your airline and hotel
+          programs, and a rough balance for each. We never ask for these in a text or chat, and we never store card numbers, loyalty account
+          numbers or logins. They&apos;re private to you: your group never sees them, and an organizer sees only whether you have enough points for
+          a flight, never how many. {APP_NAME} uses them only to suggest whether points or cash is better for your own flights and stays, and
+          those suggestions are estimates. Delete any of them on your profile at any time, and they&apos;re gone.
+        </p>
+      </section>
+
       <section className="flex flex-col gap-3" aria-labelledby="never">
         <h2 id="never">What we never store</h2>
         <ul>
@@ -63,7 +74,7 @@ export default function PrivacyPage() {
             What you type to {APP_NAME}. It saves the answer it took from your message and its own last reply. Group chat messages that don&apos;t
             mention {APP_NAME} are ignored and never stored.
           </li>
-          <li>Passport, ID, card or loyalty account numbers.</li>
+          <li>Passport, ID, card or loyalty account numbers, or logins to any of your accounts.</li>
         </ul>
       </section>
 

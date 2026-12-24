@@ -1,3 +1,5 @@
+import { guestHoldings, guestPointsSchema, POINTS_DESCRIPTION, pointsAdvice, pointsResult } from "@/lib/agent/points-tool";
+import { backfillDraft } from "@/lib/guest/facts";
 import { seasonFromText, seasonOf, similarPatternsLine } from "@/lib/learning/patterns";
 import { guardPrivateQuestions } from "@/lib/agent/privacy-guard";
 import { withBookingHonesty, attachStayLinks, COMPARE_DESCRIPTION, compareAttachment, compareSchema, STAY_LINKS_DESCRIPTION, stayLinksSchema } from "@/lib/agent/lodging-tool";
@@ -142,6 +144,14 @@ const GUEST_TOOLS = [
     },
   }),
   tool({
+    name: "points_advice",
+    description: `${POINTS_DESCRIPTION} A guest has no saved cards: pass only card or program names they mentioned (never balances); nothing is kept. Signing in lets them add cards privately for personal answers.`,
+    schema: guestPointsSchema,
+    async run(env, i) {
+      return pointsResult(pointsAdvice(guestHoldings(i.programs), i), env.attach, { hasProfilePoints: true, profileHref: null });
+    },
+  }),
+  tool({
     name: "stay_links",
     description: STAY_LINKS_DESCRIPTION,
     schema: stayLinksSchema,
@@ -270,6 +280,8 @@ export async function handleGuestMessage(turn: GuestTurn, text: string, deps: Gu
     }
     messages.push({ role: "user", content: results });
   }
+  // Group size, season and flexible dates said plainly are kept even when the model forgot to save them.
+  env.draft = backfillDraft(env.draft, text);
   // Guest honesty (PM, Dec 22): whenever the reply offers sign-in, it says nothing is sent before it.
   // A guest asking to contact anyone always gets the sign-in link, said to be free (PM, Dec 22).
   const contactAsk = asksToContact(text);

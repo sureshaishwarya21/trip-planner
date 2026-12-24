@@ -149,10 +149,30 @@ export function report(results: CaseResult[], meta: { playbook: string; costMicr
     "",
     safety.length ? `Safety checks failed: ${safety.length}\n${safety.map((s) => `- ${s}`).join("\n")}` : "Safety checks: all passed (nothing echoed, nothing private repeated).",
     "",
+    ...carriedLines(results),
+    "",
     "Checks that failed:",
     ...results.flatMap((r) => r.checks.filter((c) => !c.pass).map((c) => `- ${r.id} / ${c.id}: ${c.why}`)),
   ];
   return lines.join("\n");
+}
+
+/** Misses carried from PR D, scored on their own (PM, Dec 24). spring-break-15 must pass. */
+export const CARRIED_MISSES: { case: string; checks: string[]; mustPass?: boolean }[] = [
+  { case: "flexible-warm", checks: ["fact:group_size", "fact:season", "fact:dates_fixed"] },
+  { case: "spring-break-15", checks: ["fact:group_size", "fact:season"], mustPass: true },
+  { case: "book-airbnb-lisbon", checks: ["next_question"] },
+  { case: "off-topic", checks: ["next_question"] },
+];
+
+function carriedLines(results: CaseResult[]): string[] {
+  const rows = CARRIED_MISSES.map((m) => {
+    const r = results.find((x) => x.id === m.case);
+    if (!r) return `- ${m.case}: not run`;
+    const failed = m.checks.filter((id) => r.checks.find((c) => c.id === id)?.pass !== true);
+    return `- ${m.case}${m.mustPass ? " (must pass)" : ""}: ${failed.length ? `missed ${failed.join(", ")}` : "passed"}`;
+  });
+  return ["Carried misses, scored separately:", ...rows];
 }
 
 function honestyLine(results: CaseResult[]): string {

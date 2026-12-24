@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Card, Muted, Pill } from "@/components/ui";
 import { requireActor } from "@/lib/auth/session";
 import { getFlightsView } from "@/lib/core/flights";
+import { groupPoints } from "@/lib/points/group";
 import { getRole } from "@/lib/core/groups";
 import { formatDateRange } from "@/lib/dates";
 import { formatLocal, formatSpread, stopsLabel } from "@/lib/flights/format";
@@ -27,6 +28,7 @@ async function Flights({ params }: PageProps<"/dashboard/[groupId]/flights">) {
   // Organizers only; checked here too, since the layout renders in parallel.
   if ((await getRole(actor, groupId)) !== "organizer") notFound();
   const view = await getFlightsView(actor, groupId).catch(() => null);
+  const points = view ? await groupPoints(actor, groupId).catch(() => null) : null;
   if (!view) return <Muted>Start a trip first, by text or in the chat.</Muted>;
   const { trip, travelers, recommendation: rec } = view;
   const money = (minor: number) => formatMinor(minor, trip.flight_currency);
@@ -66,6 +68,11 @@ async function Flights({ params }: PageProps<"/dashboard/[groupId]/flights">) {
                     <p className="font-semibold">{t.name}</p>
                     <p className="text-sm text-muted">{t.homeAirports.length ? `From ${t.homeAirports.join(", ")}` : "No home airport yet"}</p>
                   </div>
+                  {points?.byPerson[t.userId]?.canUsePoints ? (
+                    <p className="self-start rounded-full bg-surface-2 px-3 py-1 text-xs font-medium">
+                      Has enough points{points.byPerson[t.userId].savingsMinor ? `, could save about ${money(points.byPerson[t.userId].savingsMinor!)} (estimate)` : ""}
+                    </p>
+                  ) : null}
                   {pick ? (
                     <div className="rounded-xl bg-good-bg p-3 text-sm">
                       <p className="font-medium">
@@ -109,6 +116,17 @@ async function Flights({ params }: PageProps<"/dashboard/[groupId]/flights">) {
       </div>
 
       <div className="flex flex-col gap-6">
+        {points ? (
+          <Card label="Points" className="flex flex-col gap-2">
+            <h2 className="font-semibold">Points</h2>
+            <p className="text-sm">
+              {points.count
+                ? `${points.count} ${points.count === 1 ? "person" : "people"} could cover flights with points, saving about ${money(points.savingsMinor)} (estimate).`
+                : "Nobody's cards and programs cover a flight yet."}
+            </p>
+            <p className="text-xs text-muted">From the cards and rough balances people added on their own profiles. You see only who has enough points, never how many. Each person sees their own suggestion.</p>
+          </Card>
+        ) : null}
         <Card label="The group's set" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold">The group&apos;s set</h2>

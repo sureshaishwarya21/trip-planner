@@ -1,4 +1,6 @@
 import { answerWentAgain } from "@/lib/core/went-again";
+import { myHoldings } from "@/lib/core/points";
+import { POINTS_DESCRIPTION, pointsAdvice, pointsResult, pointsSchema } from "@/lib/agent/points-tool";
 import { attachStayLinks, COMPARE_DESCRIPTION, compareAttachment, compareSchema, STAY_LINKS_DESCRIPTION, stayLinksSchema } from "@/lib/agent/lodging-tool";
 import { addListings, readListingLinks } from "@/lib/core/listings";
 import { parsePlan, pickPlan, planHasContact } from "@/lib/trips/plan";
@@ -585,6 +587,16 @@ const TOOLS = [
     schema: flightLinksSchema,
     async run(env, i) {
       return attachFlightLinks(env.attach, i);
+    },
+  }),
+  tool({
+    name: "points_advice",
+    description: `${POINTS_DESCRIPTION} Uses only this person's own cards and programs from their profile.`,
+    schema: pointsSchema,
+    async run(env, i) {
+      const holdings = await myHoldings(env.actor);
+      const has = holdings.programs.length > 0 || holdings.cards.length > 0;
+      return pointsResult(pointsAdvice(holdings, i), env.attach, { hasProfilePoints: has, profileHref: has ? null : await pageLink(env, "/profile") });
     },
   }),
   tool({

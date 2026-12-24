@@ -1,3 +1,4 @@
+import type { StaleEntry } from "@/lib/points/data";
 /**
  * The monthly learning note (docs/specs/guest-planner.md, section 4), built
  * from anonymous totals only. The PM reads it on /admin or downloads it to
@@ -18,6 +19,8 @@ export interface NoteInput {
   outcomes: number;
   wentAgain: { yes: number; no: number };
   fakeDoorClicks: number;
+  /** Points data entries never checked or last checked over 90 days ago (lib/points/data.ts). */
+  staleData?: StaleEntry[];
 }
 
 function top(rows: SignalRow[], kind: string, n = 5) {
@@ -58,6 +61,14 @@ export function learningNote(i: NoteInput): string {
     `- New anonymous trip outcomes: ${i.outcomes}`,
     `- "Would you go again?": ${i.wentAgain.yes} yes, ${i.wentAgain.no} no`,
     `- Fake door clicks: ${i.fakeDoorClicks}`,
+    "",
+    "## Points data to check",
+    ...(i.staleData?.length
+      ? [
+          `${i.staleData.length} ${i.staleData.length === 1 ? "entry" : "entries"} in lib/points/data/points.json never checked or last checked over 90 days ago. Check each against its source, then set last_checked.`,
+          ...i.staleData.map((e) => `- ${e.what} (${e.lastChecked ? `last checked ${e.lastChecked}` : "never checked"}): ${e.source}`),
+        ]
+      : ["- Every entry was checked in the last 90 days."]),
     "",
     "## Proposed prompt changes",
     "- (The engineer fills this in from the totals above. None ships before the PM approves it.)",
