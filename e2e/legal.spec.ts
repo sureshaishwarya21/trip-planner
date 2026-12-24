@@ -8,7 +8,8 @@ test("privacy and terms are public, dated, show the contact email, and are linke
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page).toHaveTitle("Privacy · Quorum");
   await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toHaveText("Privacy");
-  await expect(page.getByText("Last updated December 22, 2026").filter({ visible: true })).toBeVisible();
+  await expect(page.getByText("Last updated December 24, 2026").filter({ visible: true })).toBeVisible();
+  await expect(page.locator("article").filter({ visible: true })).toContainText("your group never sees them, and an organizer sees only whether you have enough points");
   await expect(page.locator("article").filter({ visible: true })).toContainText(
     "Quorum's use and transfer of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements.",
   );

@@ -84,6 +84,8 @@ async function runSignedIn(c: EvalCase): Promise<{ outcome: Outcome; linksPerTur
   const userId = created.data.user.id;
   // A name already set, so the planner doesn't open by asking for it.
   await admin.from("profiles").update({ display_name: "Alex" }).eq("user_id", userId);
+  if (c.seed?.loyalty?.length) await admin.from("loyalty_accounts").insert(c.seed.loyalty.map((l) => ({ user_id: userId, ...l })));
+  if (c.seed?.cards?.length) await admin.from("cards_held").insert(c.seed.cards.map((product) => ({ user_id: userId, product })));
   const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
   if (link.error) throw link.error;
   const db = createClient<Database>(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });

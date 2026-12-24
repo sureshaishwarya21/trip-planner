@@ -124,3 +124,13 @@ describe("learning helpers", () => {
     expect(wentAgainText("Quorum", "Tahoe")).toBe("Quorum: hope Tahoe was great. Would you go again? Reply YES or NO. It's anonymous; only the total is kept.");
   });
 });
+
+describe("points data in the monthly note", () => {
+  it("lists entries to check with their sources", async () => {
+    const { learningNote } = await import("@/lib/admin/learning-note");
+    const note = learningNote({ month: "2027-01", signals: [], abandonedGuestChats: 0, outcomes: 0, wentAgain: { yes: 0, no: 0 }, fakeDoorClicks: 0, staleData: [{ what: "Chase Ultimate Rewards: transfer partners and ratios", source: "https://example.test/chase", lastChecked: null }] });
+    expect(note).toContain("## Points data to check");
+    expect(note).toContain("- Chase Ultimate Rewards: transfer partners and ratios (never checked): https://example.test/chase");
+    expect(learningNote({ month: "2027-01", signals: [], abandonedGuestChats: 0, outcomes: 0, wentAgain: { yes: 0, no: 0 }, fakeDoorClicks: 0, staleData: [] })).toContain("Every entry was checked in the last 90 days.");
+  });
+});

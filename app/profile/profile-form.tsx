@@ -13,8 +13,9 @@ import {
   ROOMING_OPTIONS,
   SKI_OPTIONS,
 } from "@/lib/profile/options";
-import { addLoyaltyAction, forgetPreferenceAction, removeLoyaltyAction, saveField, setCardAction, type SaveResult } from "@/app/profile/actions";
+import { addLoyaltyAction, forgetPreferenceAction, removeLoyaltyAction, saveField, setCardAction, updateLoyaltyAction, type SaveResult } from "@/app/profile/actions";
 import type { RememberedItem } from "@/lib/core/preferences";
+import { parseRoughBalance } from "@/lib/points/balance";
 import { REMEMBERED_LABELS, type Remembered } from "@/lib/profile/preferences";
 import { buttonClass, inputClass } from "@/components/ui";
 import { AirportsField, ChoiceField, Chip, CountryField, Label, StatusLine, TagsField, TextField, type Status } from "@/components/profile-fields";
@@ -82,11 +83,6 @@ export function ProfileForm({ initial, next, welcome, remembered, appName }: { i
           onSave={(v) => save("phone", v)} autoComplete="tel" />
         <ChoiceField label="Budget comfort" options={BUDGET_OPTIONS} value={initial.budgetComfort} status={status("budget_comfort")}
           onSave={(v) => save("budget_comfort", v)} />
-      </Section>
-
-      <Section title="Points and cards" note="Only you see these. Names and balances only, never account or card numbers.">
-        <LoyaltyField initial={initial.loyalty} status={status("loyalty")} save={save} />
-        <CardsField initial={initial.cards.map((c) => c.product)} status={status("cards")} save={save} />
       </Section>
 
       {next ? (
@@ -159,6 +155,28 @@ function BirthdayField(props: {
   );
 }
 
+/**
+ * My cards and programs (PR E): picked from curated lists, with rough
+ * balances. Private to the person, set here only (never by text), and used
+ * for points suggestions on every trip.
+ */
+function CardsAndPrograms({ initial, status, save }: {
+  initial: MyProfile;
+  status: (f: string) => Status;
+  save: (f: string, v: unknown, a?: () => Promise<SaveResult>) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border border-line p-4" role="group" aria-label="Your cards and programs">
+      <div>
+        <h3 className="font-semibold">Your cards and programs</h3>
+        <p className="text-sm text-muted">Only you see these, never your group. Names and rough balances only, never card or account numbers or logins. Used to suggest points or cash on every trip.</p>
+      </div>
+      <LoyaltyField initial={initial.loyalty} status={status("loyalty")} save={save} />
+      <CardsField initial={initial.cards.map((c) => c.product)} status={status("cards")} save={save} />
+    </div>
+  );
+}
+
 function LoyaltyField({ initial, status, save }: {
   initial: MyProfile["loyalty"];
   status: Status;
@@ -167,38 +185,74 @@ function LoyaltyField({ initial, status, save }: {
   const [items, setItems] = useState(initial);
   const [program, setProgram] = useState("");
   const [balance, setBalance] = useState("");
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const taken = new Set(items.map((i) => i.program));
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor="loyalty-program">Loyalty programs</Label>
+      <Label htmlFor="loyalty-program">Points and miles programs</Label>
       {items.length ? (
         <ul className="flex flex-col gap-1 text-sm">
           {items.map((i) => (
-            <li key={i.id} className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2">
-              <span>{i.program}: {i.balance.toLocaleString("en-US")}</span>
-              <button type="button" className="text-muted underline" onClick={() => {
-                setItems(items.filter((x) => x.id !== i.id));
-                save("loyalty", null, () => removeLoyaltyAction(i.id));
-              }}>
-                Remove
-              </button>
+            <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2" aria-label={i.program}>
+              {editing?.id === i.id ? (
+                <form className="flex flex-1 flex-wrap items-center gap-2" onSubmit={(e) => {
+                  e.preventDefault();
+                  const text = editing.text;
+                  setEditing(null);
+                  save("loyalty", null, async () => {
+                    const r = await updateLoyaltyAction(i.id, text);
+                    if (r.ok) setItems((list) => list.map((x) => (x.id === i.id ? { ...x, balance: parseRoughBalance(text) ?? x.balance } : x)));
+                    setError(r.ok ? null : r.error);
+                    return r;
+                  });
+                }}>
+                  <span className="font-medium">{i.program}</span>
+                  <input aria-label={`New balance for ${i.program}`} autoFocus value={editing.text} className={`${inputClass} w-40`}
+                    onChange={(e) => setEditing({ id: i.id, text: e.target.value })} />
+                  <button type="submit" className="font-medium underline">Save</button>
+                  <button type="button" className="text-muted underline" onClick={() => setEditing(null)}>Cancel</button>
+                </form>
+              ) : (
+                <>
+                  <span>{i.program}: about {i.balance.toLocaleString("en-US")}</span>
+                  <span className="flex gap-3">
+                    <button type="button" className="font-medium underline-offset-2 hover:underline" aria-label={`Edit ${i.program}`}
+                      onClick={() => setEditing({ id: i.id, text: i.balance.toLocaleString("en-US") })}>
+                      Edit
+                    </button>
+                    <button type="button" className="font-medium text-warn underline-offset-2 hover:underline" aria-label={`Delete ${i.program}`} onClick={() => {
+                      setItems(items.filter((x) => x.id !== i.id));
+                      save("loyalty", null, () => removeLoyaltyAction(i.id));
+                    }}>
+                      Delete
+                    </button>
+                  </span>
+                </>
+              )}
             </li>
           ))}
         </ul>
       ) : null}
-      <div className="grid grid-cols-[1.6fr_1fr_auto] gap-2">
-        <input id="loyalty-program" list="program-list" placeholder="Program" value={program} maxLength={80}
-          className={inputClass} onChange={(e) => setProgram(e.target.value)} />
-        <input aria-label="Points balance" inputMode="numeric" placeholder="Points" value={balance}
-          className={inputClass} onChange={(e) => setBalance(e.target.value.replace(/[^\d]/g, ""))} />
-        <button type="button" className="rounded-xl border border-line px-3 text-sm font-medium"
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1.6fr_1fr_auto]">
+        <select id="loyalty-program" value={program} className={`${inputClass} appearance-none`} onChange={(e) => setProgram(e.target.value)}>
+          <option value="">Pick a program</option>
+          {LOYALTY_PROGRAMS.filter((p) => !taken.has(p)).map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+        <input aria-label="Rough balance" placeholder='Rough balance, like "about 80,000"' value={balance}
+          className={inputClass} onChange={(e) => setBalance(e.target.value)} />
+        <button type="button" className="rounded-xl border border-line px-3 py-2 text-sm font-medium"
           onClick={() => {
-            if (!program.trim() || !balance) return;
-            const temp = { id: `new-${Date.now()}`, program: program.trim(), balance: Number(balance) };
+            const n = parseRoughBalance(balance);
+            if (!program) return setError("Pick a program.");
+            if (n === null) return setError('Enter a rough balance, like "about 80,000".');
+            setError(null);
+            const temp = { id: `new-${Date.now()}`, program, balance: n };
             setItems([...items, temp]);
             setProgram("");
             setBalance("");
             save("loyalty", null, async () => {
-              const result = await addLoyaltyAction(temp.program, temp.balance);
+              const result = await addLoyaltyAction(temp.program, balance);
               if (result.ok && result.id) setItems((list) => list.map((x) => (x.id === temp.id ? { ...x, id: result.id! } : x)));
               if (!result.ok) setItems((list) => list.filter((x) => x.id !== temp.id));
               return result;
@@ -207,9 +261,7 @@ function LoyaltyField({ initial, status, save }: {
           Add
         </button>
       </div>
-      <datalist id="program-list">
-        {LOYALTY_PROGRAMS.map((p) => <option key={p} value={p} />)}
-      </datalist>
+      {error ? <p role="alert" className="text-sm text-warn">{error}</p> : null}
       <StatusLine status={status} />
     </div>
   );
@@ -221,33 +273,36 @@ function CardsField({ initial, status, save }: {
   save: (f: string, v: unknown, a?: () => Promise<SaveResult>) => void;
 }) {
   const [held, setHeld] = useState(initial);
-  const [other, setOther] = useState("");
   const toggle = (product: string) => {
     const has = held.includes(product);
     setHeld(has ? held.filter((p) => p !== product) : [...held, product]);
     save("cards", null, () => setCardAction(product, !has));
   };
+  // Cards saved before the curated list: shown so they can be deleted.
   const extras = held.filter((h) => !(CARDS as readonly string[]).includes(h));
   return (
     <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-sm font-medium">Cards you have</legend>
+      <legend className="mb-1.5 text-sm font-medium">Credit cards you have</legend>
       <div className="flex flex-wrap gap-2">
-        {[...CARDS, ...extras].map((c) => (
+        {CARDS.map((c) => (
           <Chip key={c} active={held.includes(c)} onClick={() => toggle(c)}>{c}</Chip>
         ))}
       </div>
-      <div className="mt-1 flex gap-2">
-        <input aria-label="Other card name" placeholder="Other card (name only)" value={other} maxLength={80}
-          className={inputClass} onChange={(e) => setOther(e.target.value)} />
-        <button type="button" className="shrink-0 rounded-xl border border-line px-4 text-sm font-medium"
-          onClick={() => { if (other.trim() && !held.includes(other.trim())) toggle(other.trim()); setOther(""); }}>
-          Add
-        </button>
-      </div>
+      {extras.length ? (
+        <ul className="mt-1 flex flex-col gap-1 text-sm">
+          {extras.map((c) => (
+            <li key={c} className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2">
+              <span>{c}</span>
+              <button type="button" className="font-medium text-warn" aria-label={`Delete ${c}`} onClick={() => toggle(c)}>Delete</button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <StatusLine status={status} />
     </fieldset>
   );
 }
+
 
 /**
  * Preference memory (PR C): what the app reuses on your next trip, each with
@@ -311,7 +366,7 @@ function RememberedSection(props: {
     );
   }
   return (
-    <Section title={`What ${props.appName} remembers`} note="Used on your next trip so nobody asks twice. Your group sees these. Change or delete any of them here.">
+    <Section title={`What ${props.appName} remembers`} note="Used on your next trip so nobody asks twice. Your group sees the first four; your cards and programs are only for you. Change or delete any of them here.">
       {item("home_airports", <AirportsField initial={vals.home_airports} status={status("home_airports")}
         onSave={(v) => { setVals((s) => ({ ...s, home_airports: v })); save("home_airports", v); }} />)}
       {item("dietary", (
@@ -326,6 +381,7 @@ function RememberedSection(props: {
         onSave={(v) => { setVals((s) => ({ ...s, activities: v })); save("activities", v); }} />)}
       {item("rooming", <ChoiceField label="How you like to sleep" options={ROOMING_OPTIONS} value={vals.rooming} status={status("rooming")}
         onSave={(v) => { setVals((s) => ({ ...s, rooming: v })); save("rooming", v); }} />)}
+      <CardsAndPrograms initial={initial} status={status} save={save} />
     </Section>
   );
 }

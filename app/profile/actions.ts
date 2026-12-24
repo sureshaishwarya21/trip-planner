@@ -4,6 +4,7 @@ import { getActor } from "@/lib/auth/session";
 import { CoreError } from "@/lib/core/actor";
 import { addLoyalty, removeLoyalty, saveProfileField, setCard, setMyTimeZone } from "@/lib/core/profiles";
 import { forgetPreference } from "@/lib/core/preferences";
+import { updateLoyaltyBalance } from "@/lib/core/points";
 
 export type SaveResult = { ok: true; complete?: boolean; id?: string } | { ok: false; error: string };
 
@@ -21,7 +22,14 @@ export async function saveField(field: string, value: unknown): Promise<SaveResu
   return run(async (actor) => ({ ok: true, ...(await saveProfileField(actor, field, value)) }));
 }
 
-export async function addLoyaltyAction(program: string, balance: number): Promise<SaveResult> {
+export async function updateLoyaltyAction(id: string, balance: string): Promise<SaveResult> {
+  return run(async (actor) => {
+    await updateLoyaltyBalance(actor, id, balance);
+    return { ok: true };
+  });
+}
+
+export async function addLoyaltyAction(program: string, balance: number | string): Promise<SaveResult> {
   return run(async (actor) => {
     return { ok: true, id: await addLoyalty(actor, program, balance) };
   });

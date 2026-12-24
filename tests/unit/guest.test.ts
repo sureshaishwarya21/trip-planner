@@ -117,7 +117,7 @@ describe("guest planner turn", () => {
     // Guest honesty (PM, Dec 22): the reply always says nothing is sent before sign-in.
     expect(r.text).toBe("Sign in to invite them. Nothing is sent to anyone until you sign in. Signing in is free, and your plan comes with you.");
     // No tool a guest has can contact anyone or reach a trip.
-    expect(seen[0].tools.map((t) => t.name).sort()).toEqual(["add_people", "compare_listings", "flight_links", "get_weather", "remove_person", "sign_in_to_continue", "stay_links", "update_draft"]);
+    expect(seen[0].tools.map((t) => t.name).sort()).toEqual(["add_people", "compare_listings", "flight_links", "get_weather", "points_advice", "remove_person", "sign_in_to_continue", "stay_links", "update_draft"]);
   });
 
   it("answers a booking request with prefilled searches from the draft, and lays out pasted listings", async () => {

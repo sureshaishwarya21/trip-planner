@@ -1,3 +1,4 @@
+import { isCuratedCard, isCuratedProgram, roughBalance } from "@/lib/core/points";
 import { type Actor, CoreError, fromDbError } from "@/lib/core/actor";
 import {
   FIELD_SCHEMAS,
@@ -97,8 +98,9 @@ export async function saveProfileField(actor: Actor, field: string, value: unkno
   return { complete: await isMyProfileComplete(actor) };
 }
 
-export async function addLoyalty(actor: Actor, program: string, balance: number): Promise<string> {
-  const parsed = loyaltySchema.safeParse({ program, balance });
+export async function addLoyalty(actor: Actor, program: string, balance: number | string): Promise<string> {
+  if (!isCuratedProgram(program.trim())) throw new CoreError("invalid", "Pick a program from the list.");
+  const parsed = loyaltySchema.safeParse({ program, balance: roughBalance(balance) });
   if (!parsed.success) throw new CoreError("invalid", parsed.error.issues[0]?.message ?? "Check this entry.");
   const { data, error } = await actor.db
     .from("loyalty_accounts")
@@ -117,6 +119,8 @@ export async function removeLoyalty(actor: Actor, id: string): Promise<void> {
 export async function setCard(actor: Actor, product: string, held: boolean): Promise<void> {
   const parsed = cardSchema.safeParse(product);
   if (!parsed.success) throw new CoreError("invalid", parsed.error.issues[0]?.message ?? "Check this card.");
+  // New cards come from the curated list; one saved before the list can still be removed.
+  if (held && !isCuratedCard(parsed.data)) throw new CoreError("invalid", "Pick a card from the list.");
   const { error } = held
     ? await actor.db
         .from("cards_held")
