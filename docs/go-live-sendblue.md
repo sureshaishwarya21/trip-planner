@@ -68,7 +68,7 @@ Open the Anthropic Console > Usage (or Cost), and look at today's total. Divide 
 - **Worth stopping for:** more than 50 cents for one person's setup, or a total that keeps rising while nobody is texting. Send me the numbers before posting the real intro.
 
 The limits that protect the $10 cap:
-- The app stops agent replies when the month's recorded spend reaches $8, which leaves room under the console's $10 limit. Each person gets at most 60 replies a day, and the group at most 600.
+- The app stops agent replies when the month's recorded spend reaches $8, which leaves room under the console's $10 limit. Each person gets at most 200 replies a day; there is no separate cap for the group.
 - When the monthly limit is hit, friends get "Quorum is taking a break for the rest of the month. Your organizer knows. You can still use the web pages in the meantime." You get a heads-up too, and the web pages keep working.
 - Spend resets on the 1st of each month (UTC), so onboarding (Jan 8 to 15) and the trip itself (Jan 29 to 31) share January's $10.
 
