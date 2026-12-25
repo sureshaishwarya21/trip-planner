@@ -1,179 +1,972 @@
 {
   "version": 1,
-  "updated": "2026-12-24",
-  "about": "Hand-maintained estimates for the points coach (docs/specs/points-coach.md). Every number is an estimate, shown as one. Each entry names the public page it should match and the date someone last checked it there; null means not yet checked. The monthly learning note lists entries never checked or checked more than 90 days ago. To check an entry: open its source, compare, fix the entry if needed, and set last_checked to today.",
+  "updated": "2026-12-25",
+  "about": "Hand-maintained estimates for the points coach (docs/specs/points-coach.md). Every number is an estimate, shown as one. Each entry names the public page it should match and the date someone last checked it there; null means not yet checked. The monthly learning note lists entries never checked or checked more than 90 days ago. To check an entry: open its source, compare, fix the entry if needed, and set last_checked to today. check_note says what the Dec 25 check found for each entry; entries marked DISAGREES or BROKEN SOURCE need a look before their numbers change.",
   "currencies": [
     {
       "id": "chase_ur",
       "name": "Chase Ultimate Rewards",
-      "cards": ["Chase Sapphire Reserve", "Chase Sapphire Preferred", "Chase Ink Business Preferred", "Chase Freedom Unlimited", "Chase Freedom Flex"],
-      "transfer_cards": ["Chase Sapphire Reserve", "Chase Sapphire Preferred", "Chase Ink Business Preferred"],
+      "cards": [
+        "Chase Sapphire Reserve",
+        "Chase Sapphire Preferred",
+        "Chase Ink Business Preferred",
+        "Chase Freedom Unlimited",
+        "Chase Freedom Flex"
+      ],
+      "transfer_cards": [
+        "Chase Sapphire Reserve",
+        "Chase Sapphire Preferred",
+        "Chase Ink Business Preferred"
+      ],
       "card_note": "Freedom cards earn Ultimate Rewards but transfer to partners only when combined with a Sapphire or Ink Preferred account.",
       "partners": [
-        { "program": "United MileagePlus", "ratio": [1, 1] },
-        { "program": "Southwest Rapid Rewards", "ratio": [1, 1] },
-        { "program": "JetBlue TrueBlue", "ratio": [1, 1] },
-        { "program": "Air Canada Aeroplan", "ratio": [1, 1] },
-        { "program": "British Airways Executive Club", "ratio": [1, 1] },
-        { "program": "Flying Blue", "ratio": [1, 1] },
-        { "program": "World of Hyatt", "ratio": [1, 1] },
-        { "program": "Marriott Bonvoy", "ratio": [1, 1] },
-        { "program": "IHG One Rewards", "ratio": [1, 1] }
+        {
+          "program": "United MileagePlus",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Southwest Rapid Rewards",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "JetBlue TrueBlue",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Air Canada Aeroplan",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "British Airways Executive Club",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Flying Blue",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "World of Hyatt",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Marriott Bonvoy",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "IHG One Rewards",
+          "ratio": [
+            1,
+            1
+          ]
+        }
       ],
       "value_cents": 1.5,
       "source": "https://www.chase.com/personal/credit-cards/ultimate-rewards",
-      "last_checked": null
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: Chase's public pages say points transfer to airline and hotel partners but don't list them or their ratios."
     },
     {
       "id": "amex_mr",
       "name": "Amex Membership Rewards",
-      "cards": ["Amex Platinum", "Amex Gold", "Amex Green"],
-      "transfer_cards": ["Amex Platinum", "Amex Gold", "Amex Green"],
+      "cards": [
+        "Amex Platinum",
+        "Amex Gold",
+        "Amex Green"
+      ],
+      "transfer_cards": [
+        "Amex Platinum",
+        "Amex Gold",
+        "Amex Green"
+      ],
       "partners": [
-        { "program": "Delta SkyMiles", "ratio": [1, 1] },
-        { "program": "JetBlue TrueBlue", "ratio": [250, 200] },
-        { "program": "Air Canada Aeroplan", "ratio": [1, 1] },
-        { "program": "British Airways Executive Club", "ratio": [1, 1] },
-        { "program": "Flying Blue", "ratio": [1, 1] },
-        { "program": "Hilton Honors", "ratio": [1, 2] },
-        { "program": "Marriott Bonvoy", "ratio": [1, 1] },
-        { "program": "Choice Privileges", "ratio": [1, 1] }
+        {
+          "program": "Delta SkyMiles",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "JetBlue TrueBlue",
+          "ratio": [
+            250,
+            200
+          ]
+        },
+        {
+          "program": "Air Canada Aeroplan",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "British Airways Executive Club",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Flying Blue",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Hilton Honors",
+          "ratio": [
+            1,
+            2
+          ]
+        },
+        {
+          "program": "Marriott Bonvoy",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Choice Privileges",
+          "ratio": [
+            1,
+            1
+          ]
+        }
       ],
       "value_cents": 1.5,
       "source": "https://global.americanexpress.com/rewards/transfer",
-      "last_checked": null
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the transfer page loads its partner list only after sign-in."
     },
     {
       "id": "capital_one",
       "name": "Capital One Miles",
-      "cards": ["Capital One Venture X", "Capital One Venture"],
-      "transfer_cards": ["Capital One Venture X", "Capital One Venture"],
+      "cards": [
+        "Capital One Venture X",
+        "Capital One Venture"
+      ],
+      "transfer_cards": [
+        "Capital One Venture X",
+        "Capital One Venture"
+      ],
       "partners": [
-        { "program": "JetBlue TrueBlue", "ratio": [5, 3] },
-        { "program": "Air Canada Aeroplan", "ratio": [1, 1] },
-        { "program": "British Airways Executive Club", "ratio": [1, 1] },
-        { "program": "Flying Blue", "ratio": [1, 1] },
-        { "program": "Wyndham Rewards", "ratio": [1, 1] },
-        { "program": "Choice Privileges", "ratio": [1, 1] }
+        {
+          "program": "JetBlue TrueBlue",
+          "ratio": [
+            5,
+            3
+          ]
+        },
+        {
+          "program": "Air Canada Aeroplan",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "British Airways Executive Club",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Flying Blue",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Wyndham Rewards",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Choice Privileges",
+          "ratio": [
+            1,
+            1
+          ]
+        }
       ],
       "value_cents": 1.5,
-      "source": "https://www.capitalone.com/credit-cards/benefits/travel-transfer-partners/",
-      "last_checked": null
+      "source": "https://www.capitalone.com/learn-grow/money-management/venture-miles-transfer-partnerships/",
+      "last_checked": "2026-12-25",
+      "check_note": "Capital One's guide (Nov 2, 2026) confirms JetBlue 5:3, Aeroplan, British Airways and Flying Blue 1:1, Choice and Wyndham 1:1."
     },
     {
       "id": "citi_ty",
       "name": "Citi ThankYou",
-      "cards": ["Citi Strata Premier", "Citi Double Cash"],
-      "transfer_cards": ["Citi Strata Premier"],
+      "cards": [
+        "Citi Strata Premier",
+        "Citi Double Cash"
+      ],
+      "transfer_cards": [
+        "Citi Strata Premier"
+      ],
       "card_note": "Double Cash earns ThankYou points that transfer to partners only when combined with a Strata Premier account.",
       "partners": [
-        { "program": "American AAdvantage", "ratio": [1, 1] },
-        { "program": "JetBlue TrueBlue", "ratio": [1, 1] },
-        { "program": "Flying Blue", "ratio": [1, 1] },
-        { "program": "Wyndham Rewards", "ratio": [1, 1] },
-        { "program": "Choice Privileges", "ratio": [1, 2] }
+        {
+          "program": "American AAdvantage",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "JetBlue TrueBlue",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Flying Blue",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Wyndham Rewards",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Choice Privileges",
+          "ratio": [
+            1,
+            2
+          ]
+        }
       ],
       "value_cents": 1.4,
-      "source": "https://www.thankyou.com/",
-      "last_checked": null
+      "source": "https://www.citi.com/credit-cards/citi-strata-premier-credit-card",
+      "last_checked": null,
+      "check_note": "Partly checked Dec 25: Citi's Strata Premier page confirms American, JetBlue and Choice as partners. It doesn't show ratios or name Flying Blue or Wyndham; thankyou.com needs scripts we couldn't run."
     },
     {
       "id": "bilt",
       "name": "Bilt Rewards",
-      "cards": ["Bilt Mastercard"],
-      "transfer_cards": ["Bilt Mastercard"],
+      "cards": [
+        "Bilt Mastercard"
+      ],
+      "transfer_cards": [
+        "Bilt Mastercard"
+      ],
       "partners": [
-        { "program": "United MileagePlus", "ratio": [1, 1] },
-        { "program": "American AAdvantage", "ratio": [1, 1] },
-        { "program": "Alaska Mileage Plan", "ratio": [1, 1] },
-        { "program": "Air Canada Aeroplan", "ratio": [1, 1] },
-        { "program": "British Airways Executive Club", "ratio": [1, 1] },
-        { "program": "Flying Blue", "ratio": [1, 1] },
-        { "program": "World of Hyatt", "ratio": [1, 1] },
-        { "program": "Hilton Honors", "ratio": [1, 1] },
-        { "program": "Marriott Bonvoy", "ratio": [1, 1] },
-        { "program": "IHG One Rewards", "ratio": [1, 1] }
+        {
+          "program": "United MileagePlus",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "American AAdvantage",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Alaska Mileage Plan",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Air Canada Aeroplan",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "British Airways Executive Club",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Flying Blue",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "World of Hyatt",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Hilton Honors",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Marriott Bonvoy",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "IHG One Rewards",
+          "ratio": [
+            1,
+            1
+          ]
+        }
       ],
       "value_cents": 1.5,
-      "source": "https://www.biltrewards.com/",
-      "last_checked": null
+      "source": "https://www.bilt.com/",
+      "last_checked": null,
+      "check_note": "DISAGREES: Bilt's partner list on Dec 25 doesn't include American AAdvantage, which we list. It does list Southwest, JetBlue and Wyndham, which we don't. Ratios aren't shown on the page."
     }
   ],
   "cobrand_cards": [
-    { "card": "Delta SkyMiles Gold", "program": "Delta SkyMiles" },
-    { "card": "Delta SkyMiles Platinum", "program": "Delta SkyMiles" },
-    { "card": "Delta SkyMiles Reserve", "program": "Delta SkyMiles" },
-    { "card": "United Explorer", "program": "United MileagePlus" },
-    { "card": "United Quest", "program": "United MileagePlus" },
-    { "card": "Southwest Rapid Rewards Plus", "program": "Southwest Rapid Rewards" },
-    { "card": "Southwest Rapid Rewards Priority", "program": "Southwest Rapid Rewards" },
-    { "card": "Alaska Airlines Visa", "program": "Alaska Mileage Plan" },
-    { "card": "JetBlue Plus", "program": "JetBlue TrueBlue" },
-    { "card": "Marriott Bonvoy Boundless", "program": "Marriott Bonvoy" },
-    { "card": "Marriott Bonvoy Brilliant", "program": "Marriott Bonvoy" },
-    { "card": "Hilton Honors Surpass", "program": "Hilton Honors" },
-    { "card": "Hilton Honors Aspire", "program": "Hilton Honors" },
-    { "card": "World of Hyatt", "program": "World of Hyatt" },
-    { "card": "IHG One Rewards Premier", "program": "IHG One Rewards" }
+    {
+      "card": "Delta SkyMiles Gold",
+      "program": "Delta SkyMiles"
+    },
+    {
+      "card": "Delta SkyMiles Platinum",
+      "program": "Delta SkyMiles"
+    },
+    {
+      "card": "Delta SkyMiles Reserve",
+      "program": "Delta SkyMiles"
+    },
+    {
+      "card": "United Explorer",
+      "program": "United MileagePlus"
+    },
+    {
+      "card": "United Quest",
+      "program": "United MileagePlus"
+    },
+    {
+      "card": "Southwest Rapid Rewards Plus",
+      "program": "Southwest Rapid Rewards"
+    },
+    {
+      "card": "Southwest Rapid Rewards Priority",
+      "program": "Southwest Rapid Rewards"
+    },
+    {
+      "card": "Alaska Airlines Visa",
+      "program": "Alaska Mileage Plan"
+    },
+    {
+      "card": "JetBlue Plus",
+      "program": "JetBlue TrueBlue"
+    },
+    {
+      "card": "Marriott Bonvoy Boundless",
+      "program": "Marriott Bonvoy"
+    },
+    {
+      "card": "Marriott Bonvoy Brilliant",
+      "program": "Marriott Bonvoy"
+    },
+    {
+      "card": "Hilton Honors Surpass",
+      "program": "Hilton Honors"
+    },
+    {
+      "card": "Hilton Honors Aspire",
+      "program": "Hilton Honors"
+    },
+    {
+      "card": "World of Hyatt",
+      "program": "World of Hyatt"
+    },
+    {
+      "card": "IHG One Rewards Premier",
+      "program": "IHG One Rewards"
+    }
   ],
   "programs": [
-    { "name": "United MileagePlus", "kind": "airline", "value_cents": 1.2, "award_search": "https://www.united.com/en/us", "source": "https://www.united.com/en/us/fly/mileageplus/awards.html", "last_checked": null },
-    { "name": "Delta SkyMiles", "kind": "airline", "value_cents": 1.1, "award_search": "https://www.delta.com/flight-search/book-a-flight", "source": "https://www.delta.com/us/en/skymiles/how-to-use-miles/overview", "last_checked": null },
-    { "name": "American AAdvantage", "kind": "airline", "value_cents": 1.3, "award_search": "https://www.aa.com/booking/find-flights", "source": "https://www.aa.com/i18n/aadvantage-program/miles/redeem/award-travel/flight-award-chart.jsp", "last_checked": null },
-    { "name": "Alaska Mileage Plan", "kind": "airline", "value_cents": 1.3, "award_search": "https://www.alaskaair.com/search", "source": "https://www.alaskaair.com/content/mileage-plan/use-miles/award-charts", "note": "Alaska renamed its program Atmos Rewards in 2025; the profile list still says Mileage Plan.", "last_checked": null },
-    { "name": "Southwest Rapid Rewards", "kind": "airline", "value_cents": 1.3, "fare_based": true, "award_search": "https://www.southwest.com/air/booking/", "source": "https://www.southwest.com/rapidrewards/", "last_checked": null },
-    { "name": "JetBlue TrueBlue", "kind": "airline", "value_cents": 1.3, "fare_based": true, "award_search": "https://www.jetblue.com/booking/flights", "source": "https://www.jetblue.com/trueblue", "last_checked": null },
-    { "name": "Air Canada Aeroplan", "kind": "airline", "value_cents": 1.4, "award_search": "https://www.aircanada.com/aeroplan/redeem/", "source": "https://www.aircanada.com/aeroplan/redeem/flight-reward-chart", "last_checked": null },
-    { "name": "British Airways Executive Club", "kind": "airline", "value_cents": 1.3, "award_search": "https://www.britishairways.com/travel/redeem/execclub/", "source": "https://www.britishairways.com/en-us/executive-club/spending-avios/reward-flight-prices", "last_checked": null },
-    { "name": "Flying Blue", "kind": "airline", "value_cents": 1.3, "award_search": "https://wwws.airfrance.us/search/", "source": "https://wwws.airfrance.us/information/flyingblue/", "last_checked": null },
-    { "name": "World of Hyatt", "kind": "hotel", "chain": "hyatt", "value_cents": 1.7, "award_search": "https://www.hyatt.com/", "source": "https://world.hyatt.com/content/gp/en/awards/free-nights-upgrades.html", "last_checked": null },
-    { "name": "Marriott Bonvoy", "kind": "hotel", "chain": "marriott", "value_cents": 0.7, "award_search": "https://www.marriott.com/", "source": "https://www.marriott.com/loyalty/redeem/hotel.mi", "last_checked": null },
-    { "name": "Hilton Honors", "kind": "hotel", "chain": "hilton", "value_cents": 0.5, "award_search": "https://www.hilton.com/en/", "source": "https://www.hilton.com/en/hilton-honors/points/", "last_checked": null },
-    { "name": "IHG One Rewards", "kind": "hotel", "chain": "ihg", "value_cents": 0.5, "award_search": "https://www.ihg.com/", "source": "https://www.ihg.com/onerewards/content/us/en/redeem", "last_checked": null },
-    { "name": "Wyndham Rewards", "kind": "hotel", "chain": "wyndham", "value_cents": 0.8, "award_search": "https://www.wyndhamhotels.com/", "source": "https://www.wyndhamhotels.com/wyndham-rewards/redeem", "last_checked": null },
-    { "name": "Choice Privileges", "kind": "hotel", "chain": "choice", "value_cents": 0.6, "award_search": "https://www.choicehotels.com/", "source": "https://www.choicehotels.com/choice-privileges/redeem-points", "last_checked": null }
+    {
+      "name": "United MileagePlus",
+      "kind": "airline",
+      "value_cents": 1.2,
+      "award_search": "https://www.united.com/en/us",
+      "source": "https://www.united.com/en/us/fly/mileageplus/awards.html",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site didn't answer (timeouts and 502s)."
+    },
+    {
+      "name": "Delta SkyMiles",
+      "kind": "airline",
+      "value_cents": 1.1,
+      "award_search": "https://www.delta.com/flight-search/book-a-flight",
+      "source": "https://www.delta.com/us/en/skymiles/how-to-use-miles/overview",
+      "last_checked": "2026-12-25",
+      "check_note": "Delta's page confirms award travel with no published chart (prices vary); its flight search page loads."
+    },
+    {
+      "name": "American AAdvantage",
+      "kind": "airline",
+      "value_cents": 1.3,
+      "award_search": "https://www.aa.com/booking/find-flights",
+      "source": "https://www.aa.com/i18n/aadvantage-program/miles/redeem/award-travel/flight-award-chart.jsp",
+      "last_checked": null,
+      "check_note": "BROKEN SOURCE: the award chart link now shows American's page-not-found. The booking page refused automated access."
+    },
+    {
+      "name": "Alaska Mileage Plan",
+      "kind": "airline",
+      "value_cents": 1.3,
+      "award_search": "https://www.alaskaair.com/search",
+      "source": "https://www.alaskaair.com/atmosrewards/content/use-points/award-charts",
+      "note": "Alaska renamed its program Atmos Rewards in 2025; the profile list still says Mileage Plan.",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the old award chart link now redirects to Atmos Rewards' chart, which loads only with scripts and refused our browser. The search page loads."
+    },
+    {
+      "name": "Southwest Rapid Rewards",
+      "kind": "airline",
+      "value_cents": 1.3,
+      "fare_based": true,
+      "award_search": "https://www.southwest.com/air/booking/",
+      "source": "https://www.southwest.com/rapid-rewards/",
+      "last_checked": "2026-12-25",
+      "check_note": "Southwest's page confirms points for any seat with no blackout dates (fare-based); its booking page loads."
+    },
+    {
+      "name": "JetBlue TrueBlue",
+      "kind": "airline",
+      "value_cents": 1.3,
+      "fare_based": true,
+      "award_search": "https://www.jetblue.com/booking/flights",
+      "source": "https://www.jetblue.com/trueblue",
+      "last_checked": null,
+      "check_note": "BROKEN SOURCE: the TrueBlue link now goes to JetBlue's not-found page."
+    },
+    {
+      "name": "Air Canada Aeroplan",
+      "kind": "airline",
+      "value_cents": 1.4,
+      "award_search": "https://www.aircanada.com/aeroplan/redeem/",
+      "source": "https://www.aircanada.com/aeroplan/redeem/flight-reward-chart",
+      "last_checked": null,
+      "check_note": "BROKEN SOURCE: the flight reward chart link now goes to Aeroplan's 404 page."
+    },
+    {
+      "name": "British Airways Executive Club",
+      "kind": "airline",
+      "value_cents": 1.3,
+      "award_search": "https://www.britishairways.com/travel/redeem/execclub/",
+      "source": "https://www.britishairways.com/en-us/executive-club/spending-avios/reward-flight-prices",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the reward flight prices page loads only with scripts, and showed almost nothing to our browser."
+    },
+    {
+      "name": "Flying Blue",
+      "kind": "airline",
+      "value_cents": 1.3,
+      "award_search": "https://wwws.airfrance.us/search/",
+      "source": "https://wwws.airfrance.us/information/flyingblue/",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site didn't answer (timeouts and 502s)."
+    },
+    {
+      "name": "World of Hyatt",
+      "kind": "hotel",
+      "chain": "hyatt",
+      "value_cents": 1.7,
+      "award_search": "https://www.hyatt.com/",
+      "source": "https://world.hyatt.com/content/gp/en/awards/free-nights-upgrades.html",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site blocked automated access (403). We didn't try to get around it."
+    },
+    {
+      "name": "Marriott Bonvoy",
+      "kind": "hotel",
+      "chain": "marriott",
+      "value_cents": 0.7,
+      "award_search": "https://www.marriott.com/",
+      "source": "https://www.marriott.com/loyalty/redeem.mi",
+      "last_checked": "2026-12-25",
+      "check_note": "Marriott's redeem page confirms free nights from 12,000 points and Stay 5, Pay 4."
+    },
+    {
+      "name": "Hilton Honors",
+      "kind": "hotel",
+      "chain": "hilton",
+      "value_cents": 0.5,
+      "award_search": "https://www.hilton.com/en/",
+      "source": "https://www.hilton.com/en/hilton-honors/points/",
+      "last_checked": "2026-12-25",
+      "check_note": "Hilton's points page confirms free nights with points or points and money, no blackout dates."
+    },
+    {
+      "name": "IHG One Rewards",
+      "kind": "hotel",
+      "chain": "ihg",
+      "value_cents": 0.5,
+      "award_search": "https://www.ihg.com/",
+      "source": "https://www.ihg.com/onerewards/content/us/en/redeem",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site blocked automated access (403). We didn't try to get around it."
+    },
+    {
+      "name": "Wyndham Rewards",
+      "kind": "hotel",
+      "chain": "wyndham",
+      "value_cents": 0.8,
+      "award_search": "https://www.wyndhamhotels.com/",
+      "source": "https://www.wyndhamhotels.com/wyndham-rewards/redeem",
+      "last_checked": "2026-12-25",
+      "check_note": "Wyndham's page confirms free nights at 5,000, 15,000, 30,000 or 45,000 points per bedroom."
+    },
+    {
+      "name": "Choice Privileges",
+      "kind": "hotel",
+      "chain": "choice",
+      "value_cents": 0.6,
+      "award_search": "https://www.choicehotels.com/",
+      "source": "https://www.choicehotels.com/choice-privileges/redeem-points",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site blocked automated access (403). We didn't try to get around it."
+    }
   ],
   "values_source": "Cents-per-point values are our own conservative estimates, set below published monthly valuations such as https://thepointsguy.com/loyalty-programs/monthly-valuations/ .",
   "flight_awards": [
-    { "program": "United MileagePlus", "route": "us-us", "one_way": [7500, 35000], "source": "https://www.united.com/en/us/fly/mileageplus/awards.html", "last_checked": null },
-    { "program": "United MileagePlus", "route": "us-hawaii", "one_way": [15000, 45000], "source": "https://www.united.com/en/us/fly/mileageplus/awards.html", "last_checked": null },
-    { "program": "United MileagePlus", "route": "us-mexico_caribbean", "one_way": [15000, 40000], "source": "https://www.united.com/en/us/fly/mileageplus/awards.html", "last_checked": null },
-    { "program": "United MileagePlus", "route": "us-europe", "one_way": [30000, 80000], "source": "https://www.united.com/en/us/fly/mileageplus/awards.html", "last_checked": null },
-    { "program": "Delta SkyMiles", "route": "us-us", "one_way": [7000, 40000], "source": "https://www.delta.com/us/en/skymiles/how-to-use-miles/overview", "last_checked": null },
-    { "program": "Delta SkyMiles", "route": "us-hawaii", "one_way": [15000, 50000], "source": "https://www.delta.com/us/en/skymiles/how-to-use-miles/overview", "last_checked": null },
-    { "program": "Delta SkyMiles", "route": "us-mexico_caribbean", "one_way": [12000, 40000], "source": "https://www.delta.com/us/en/skymiles/how-to-use-miles/overview", "last_checked": null },
-    { "program": "Delta SkyMiles", "route": "us-europe", "one_way": [25000, 90000], "source": "https://www.delta.com/us/en/skymiles/how-to-use-miles/overview", "last_checked": null },
-    { "program": "American AAdvantage", "route": "us-us", "one_way": [7500, 30000], "source": "https://www.aa.com/i18n/aadvantage-program/miles/redeem/award-travel/flight-award-chart.jsp", "last_checked": null },
-    { "program": "American AAdvantage", "route": "us-hawaii", "one_way": [15000, 40000], "source": "https://www.aa.com/i18n/aadvantage-program/miles/redeem/award-travel/flight-award-chart.jsp", "last_checked": null },
-    { "program": "American AAdvantage", "route": "us-mexico_caribbean", "one_way": [12500, 35000], "source": "https://www.aa.com/i18n/aadvantage-program/miles/redeem/award-travel/flight-award-chart.jsp", "last_checked": null },
-    { "program": "American AAdvantage", "route": "us-europe", "one_way": [22500, 60000], "source": "https://www.aa.com/i18n/aadvantage-program/miles/redeem/award-travel/flight-award-chart.jsp", "last_checked": null },
-    { "program": "Alaska Mileage Plan", "route": "us-us", "one_way": [5000, 30000], "source": "https://www.alaskaair.com/content/mileage-plan/use-miles/award-charts", "last_checked": null },
-    { "program": "Alaska Mileage Plan", "route": "us-hawaii", "one_way": [12500, 40000], "source": "https://www.alaskaair.com/content/mileage-plan/use-miles/award-charts", "last_checked": null },
-    { "program": "Alaska Mileage Plan", "route": "us-mexico_caribbean", "one_way": [12500, 35000], "source": "https://www.alaskaair.com/content/mileage-plan/use-miles/award-charts", "last_checked": null },
-    { "program": "Air Canada Aeroplan", "route": "us-us", "one_way": [6000, 15000], "source": "https://www.aircanada.com/aeroplan/redeem/flight-reward-chart", "last_checked": null },
-    { "program": "Air Canada Aeroplan", "route": "us-hawaii", "one_way": [12500, 22500], "source": "https://www.aircanada.com/aeroplan/redeem/flight-reward-chart", "last_checked": null },
-    { "program": "Air Canada Aeroplan", "route": "us-europe", "one_way": [35000, 60000], "source": "https://www.aircanada.com/aeroplan/redeem/flight-reward-chart", "last_checked": null },
-    { "program": "British Airways Executive Club", "route": "us-us", "one_way": [7500, 16000], "source": "https://www.britishairways.com/en-us/executive-club/spending-avios/reward-flight-prices", "last_checked": null },
-    { "program": "British Airways Executive Club", "route": "us_west-hawaii", "one_way": [13000, 20000], "source": "https://www.britishairways.com/en-us/executive-club/spending-avios/reward-flight-prices", "last_checked": null },
-    { "program": "British Airways Executive Club", "route": "us-europe", "one_way": [13000, 50000], "taxes_usd": 250, "source": "https://www.britishairways.com/en-us/executive-club/spending-avios/reward-flight-prices", "last_checked": null },
-    { "program": "Flying Blue", "route": "us-europe", "one_way": [15000, 50000], "source": "https://wwws.airfrance.us/information/flyingblue/", "last_checked": null },
-    { "program": "Flying Blue", "route": "us-mexico_caribbean", "one_way": [15000, 35000], "source": "https://wwws.airfrance.us/information/flyingblue/", "last_checked": null }
+    {
+      "program": "United MileagePlus",
+      "route": "us-us",
+      "one_way": [
+        7500,
+        35000
+      ],
+      "source": "https://www.united.com/en/us/fly/mileageplus/awards.html",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site didn't answer (timeouts and 502s)."
+    },
+    {
+      "program": "United MileagePlus",
+      "route": "us-hawaii",
+      "one_way": [
+        15000,
+        45000
+      ],
+      "source": "https://www.united.com/en/us/fly/mileageplus/awards.html",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site didn't answer (timeouts and 502s)."
+    },
+    {
+      "program": "United MileagePlus",
+      "route": "us-mexico_caribbean",
+      "one_way": [
+        15000,
+        40000
+      ],
+      "source": "https://www.united.com/en/us/fly/mileageplus/awards.html",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site didn't answer (timeouts and 502s)."
+    },
+    {
+      "program": "United MileagePlus",
+      "route": "us-europe",
+      "one_way": [
+        30000,
+        80000
+      ],
+      "source": "https://www.united.com/en/us/fly/mileageplus/awards.html",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site didn't answer (timeouts and 502s)."
+    },
+    {
+      "program": "Delta SkyMiles",
+      "route": "us-us",
+      "one_way": [
+        7000,
+        40000
+      ],
+      "source": "https://www.delta.com/us/en/skymiles/how-to-use-miles/overview",
+      "last_checked": null,
+      "check_note": "Not checkable: Delta publishes no chart; this range is our estimate."
+    },
+    {
+      "program": "Delta SkyMiles",
+      "route": "us-hawaii",
+      "one_way": [
+        15000,
+        50000
+      ],
+      "source": "https://www.delta.com/us/en/skymiles/how-to-use-miles/overview",
+      "last_checked": null,
+      "check_note": "Not checkable: Delta publishes no chart; this range is our estimate."
+    },
+    {
+      "program": "Delta SkyMiles",
+      "route": "us-mexico_caribbean",
+      "one_way": [
+        12000,
+        40000
+      ],
+      "source": "https://www.delta.com/us/en/skymiles/how-to-use-miles/overview",
+      "last_checked": null,
+      "check_note": "Not checkable: Delta publishes no chart; this range is our estimate."
+    },
+    {
+      "program": "Delta SkyMiles",
+      "route": "us-europe",
+      "one_way": [
+        25000,
+        90000
+      ],
+      "source": "https://www.delta.com/us/en/skymiles/how-to-use-miles/overview",
+      "last_checked": null,
+      "check_note": "Not checkable: Delta publishes no chart; this range is our estimate."
+    },
+    {
+      "program": "American AAdvantage",
+      "route": "us-us",
+      "one_way": [
+        7500,
+        30000
+      ],
+      "source": "https://www.aa.com/i18n/aadvantage-program/miles/redeem/award-travel/flight-award-chart.jsp",
+      "last_checked": null,
+      "check_note": "BROKEN SOURCE: the award chart link now shows American's page-not-found. The booking page refused automated access."
+    },
+    {
+      "program": "American AAdvantage",
+      "route": "us-hawaii",
+      "one_way": [
+        15000,
+        40000
+      ],
+      "source": "https://www.aa.com/i18n/aadvantage-program/miles/redeem/award-travel/flight-award-chart.jsp",
+      "last_checked": null,
+      "check_note": "BROKEN SOURCE: the award chart link now shows American's page-not-found. The booking page refused automated access."
+    },
+    {
+      "program": "American AAdvantage",
+      "route": "us-mexico_caribbean",
+      "one_way": [
+        12500,
+        35000
+      ],
+      "source": "https://www.aa.com/i18n/aadvantage-program/miles/redeem/award-travel/flight-award-chart.jsp",
+      "last_checked": null,
+      "check_note": "BROKEN SOURCE: the award chart link now shows American's page-not-found. The booking page refused automated access."
+    },
+    {
+      "program": "American AAdvantage",
+      "route": "us-europe",
+      "one_way": [
+        22500,
+        60000
+      ],
+      "source": "https://www.aa.com/i18n/aadvantage-program/miles/redeem/award-travel/flight-award-chart.jsp",
+      "last_checked": null,
+      "check_note": "BROKEN SOURCE: the award chart link now shows American's page-not-found. The booking page refused automated access."
+    },
+    {
+      "program": "Alaska Mileage Plan",
+      "route": "us-us",
+      "one_way": [
+        5000,
+        30000
+      ],
+      "source": "https://www.alaskaair.com/atmosrewards/content/use-points/award-charts",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the old award chart link now redirects to Atmos Rewards' chart, which loads only with scripts and refused our browser. The search page loads."
+    },
+    {
+      "program": "Alaska Mileage Plan",
+      "route": "us-hawaii",
+      "one_way": [
+        12500,
+        40000
+      ],
+      "source": "https://www.alaskaair.com/atmosrewards/content/use-points/award-charts",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the old award chart link now redirects to Atmos Rewards' chart, which loads only with scripts and refused our browser. The search page loads."
+    },
+    {
+      "program": "Alaska Mileage Plan",
+      "route": "us-mexico_caribbean",
+      "one_way": [
+        12500,
+        35000
+      ],
+      "source": "https://www.alaskaair.com/atmosrewards/content/use-points/award-charts",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the old award chart link now redirects to Atmos Rewards' chart, which loads only with scripts and refused our browser. The search page loads."
+    },
+    {
+      "program": "Air Canada Aeroplan",
+      "route": "us-us",
+      "one_way": [
+        6000,
+        15000
+      ],
+      "source": "https://www.aircanada.com/aeroplan/redeem/flight-reward-chart",
+      "last_checked": null,
+      "check_note": "BROKEN SOURCE: the flight reward chart link now goes to Aeroplan's 404 page."
+    },
+    {
+      "program": "Air Canada Aeroplan",
+      "route": "us-hawaii",
+      "one_way": [
+        12500,
+        22500
+      ],
+      "source": "https://www.aircanada.com/aeroplan/redeem/flight-reward-chart",
+      "last_checked": null,
+      "check_note": "BROKEN SOURCE: the flight reward chart link now goes to Aeroplan's 404 page."
+    },
+    {
+      "program": "Air Canada Aeroplan",
+      "route": "us-europe",
+      "one_way": [
+        35000,
+        60000
+      ],
+      "source": "https://www.aircanada.com/aeroplan/redeem/flight-reward-chart",
+      "last_checked": null,
+      "check_note": "BROKEN SOURCE: the flight reward chart link now goes to Aeroplan's 404 page."
+    },
+    {
+      "program": "British Airways Executive Club",
+      "route": "us-us",
+      "one_way": [
+        7500,
+        16000
+      ],
+      "source": "https://www.britishairways.com/en-us/executive-club/spending-avios/reward-flight-prices",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the reward flight prices page loads only with scripts, and showed almost nothing to our browser."
+    },
+    {
+      "program": "British Airways Executive Club",
+      "route": "us_west-hawaii",
+      "one_way": [
+        13000,
+        20000
+      ],
+      "source": "https://www.britishairways.com/en-us/executive-club/spending-avios/reward-flight-prices",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the reward flight prices page loads only with scripts, and showed almost nothing to our browser."
+    },
+    {
+      "program": "British Airways Executive Club",
+      "route": "us-europe",
+      "one_way": [
+        13000,
+        50000
+      ],
+      "taxes_usd": 250,
+      "source": "https://www.britishairways.com/en-us/executive-club/spending-avios/reward-flight-prices",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the reward flight prices page loads only with scripts, and showed almost nothing to our browser."
+    },
+    {
+      "program": "Flying Blue",
+      "route": "us-europe",
+      "one_way": [
+        15000,
+        50000
+      ],
+      "source": "https://wwws.airfrance.us/information/flyingblue/",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site didn't answer (timeouts and 502s)."
+    },
+    {
+      "program": "Flying Blue",
+      "route": "us-mexico_caribbean",
+      "one_way": [
+        15000,
+        35000
+      ],
+      "source": "https://wwws.airfrance.us/information/flyingblue/",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site didn't answer (timeouts and 502s)."
+    }
   ],
-  "award_taxes_usd": { "us-us": 6, "us-hawaii": 6, "us_west-hawaii": 6, "us-mexico_caribbean": 60, "us-canada": 40, "us-europe": 150, "us-asia": 100 },
+  "award_taxes_usd": {
+    "us-us": 6,
+    "us-hawaii": 6,
+    "us_west-hawaii": 6,
+    "us-mexico_caribbean": 60,
+    "us-canada": 40,
+    "us-europe": 150,
+    "us-asia": 100
+  },
   "sweet_spots": [
-    { "id": "avios-hawaii", "program": "British Airways Executive Club", "routes": ["us_west-hawaii"], "text": "Avios on Alaska or American flights from the West Coast to Hawaii, priced by distance", "one_way": [13000, 20000], "source": "https://www.britishairways.com/en-us/executive-club/spending-avios/reward-flight-prices", "last_checked": null },
-    { "id": "aeroplan-hawaii", "program": "Air Canada Aeroplan", "routes": ["us-hawaii"], "text": "Aeroplan miles on United flights to Hawaii, priced by distance with no fuel surcharges", "one_way": [12500, 22500], "source": "https://www.aircanada.com/aeroplan/redeem/flight-reward-chart", "last_checked": null },
-    { "id": "flying-blue-promo", "program": "Flying Blue", "routes": ["us-europe"], "text": "Flying Blue's monthly Promo Rewards to Europe", "one_way": [15000, 30000], "source": "https://wwws.airfrance.us/information/flyingblue/", "last_checked": null },
-    { "id": "southwest-companion", "program": "Southwest Rapid Rewards", "routes": ["us-us", "us-hawaii", "us-mexico_caribbean"], "text": "Southwest's Companion Pass: one named companion flies with you for just the taxes", "source": "https://www.southwest.com/rapidrewards/companion-pass", "last_checked": null },
-    { "id": "hyatt-low-categories", "program": "World of Hyatt", "chains": ["hyatt"], "text": "World of Hyatt category 1 to 4 hotels, standard rooms", "per_night": [3500, 18000], "source": "https://world.hyatt.com/content/gp/en/awards/free-nights-upgrades.html", "last_checked": null },
-    { "id": "marriott-fifth-night", "program": "Marriott Bonvoy", "chains": ["marriott"], "text": "Marriott Bonvoy: book 5 award nights and pay points for 4", "source": "https://www.marriott.com/loyalty/redeem/hotel.mi", "last_checked": null },
-    { "id": "hilton-fifth-night", "program": "Hilton Honors", "chains": ["hilton"], "text": "Hilton Honors: the 5th award night is free for members with Silver status or higher", "source": "https://www.hilton.com/en/hilton-honors/points/", "last_checked": null },
-    { "id": "ihg-fourth-night", "program": "IHG One Rewards", "chains": ["ihg"], "text": "IHG: the 4th award night is free for IHG Premier cardholders", "source": "https://www.ihg.com/onerewards/content/us/en/redeem", "last_checked": null }
+    {
+      "id": "avios-hawaii",
+      "program": "British Airways Executive Club",
+      "routes": [
+        "us_west-hawaii"
+      ],
+      "text": "Avios on Alaska or American flights from the West Coast to Hawaii, priced by distance",
+      "one_way": [
+        13000,
+        20000
+      ],
+      "source": "https://www.britishairways.com/en-us/executive-club/spending-avios/reward-flight-prices",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the reward flight prices page loads only with scripts, and showed almost nothing to our browser."
+    },
+    {
+      "id": "aeroplan-hawaii",
+      "program": "Air Canada Aeroplan",
+      "routes": [
+        "us-hawaii"
+      ],
+      "text": "Aeroplan miles on United flights to Hawaii, priced by distance with no fuel surcharges",
+      "one_way": [
+        12500,
+        22500
+      ],
+      "source": "https://www.aircanada.com/aeroplan/redeem/flight-reward-chart",
+      "last_checked": null,
+      "check_note": "BROKEN SOURCE: the flight reward chart link now goes to Aeroplan's 404 page."
+    },
+    {
+      "id": "flying-blue-promo",
+      "program": "Flying Blue",
+      "routes": [
+        "us-europe"
+      ],
+      "text": "Flying Blue's monthly Promo Rewards to Europe",
+      "one_way": [
+        15000,
+        30000
+      ],
+      "source": "https://wwws.airfrance.us/information/flyingblue/",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site didn't answer (timeouts and 502s)."
+    },
+    {
+      "id": "southwest-companion",
+      "program": "Southwest Rapid Rewards",
+      "routes": [
+        "us-us",
+        "us-hawaii",
+        "us-mexico_caribbean"
+      ],
+      "text": "Southwest's Companion Pass: one named companion flies with you for just the taxes",
+      "source": "https://www.southwest.com/rapid-rewards/companion-pass/",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the old link is a 404; the new page blocked automated access."
+    },
+    {
+      "id": "hyatt-low-categories",
+      "program": "World of Hyatt",
+      "chains": [
+        "hyatt"
+      ],
+      "text": "World of Hyatt category 1 to 4 hotels, standard rooms",
+      "per_night": [
+        3500,
+        18000
+      ],
+      "source": "https://world.hyatt.com/content/gp/en/awards/free-nights-upgrades.html",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site blocked automated access (403). We didn't try to get around it."
+    },
+    {
+      "id": "marriott-fifth-night",
+      "program": "Marriott Bonvoy",
+      "chains": [
+        "marriott"
+      ],
+      "text": "Marriott Bonvoy: book 5 award nights and pay points for 4",
+      "source": "https://www.marriott.com/loyalty/redeem.mi",
+      "last_checked": "2026-12-25",
+      "check_note": "Marriott's redeem page: \"Stay 5, Pay 4. Receive a complimentary night when you redeem for five consecutive nights.\""
+    },
+    {
+      "id": "hilton-fifth-night",
+      "program": "Hilton Honors",
+      "chains": [
+        "hilton"
+      ],
+      "text": "Hilton Honors: the 5th award night is free for members with Silver status or higher",
+      "source": "https://www.hilton.com/en/hilton-honors/points/",
+      "last_checked": null,
+      "check_note": "Not confirmed Dec 25: Hilton's points page doesn't mention the fifth night."
+    },
+    {
+      "id": "ihg-fourth-night",
+      "program": "IHG One Rewards",
+      "chains": [
+        "ihg"
+      ],
+      "text": "IHG: the 4th award night is free for IHG Premier cardholders",
+      "source": "https://www.ihg.com/onerewards/content/us/en/redeem",
+      "last_checked": null,
+      "check_note": "Couldn't be read on Dec 25: the site blocked automated access (403). We didn't try to get around it."
+    }
   ],
   "award_tools": [
-    { "name": "seats.aero", "url": "https://seats.aero/", "note": "Award availability across many programs; free to search, more with a paid account." },
-    { "name": "point.me", "url": "https://point.me/", "note": "Searches award options by the points you hold; needs a free account." },
-    { "name": "PointsYeah", "url": "https://www.pointsyeah.com/", "note": "Award search and price alerts; free to start." },
-    { "name": "AwardTool", "url": "https://www.awardtool.com/", "note": "Award search across many programs; free to start." }
+    {
+      "name": "seats.aero",
+      "url": "https://seats.aero/",
+      "note": "Award availability across many programs; free to search, more with a paid account."
+    },
+    {
+      "name": "point.me",
+      "url": "https://point.me/",
+      "note": "Searches award options by the points you hold; needs a free account."
+    },
+    {
+      "name": "PointsYeah",
+      "url": "https://www.pointsyeah.com/",
+      "note": "Award search and price alerts; free to start."
+    },
+    {
+      "name": "AwardTool",
+      "url": "https://www.awardtool.com/",
+      "note": "Award search across many programs; free to start."
+    }
   ]
 }
