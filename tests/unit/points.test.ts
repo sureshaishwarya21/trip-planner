@@ -142,3 +142,14 @@ describe("the chat tool", async () => {
     expect(pointsSchema.safeParse({ kind: "flight", from: "SFO" }).success).toBe(false);
   });
 });
+
+describe("Bilt partners (Dec 25 check)", () => {
+  it("match Bilt's list: no American, with Southwest, JetBlue and Wyndham", () => {
+    const bilt = POINTS.currencies.find((c) => c.name === "Bilt Rewards")!;
+    const names = bilt.partners.map((p) => p.program);
+    expect(names).not.toContain("American AAdvantage");
+    for (const n of ["Southwest Rapid Rewards", "JetBlue TrueBlue", "Wyndham Rewards"]) expect(names).toContain(n);
+    const a = flightAdvice({ programs: [{ program: "Bilt Rewards", balance: 50000 }], cards: [] }, { from: "DFW", to: "LAX", cashMinor: 30000 });
+    expect(a.options.some((o) => o.program === "American AAdvantage")).toBe(false);
+  });
+});

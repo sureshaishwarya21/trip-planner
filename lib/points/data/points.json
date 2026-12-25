@@ -296,13 +296,6 @@
           ]
         },
         {
-          "program": "American AAdvantage",
-          "ratio": [
-            1,
-            1
-          ]
-        },
-        {
           "program": "Alaska Mileage Plan",
           "ratio": [
             1,
@@ -357,12 +350,33 @@
             1,
             1
           ]
+        },
+        {
+          "program": "Southwest Rapid Rewards",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "JetBlue TrueBlue",
+          "ratio": [
+            1,
+            1
+          ]
+        },
+        {
+          "program": "Wyndham Rewards",
+          "ratio": [
+            1,
+            1
+          ]
         }
       ],
       "value_cents": 1.5,
       "source": "https://www.bilt.com/",
       "last_checked": null,
-      "check_note": "DISAGREES: Bilt's partner list on Dec 25 doesn't include American AAdvantage, which we list. It does list Southwest, JetBlue and Wyndham, which we don't. Ratios aren't shown on the page."
+      "check_note": "Partners match Bilt's list on Dec 25 (American removed; Southwest, JetBlue and Wyndham added). Bilt's page doesn't show ratios, so all are 1:1 as an estimate; still to check."
     }
   ],
   "cobrand_cards": [
