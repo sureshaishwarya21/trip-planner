@@ -8,7 +8,7 @@ import raw from "@/lib/points/data/points.json";
  */
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const checked = { source: z.string().url(), last_checked: day.nullable() };
+const checked = { source: z.string().url(), last_checked: day.nullable(), check_note: z.string().optional() };
 const range = z.tuple([z.number().int().positive(), z.number().int().positive()]).refine(([a, b]) => a <= b);
 
 const schema = z.object({
@@ -55,14 +55,14 @@ export type PointsData = z.infer<typeof schema>;
 export const POINTS: PointsData = schema.parse(raw);
 
 /** Entries never checked, or last checked more than 90 days before `today`, for the monthly note. */
-export type StaleEntry = { what: string; source: string; lastChecked: string | null };
+export type StaleEntry = { what: string; source: string; lastChecked: string | null; note?: string };
 export function staleEntries(today: string, data: PointsData = POINTS, maxDays = 90): StaleEntry[] {
   const cutoff = new Date(Date.parse(`${today}T00:00:00Z`) - maxDays * 86_400_000).toISOString().slice(0, 10);
   const all = [
-    ...data.currencies.map((c) => ({ what: `${c.name}: transfer partners and ratios`, source: c.source, lastChecked: c.last_checked })),
-    ...data.programs.map((p) => ({ what: `${p.name}: program and award search`, source: p.source, lastChecked: p.last_checked })),
-    ...data.flight_awards.map((f) => ({ what: `${f.program}: ${f.route.replace("-", " to ")} award estimate`, source: f.source, lastChecked: f.last_checked })),
-    ...data.sweet_spots.map((s) => ({ what: `Sweet spot: ${s.text}`, source: s.source, lastChecked: s.last_checked })),
+    ...data.currencies.map((c) => ({ what: `${c.name}: transfer partners and ratios`, source: c.source, lastChecked: c.last_checked, note: c.check_note })),
+    ...data.programs.map((p) => ({ what: `${p.name}: program and award search`, source: p.source, lastChecked: p.last_checked, note: p.check_note })),
+    ...data.flight_awards.map((f) => ({ what: `${f.program}: ${f.route.replace("-", " to ")} award estimate`, source: f.source, lastChecked: f.last_checked, note: f.check_note })),
+    ...data.sweet_spots.map((s) => ({ what: `Sweet spot: ${s.text}`, source: s.source, lastChecked: s.last_checked, note: s.check_note })),
   ];
   return all.filter((e) => e.lastChecked === null || e.lastChecked < cutoff);
 }

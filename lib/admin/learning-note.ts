@@ -66,7 +66,7 @@ export function learningNote(i: NoteInput): string {
     ...(i.staleData?.length
       ? [
           `${i.staleData.length} ${i.staleData.length === 1 ? "entry" : "entries"} in lib/points/data/points.json never checked or last checked over 90 days ago. Check each against its source, then set last_checked.`,
-          ...i.staleData.map((e) => `- ${e.what} (${e.lastChecked ? `last checked ${e.lastChecked}` : "never checked"}): ${e.source}`),
+          ...i.staleData.map((e) => `- ${e.what} (${e.lastChecked ? `last checked ${e.lastChecked}` : "never checked"}): ${e.source}${e.note ? `. ${e.note}` : ""}`),
         ]
       : ["- Every entry was checked in the last 90 days."]),
     "",
