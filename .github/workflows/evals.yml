@@ -3,7 +3,8 @@
 # January: runs only when the PM starts it, by adding the "eval-guest" or
 # "eval-full" label to a pull request, or with "Run workflow" here.
 # From EVALS_AUTO_DATE in lib/config.ts (Feb 1): the guest set also runs on its
-# own on every pull request that touches the prompt or the agent, and the
+# own on every pull request that touches the prompt, the agent or the points
+# coach's data and award links, and the
 # signed-in set runs only with the "eval-full" label.
 #
 # Uses its own key (the ANTHROPIC_API_KEY_CI secret), never the app's. Every
@@ -19,6 +20,8 @@ on:
       - "lib/agent/**"
       - "lib/guest/**"
       - "lib/providers/anthropic.ts"
+      - "lib/points/**"
+      - "lib/links/awards.ts"
       - "evals/**"
   workflow_dispatch:
     inputs:
